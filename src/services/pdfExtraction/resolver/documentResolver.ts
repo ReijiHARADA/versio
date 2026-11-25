@@ -775,6 +775,9 @@ const HISTORY_DATE = String.raw`\d{1,2}\s+(?:January|February|March|April|May|Ju
 const HISTORY_LABEL = String.raw`(?:RECEIVED|ACCEPTED|PUBLISHED|REVISED)`;
 export function isArticleHistoryChrome(text: string): boolean {
   const t = text.trim();
+  // (So is the sidebar's own citation of the article: `CITATION Limbu YB and Gautam RK (2023) The determinants …`
+  // and its tail `doi: 10.3389/fpubh.2023.1162861 a meta-review …`.)
+  if (/^CITATION\s+\S/.test(t) || /^doi:\s*10\.3389\/\S+\s+\S/.test(t)) return true;
   return new RegExp(`^${HISTORY_LABEL}$`).test(t) ||
     new RegExp(`^(?:${HISTORY_LABEL}\\s+)?${HISTORY_DATE}(?:\\s+${HISTORY_LABEL}\\s+${HISTORY_DATE})*$`).test(t) ||
     new RegExp(`^(?:Received|Revised|Accepted|Published(?: online)?):\\s*${HISTORY_DATE}$`).test(t);
