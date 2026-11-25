@@ -445,3 +445,23 @@ describe("stitchParagraphContinuations past full-page figures", () => {
     expect(stitchParagraphContinuations([a, item], sections).map((x) => x.id)).toEqual(["a", "c"]);
   });
 });
+
+describe("abstracts across the first page break", () => {
+  const sections = [{ id: "s-body", normalizedKind: "abstract" as const }];
+  const long = "SHAP analysis reveals that while axle load has a large effect, temperature and speed also change the moment, and the model controls negative moment amplification.";
+  it("joins the abstract past the first page's notes", () => {
+    const out = stitchParagraphContinuations([
+      block("a", "paragraph", long, 1),
+      block("f", "footnote", "Competing interests: The authors declare that no competing interests exist.", 2),
+      block("b", "paragraph", "The proposed method allows for rapid estimation of the bending moment in bridges.", 2),
+    ], sections);
+    expect(out.filter((b) => b.type === "paragraph")).toHaveLength(1);
+  });
+  it("keeps a structured abstract's next part apart", () => {
+    const out = stitchParagraphContinuations([
+      block("a", "paragraph", long, 1),
+      block("b", "paragraph", "Methods: We collected bending moments from 12 bridges over two years.", 2),
+    ], sections);
+    expect(out.filter((b) => b.type === "paragraph")).toHaveLength(2);
+  });
+});

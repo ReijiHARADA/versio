@@ -392,10 +392,45 @@ export function stitchParagraphContinuations(blocks: PaperBlock[], sections: Arr
       if (formula >= 0) out.splice(formula, 1);
     }
   }
+  joinAbstractAcrossPages(out, sections, eligible);
   out.forEach((block, index) => {
     block.order = index;
   });
   return out;
+}
+
+/**
+ * An abstract that runs from the foot of page 1 onto page 2 (past the first page's notes: funding, competing
+ * interests, the licence) is one paragraph even where the page break falls after a full stop
+ * (`… negative moment amplification.` | notes | `The proposed method allows …`). A structured abstract's next part
+ * (`Methods: …`) starts on its own.
+ */
+function joinAbstractAcrossPages(out: PaperBlock[], sections: Array<Pick<Section, "id" | "normalizedKind">>, eligible: (b: PaperBlock) => boolean): void {
+  const abstractSections = new Set(sections.filter((s) => s.normalizedKind === "abstract").map((s) => s.id));
+  const label = /^(?:[A-Z][A-Za-z]+(?:\s+[a-z]+){0,3}|[A-Z]{2,}(?:\s+[A-Z]{2,}){0,3}):\s/;
+  for (let i = 0; i < out.length; i += 1) {
+    const current = out[i];
+    if (!eligible(current) || !abstractSections.has(current.sectionId ?? "") || current.pageEnd > 2) continue;
+    const currentText = current.original?.trim() ?? "";
+    if (words(currentText) < 20 || /:$/.test(currentText)) continue;
+    let j = i + 1;
+    while (j < out.length && j <= i + 8 && out[j].sectionId === current.sectionId &&
+      (out[j].type === "footnote" || (out[j].type === "equation" && (out[j].original ?? "").length <= 80) ||
+        (out[j].type === "paragraph" && words(out[j].original ?? "") < 4))) j += 1;
+    const next = out[j];
+    if (!next || !eligible(next) || next.sectionId !== current.sectionId || next.pageStart !== current.pageEnd + 1) continue;
+    const nextText = next.original?.trim() ?? "";
+    // (Nor a running head or foot: `J Med Internet Res 2026;28:e84349;`, `RECEIVED 12 May 2026`.)
+    if (words(nextText) < 6 || label.test(nextText) || LIST_START.test(nextText) || /\b(?:19|20)\d{2};\s*\d+/.test(nextText) ||
+      /\b(?:RECEIVED|ACCEPTED|PUBLISHED|REVISED)\b/.test(nextText)) continue;
+    // The rest is the abstract's last piece: a heading or another section follows it (an introduction that lost its
+    // heading would run on in the same section).
+    const after = out.slice(j + 1).find((b) => b.type !== "footnote" && b.type !== "figure" && b.type !== "table");
+    if (after && after.type !== "heading" && after.sectionId === current.sectionId) continue;
+    out[i] = appendContinuation(current, next);
+    out.splice(j, 1);
+    i -= 1;
+  }
 }
 
 /**
