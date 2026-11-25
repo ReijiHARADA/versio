@@ -753,6 +753,21 @@ export const isProseRowAsHeading = (text: string) =>
     /\b(?:Writing\s*[–—-]\s*(?:review|original)|Data curation|Formal analysis|Conceptualization|Funding acquisition|Project administration|Methodology|Visualization|Supervision)\b/.test(text) ||
   /^\d+(?:\.\d+)*\s*\((?:[^()]*\bet al\.|[^()]*\b(?:19|20)\d{2}\b)/.test(text);
 
+// A wrapped line that opens on a number (`14 (70%) reported positive feelings about viewing their data and 7`,
+// `84 iMOCE combines the advantages of …`, a preprint's line number) right after a paragraph cut mid-sentence goes on
+// with that sentence; `5.1 Positioning within yoga mental health literature` after a truncated paragraph stays a title.
+export function isNumberedLineInSentence(node: CanonicalNode, previous: CanonicalNode | undefined, next: CanonicalNode | undefined): boolean {
+  const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  const text = node.text?.trim() ?? "";
+  const m = /^\d+(?:\.\d+)*\s+(.+)$/.exec(text);
+  const before = previous?.text?.trim() ?? "";
+  if (!m || previous?.role !== "paragraph" || previous.pageEnd !== node.pageStart || wordCount(before) < 6 ||
+    !/(?:\p{Ll}{2,}|,)$/u.test(before)) return false;
+  const rest = m[1];
+  return /^(?:\p{Ll}|\()/u.test(rest) || /,\s+(?:and|but|or|whereas|which|while)\b/.test(rest) || /\bwhereas$/.test(rest) ||
+    (next?.role === "paragraph" && /^\p{Ll}/u.test(next.text?.trim() ?? ""));
+}
+
 /** Frontiers-style editorial chrome and abstract lead-ins that layout promotes to heading. */
 export function demoteEditorialChromeHeadings(nodes: CanonicalNode[]): CanonicalNode[] {
   const titleText = nodes.find((n) => n.role === "title")?.text?.trim().toLowerCase() ?? "";
@@ -4687,7 +4702,7 @@ export function resolveCanonicalDocument(input: {
   };
   nodes = nodes.map((node, index) => node.role !== "heading" ||
     !(/[,–—]\s*$/.test(node.text ?? "") || continuesInLowercase(node, nodes[index + 1]) || isProseRowAsHeading(node.text?.trim() ?? "") ||
-      opensUnclosedQuote(node, nodes[index + 1], nodes[index - 1])) ? node : {
+      opensUnclosedQuote(node, nodes[index + 1], nodes[index - 1]) || isNumberedLineInSentence(node, nodes[index - 1], nodes[index + 1])) ? node : {
     ...node,
     role: nodes[index + 1]?.role === "footnote" && !/[,–—]\s*$/.test(node.text ?? "") ? "footnote" as const : "paragraph" as const,
     confidence: Math.min(node.confidence, 0.55),
