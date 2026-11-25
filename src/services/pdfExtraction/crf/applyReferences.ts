@@ -7,6 +7,7 @@
  * paragraphs. Japanese reference lists are left untouched (models are
  * trained on Latin-script references).
  */
+import { repairSpacedUrls } from "../projection/urlRepair";
 import { stableBlockId, uniqueId } from "../../../data/package/ids";
 import type { BoundingBox, PaperBlock, Section } from "../../../types/paper";
 import type { ExtractedPage } from "../../pdfService";
@@ -145,7 +146,7 @@ export function applyCrfReferences(input: {
       pageStart,
       pageEnd,
       boundingBoxes: boxes,
-      original: segment.text,
+      original: repairSpacedUrls(segment.text),
       translated: null,
       extractionConfidence: null,
       translationStatus: type === "reference" ? "skipped" : "pending",
