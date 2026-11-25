@@ -4,6 +4,7 @@ import { repairSpacedUrls } from "../../services/pdfExtraction/projection/urlRep
 describe("repairSpacedUrls", () => {
   it("rejoins URLs split by letter-spacing", () => {
     expect(repairSpacedUrls("https:/ /doi.org/10.10 16/J.JBI.2020.103671.")).toBe("https://doi.org/10.1016/J.JBI.2020.103671.");
+    expect(repairSpacedUrls("https:/ /physio net.org /con tent/mimiciv/3.1/, after")).toBe("https://physionet.org/content/mimiciv/3.1/, after");
     expect(repairSpacedUrls("https:/ /arxiv. org/abs /240 2.04400v2 (accessed September 17, 2024).")).toBe("https://arxiv.org/abs/2402.04400v2 (accessed September 17, 2024).");
     expect(repairSpacedUrls("https://git hub.com/pfe iferd/genes trip/rel eases/tag/v2.5 and The")).toBe("https://github.com/pfeiferd/genestrip/releases/tag/v2.5 and The");
     expect(repairSpacedUrls("https:/ /doi.org/10.24 963/ ijcai.2019/825. The method")).toBe("https://doi.org/10.24963/ijcai.2019/825. The method");
@@ -19,5 +20,22 @@ describe("repairSpacedUrls", () => {
 describe("repairSpacedUrls across line breaks", () => {
   it("rejoins pieces separated by a newline or several spaces", () => {
     expect(repairSpacedUrls("https:/\n/doi.org/10.10\n16/J.JBI")).toBe("https://doi.org/10.1016/J.JBI");
+  });
+});
+
+describe("repairSpacedUrls in DOIs", () => {
+  it("rejoins labelled DOIs, their parentheses and digit runs", () => {
+    expect(repairSpacedUrls("doi: 10.1007/ s13410-021-00969-x")).toBe("doi: 10.1007/s13410-021-00969-x");
+    expect(repairSpacedUrls("doi:10.1016/j. cogbrainres.2005.05.014")).toBe("doi:10.1016/j.cogbrainres.2005.05.014");
+    expect(repairSpacedUrls("https://doi.org/10. 1016/s0024-6301(00)00064-9")).toBe("https://doi.org/10.1016/s0024-6301(00)00064-9");
+    expect(repairSpacedUrls("https://doi.org/10.1016/j.anclin. 2007. 01. 002.")).toBe("https://doi.org/10.1016/j.anclin.2007.01.002.");
+    expect(repairSpacedUrls("https://doi.org/10.3109/10903 127. 2011. 569852.")).toBe("https://doi.org/10.3109/10903127.2011.569852.");
+  });
+
+  it("leaves numbers that are not a DOI alone", () => {
+    expect(repairSpacedUrls("ratio 10.1234/ 5 was")).toBe("ratio 10.1234/ 5 was");
+    for (const text of ["doi:10.1016/0028-3932(94)00104-W Gonzalez-Franco, M.", "doi:10.1016/j.jhtm.2025.04.003 10.3389/frobt.2026.1857216", "doi:10.1111/j.1747-9991.2008.00141.x frontiersin.org"]) {
+      expect(repairSpacedUrls(text)).toBe(text);
+    }
   });
 });
