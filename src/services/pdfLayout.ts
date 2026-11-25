@@ -317,7 +317,9 @@ export function detectPageColumns(page: ExtractedPage): PageColumnLayout {
     // also prints `Citation:` but its masthead rail (`Edited by:`) is read by the author projection.
     const plosRail = /\bcitation\s*:/i.test(pageText) && /\beditor\s*:/i.test(pageText);
     // `Edited by` / `Reviewed by` labels head the same kind of left rail beside title, byline and abstract.
-    const reviewRail = /\bedited by\b/i.test(pageText) && /\breviewed by\b/i.test(pageText);
+    // (A Frontiers editorial or correction heads it `EDITED AND REVIEWED BY` / `APPROVED BY` beside `CORRESPONDENCE`.)
+    const reviewRail = (/\bedited by\b/i.test(pageText) && /\breviewed by\b/i.test(pageText)) ||
+      (/\b(?:EDITED AND REVIEWED|APPROVED) BY\b/.test(pageText) && /\bCORRESPONDENCE\b/.test(pageText));
     // The rail's back-matter notes (`Funding:`, `Competing interests:`) can run on beside page 2's body.
     const continuedRail = page.pageNumber === 2 && /\b(?:competing interests|funding|data availability)\b[^:]{0,20}:/i.test(pageText);
     if (page.pageNumber === 1 ? !/article\s+history|keywords\s*:/i.test(pageText) && !plosRail && !reviewRail : !continuedRail) return null;
