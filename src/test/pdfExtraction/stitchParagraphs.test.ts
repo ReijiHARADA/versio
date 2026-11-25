@@ -332,6 +332,17 @@ describe("reconcileTranslationWarnings around display equations", () => {
     expect(orphan[1].metadata.translationInputWarning).toMatch(/先頭/);
   });
 
+  it("accepts a where-clause past floats, a display piece read as a heading, or a colon lead-in", () => {
+    const warn = { translationInputWarning: "段落の先頭が前段から続いている可能性があります" };
+    const where = block("w", "paragraph", "where γ denotes the decay coefficient of the envelope.", 1, warn);
+    const floats = reconcileTranslationWarnings([block("eq", "equation", "E = max(x, γ E) (19)"), block("t", "table", "TABLE 2 Settings"), block("f", "figure", "FIGURE 4"), where]);
+    expect(floats[3].metadata.translationInputWarning).toBeUndefined();
+    const colon = reconcileTranslationWarnings([block("p", "paragraph", "The inequality index was calculated as:"), where]);
+    expect(colon[1].metadata.translationInputWarning).toBeUndefined();
+    const prose = reconcileTranslationWarnings([block("p", "paragraph", "A complete sentence before the cut."), block("t", "table", "TABLE 2 Settings"), where]);
+    expect(prose[2].metadata.translationInputWarning).toMatch(/先頭/);
+  });
+
   it("treats an equation left as a short paragraph as the display", () => {
     const where = block("w", "paragraph", "where TP denotes the number of answers correctly marked as relevant.", 1, { translationInputWarning: "段落の先頭が前段から続いている可能性があります" });
     expect(reconcileTranslationWarnings([block("eq", "paragraph", "TP + FP (1)"), where])[1].metadata.translationInputWarning).toBeUndefined();

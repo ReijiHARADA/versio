@@ -465,13 +465,32 @@ export function reconcileTranslationWarnings(blocks: PaperBlock[]): PaperBlock[]
       const t = (b.original ?? "").trim();
       return words(t) <= 3 || (t.match(/\p{L}/gu)?.length ?? 0) < t.replace(/\s/g, "").length * 0.5;
     };
+    // A `where …` clause also follows its display past the floats set between them (`(19)` + table + figure + `where the
+    // decay coefficient γ ∈ (0, 1).`), past a piece of the display read as a short heading, and after a lead-in that ends in
+    // a colon when the display itself was not extracted as text.
+    const whereAfterDisplay = () => {
+      let sectionId = block.sectionId;
+      for (const b of blocks.slice(Math.max(0, index - 6), index).reverse()) {
+        if (b.sectionId !== sectionId || Math.abs(b.pageStart - block.pageStart) > 1) return false;
+        if (b.type === "equation" || isDisplayFragment(b)) return true;
+        if (b.type === "figure" || b.type === "table" || b.type === "caption" || isEquationDebris(b) || displayPiece(b)) continue;
+        // (The short heading opened a section of its own: the display sits at the end of the one before.)
+        if (b.type === "heading" && words(b.original ?? "") <= 4) {
+          sectionId = blocks[blocks.indexOf(b) - 1]?.sectionId;
+          continue;
+        }
+        return b.type === "paragraph" && /:\s*$/.test((b.original ?? "").trim());
+      }
+      return false;
+    };
     const nextText = blocks.slice(index + 1).find((b) => b.type === "paragraph" && !isEquationDebris(b) && !displayPiece(b))?.original?.trim() ?? "";
     // `… was used:` then `where β is …`: the display between them was not extracted as text (an image);
     // a heading straight after the colon is a list or display that was read as one.
     const introduced = /:\s*$/.test(text) && (block.metadata.listRole === "intro" || adjacentDisplay(blocks.slice(index + 1, index + 6), block, true) ||
       !/^\p{Ll}/u.test(nextText) || /^(?:where|here)\b/.test(nextText) || LIST_START.test(nextText) || blocks[index + 1]?.type === "heading");
     // `where θ denotes …` / `and measures …` right after a display equation continues the sentence the equation is part of.
-    const afterEquation = /^\p{Ll}/u.test(text) && adjacentDisplay(blocks.slice(Math.max(0, index - 3), index).reverse(), block, false);
+    const afterEquation = /^\p{Ll}/u.test(text) && (adjacentDisplay(blocks.slice(Math.max(0, index - 3), index).reverse(), block, false) ||
+      /^where\b/.test(text) && whereAfterDisplay());
     // `… is defined as` / `… is given by` / `… the matrix,` straight before a display equation introduces it like a colon.
     const introducesDisplay = /(?:\b(?:as|by|follows|is|are|be)|[,;])\s*$/.test(text) &&
       (adjacentDisplay(blocks.slice(index + 1, index + 3), block, false) || (/\b(?:as|follows)\s*$/.test(text) && LIST_START.test(nextText))) ||
