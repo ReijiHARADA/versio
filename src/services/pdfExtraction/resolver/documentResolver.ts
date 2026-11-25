@@ -768,6 +768,18 @@ export function isNumberedLineInSentence(node: CanonicalNode, previous: Canonica
     (next?.role === "paragraph" && /^\p{Ll}/u.test(next.text?.trim() ?? ""));
 }
 
+// The first-page sidebar's article history (`RECEIVED` / `10 February 2023` / `ACCEPTED` / `23 May 2023`,
+// `12 May 2026 REVISED 10 August 2026`, `Revised: 19 October 2025`) is page chrome: read as paragraphs it cut the
+// abstract beside it.
+const HISTORY_DATE = String.raw`\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}`;
+const HISTORY_LABEL = String.raw`(?:RECEIVED|ACCEPTED|PUBLISHED|REVISED)`;
+export function isArticleHistoryChrome(text: string): boolean {
+  const t = text.trim();
+  return new RegExp(`^${HISTORY_LABEL}$`).test(t) ||
+    new RegExp(`^(?:${HISTORY_LABEL}\\s+)?${HISTORY_DATE}(?:\\s+${HISTORY_LABEL}\\s+${HISTORY_DATE})*$`).test(t) ||
+    new RegExp(`^(?:Received|Revised|Accepted|Published(?: online)?):\\s*${HISTORY_DATE}$`).test(t);
+}
+
 /** Frontiers-style editorial chrome and abstract lead-ins that layout promotes to heading. */
 export function demoteEditorialChromeHeadings(nodes: CanonicalNode[]): CanonicalNode[] {
   const titleText = nodes.find((n) => n.role === "title")?.text?.trim().toLowerCase() ?? "";
@@ -4673,6 +4685,19 @@ export function resolveCanonicalDocument(input: {
   }
 
   nodes = demoteEditorialChromeHeadings(nodes);
+  nodes = nodes.map((node) => node.pageStart !== 1 || !isArticleHistoryChrome(node.text ?? "") ||
+    !["paragraph", "other", "heading", "affiliation", "author", "abstract"].includes(node.role) ? node : {
+    ...node,
+    role: "header" as const,
+    evidence: [...node.evidence, {
+      source: "generic-heuristic" as const,
+      label: "article-history-chrome",
+      confidence: 0.85,
+      page: node.pageStart,
+      bbox: node.boundingBoxes[0],
+      reason: "article history label or date of the first-page sidebar",
+    }],
+  });
   // Several promotion paths can make a display-math or chart fragment a heading
   // (`1 u(s, x, l)`, `S∈[Y ]\\k |S|`); none of them is a section title.
   // A line ending in a comma or a dash (`MG: Formal analysis, Methodology, Writing –`) is a wrapped row, not a title.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoteEditorialChromeHeadings, isNumberedLineInSentence, isProseRowAsHeading } from "../../services/pdfExtraction/resolver/documentResolver";
+import { demoteEditorialChromeHeadings, isArticleHistoryChrome, isNumberedLineInSentence, isProseRowAsHeading } from "../../services/pdfExtraction/resolver/documentResolver";
 import type { CanonicalNode } from "../../services/pdfExtraction/canonical/types";
 
 function heading(text: string, page = 2): CanonicalNode {
@@ -380,5 +380,17 @@ describe("isNumberedLineInSentence", () => {
   it("keeps a title after a truncated paragraph or a finished one", () => {
     expect(isNumberedLineInSentence(node("heading", "5.1 Positioning within yoga mental health literature"), node("paragraph", "were collected from interviews and participant feedback"), node("paragraph", "Rather than asserting"))).toBe(false);
     expect(isNumberedLineInSentence(node("heading", "2 (11.8%) reported thyroid medication"), node("paragraph", "The sample was described in full detail above."), undefined)).toBe(false);
+  });
+});
+
+describe("isArticleHistoryChrome", () => {
+  it("flags the sidebar's history labels and dates", () => {
+    for (const t of ["RECEIVED", "ACCEPTED", "10 February 2023", "12 May 2026 REVISED 10 August 2026", "Revised: 19 October 2025", "PUBLISHED 02 March 2026"]) {
+      expect(isArticleHistoryChrome(t)).toBe(true);
+    }
+  });
+  it("keeps prose that mentions a date", () => {
+    expect(isArticleHistoryChrome("Data were received on 10 February 2023 from the registry.")).toBe(false);
+    expect(isArticleHistoryChrome("Keywords")).toBe(false);
   });
 });
