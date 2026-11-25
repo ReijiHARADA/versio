@@ -97,6 +97,19 @@ export function referencesEnd(citations: Array<{ raw?: string; rejected?: true; 
  * array) with one block per CRF reference. Falls back (no change) when the
  * section is missing, non-Latin, or yields no references.
  */
+/**
+ * Back matter set in the reference zone and cut like an entry (`M.B.S., F.M. and B.U. contributed equally to …`,
+ * `Z. Y. Pan, J. J. He, and Z. K. Zheng conceived the idea.`, `Funding statement declaration: This project is funded
+ * by …`) is prose: a credit, thanks or funding sentence without a publication year, or one that opens on its label.
+ */
+export function isBackMatterProse(text: string): boolean {
+  const t = text.trim();
+  if (t.split(/\s+/).length < 6) return false;
+  if (/^(?:funding|acknowledg(?:e)?ments?|author(?:s|’s|'s)? contributions?|data availability|availability of data|conflicts? of interest|competing interests?|declaration of)\b/i.test(t)) return true;
+  return !/\b(?:19|20)\d{2}[a-z]?\b/.test(t) &&
+    /\b(?:contributed|conceived|designed the study|drafted|wrote the|thank(?:s|ed)?|acknowledge[sd]?|discloses?|declares?|(?:was|were|is) (?:funded|supported) by)\b/i.test(t);
+}
+
 export function applyCrfReferences(input: {
   paperId: string;
   pages: ExtractedPage[];
@@ -135,8 +148,8 @@ export function applyCrfReferences(input: {
     const pages = boxes.map((b) => b.page);
     const pageStart = pages.length ? Math.min(...pages) : firstPage;
     const pageEnd = pages.length ? Math.max(...pages) : firstPage;
-    const type = citation.rejected ? "paragraph" : "reference";
-    if (!citation.rejected) references += 1;
+    const type = citation.rejected || isBackMatterProse(segment.text) ? "paragraph" : "reference";
+    if (type === "reference") references += 1;
     rebuilt.push({
       id: uniqueId(stableBlockId({ type, page: pageStart, text: segment.text, bbox: boxes[0], order: index }), usedIds),
       paperId: input.paperId,
