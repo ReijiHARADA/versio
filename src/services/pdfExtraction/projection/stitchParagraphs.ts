@@ -204,6 +204,15 @@ export function stitchParagraphContinuations(blocks: PaperBlock[], sections: Arr
           target = j + 1;
           break;
         }
+        // A parenthesis left open (`… (U(Ncontrols = 20, Npatients = 10) =` | `34.00, z = 2.904, p = 0.003). When …`,
+        // `… (936 utterances;` | `M1 = 94, …, M5 = 372), which`) closes in the line typed as an equation: it is the
+        // sentence's own text.
+        if (!listItem && j === i + 1 && candidate.type === "equation" && candidateText.length <= 240 &&
+          parenBalance(currentText) > 0 && parenBalance(candidateText) < 0 && /\b\p{Ll}{3,}\b/u.test(candidateText) &&
+          !/(?:^|\s)\(\s*\d{1,3}[a-z]?\s*\)\s*$/.test(candidateText)) {
+          target = j;
+          break;
+        }
         // A sentence cut where it runs into a line of statistics typed as an equation (`… with similar levels observed in`
         // | `the IG (M = 11.8, SD = 1.` | `No baseline differences …`): the line and the paragraph after it are its rest.
         if (!listItem && j === i + 1 && candidate.type === "equation" && isHardOpen(currentText) &&
@@ -603,4 +612,9 @@ export function rejoinLegendTails(blocks: PaperBlock[]): PaperBlock[] {
     i -= 1;
   }
   return out;
+}
+
+/** Opening minus closing round brackets. */
+function parenBalance(text: string): number {
+  return (text.match(/\(/g)?.length ?? 0) - (text.match(/\)/g)?.length ?? 0);
 }

@@ -465,3 +465,14 @@ describe("abstracts across the first page break", () => {
     expect(out.filter((b) => b.type === "paragraph")).toHaveLength(2);
   });
 });
+
+describe("statistics lines that close an open parenthesis", () => {
+  it("joins the line typed as an equation and the rest of the sentence", () => {
+    const out = stitchParagraphContinuations([
+      block("a", "paragraph", "The average reaching time was significantly higher in patients than in controls (U(Ncontrols = 20, Npatients = 10) =", 6),
+      block("e", "equation", "34.00, z = 2.904, p = 0.003). When the average reaching", 6),
+      block("b", "paragraph", "time was broken down by hand visibility, the average differed.", 6),
+    ], [{ id: "s-body", normalizedKind: "results" as const }]);
+    expect(out[0].original).toContain("(U(Ncontrols = 20, Npatients = 10) = 34.00, z = 2.904, p = 0.003). When the average reaching time was broken down");
+  });
+});
