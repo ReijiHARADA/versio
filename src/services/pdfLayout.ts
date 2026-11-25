@@ -1103,8 +1103,14 @@ function clusterItemsIntoLines(
     if (rightMatch) return "right";
     return null;
   };
-  const bodyItems = items.filter((i) => i.fontSize >= fontBase * 0.82);
-  const superItems = items.filter((i) => i.fontSize < fontBase * 0.82);
+  // A short raised item set smaller than the text it touches (`λ` + `2` of `λ²(1)` in a column of small table type, where
+  // the median size is the superscript's own) is a superscript too: on its own it became a line of its own and was lost.
+  // (Only digits right after a letter: table cells keep their own markers and numbers.)
+  const localSuper = new Set(items.filter((i) => /^\d{1,2}$/.test(i.text.trim()) && items.some((o) => o !== i &&
+    o.fontSize * 0.82 > i.fontSize && o.y - i.y > 0.5 && o.y - i.y < o.fontSize * 0.6 &&
+    Math.abs(o.x + o.width - i.x) <= 3 && /\p{L}$/u.test(o.text.trim()))));
+  const bodyItems = items.filter((i) => i.fontSize >= fontBase * 0.82 && !localSuper.has(i));
+  const superItems = items.filter((i) => i.fontSize < fontBase * 0.82 || localSuper.has(i));
   const primary = bodyItems.length > 0 ? bodyItems : items;
 
   const sorted = [...primary].sort((a, b) => a.y - b.y || a.x - b.x);
