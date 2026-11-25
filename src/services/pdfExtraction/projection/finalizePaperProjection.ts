@@ -1,5 +1,5 @@
 import { extractKeywords } from "./frontMatter/keywords";
-import { repairSpacedUrls } from "./urlRepair";
+import { repairSpacedUrls, stripRunningHeadDoi } from "./urlRepair";
 import type { LayoutBlock } from "../../pdfLayout";
 import type { Paper } from "../../../types/paper";
 import { reconcileBlockIds } from "../../../data/package/reconcile";
@@ -130,7 +130,12 @@ function finalizeBlocks(
     : splitReferenceEntries;
   const annotatedBlocks = reconciled.map((raw) => {
     // Reference entries are cut from layout lines, not canonical nodes: rejoin their letter-spaced URLs here too.
-    const original = raw.original && repairSpacedUrls(raw.original);
+    // The running head's `doi: 10.3389/fpsyg.2025.1573869` (Frontiers, pages 1–2) is read onto the end of a body line
+    // beside it (`… morphosyntax, lexicon doi: 10.3389/… other forums …`): it is not the paragraph's text.
+    const repaired = raw.original && repairSpacedUrls(raw.original);
+    const original = repaired && raw.type === "paragraph" && raw.pageStart <= 2 && raw.metadata.role !== "reference"
+      ? stripRunningHeadDoi(repaired)
+      : repaired;
     const block = original === raw.original ? raw : { ...raw, original };
     return block.translationStatus === "skipped"
       ? { ...block, metadata: { ...block.metadata, translationOutcome: "structural_skip" } }

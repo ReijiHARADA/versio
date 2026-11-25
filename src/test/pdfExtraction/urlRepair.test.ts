@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { repairSpacedUrls } from "../../services/pdfExtraction/projection/urlRepair";
+import { repairSpacedUrls, stripRunningHeadDoi } from "../../services/pdfExtraction/projection/urlRepair";
 
 describe("repairSpacedUrls", () => {
   it("rejoins URLs split by letter-spacing", () => {
@@ -37,5 +37,15 @@ describe("repairSpacedUrls in DOIs", () => {
     for (const text of ["doi:10.1016/0028-3932(94)00104-W Gonzalez-Franco, M.", "doi:10.1016/j.jhtm.2025.04.003 10.3389/frobt.2026.1857216", "doi:10.1111/j.1747-9991.2008.00141.x frontiersin.org"]) {
       expect(repairSpacedUrls(text)).toBe(text);
     }
+  });
+});
+
+describe("stripRunningHeadDoi", () => {
+  it("drops the running-head DOI read into a body line", () => {
+    expect(stripRunningHeadDoi("phonology, morphosyntax, lexicon doi: 10.3389/fpsyg.2025.1573869 other forums is permitted")).toBe("phonology, morphosyntax, lexicon other forums is permitted");
+    expect(stripRunningHeadDoi("the interconnectedness of STEM disciplines and their doi: 10.3389/feduc.2022.915333")).toBe("the interconnectedness of STEM disciplines and their");
+  });
+  it("keeps other DOIs", () => {
+    expect(stripRunningHeadDoi("see doi: 10.1016/j.x.2020.01.001 for details")).toBe("see doi: 10.1016/j.x.2020.01.001 for details");
   });
 });

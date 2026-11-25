@@ -59,3 +59,9 @@ export function repairSpacedUrls(text: string): string {
   }
   return out + text.slice(last);
 }
+
+/** Drop a Frontiers running-head DOI read into a body line; a paragraph that starts with it is the head itself. */
+export function stripRunningHeadDoi(text: string): string {
+  const out = text.replace(/(\S)\s+doi:\s*10\.3389\/[a-z]+\.\d{4}\.\d{5,8}(?=\s|$)/g, "$1");
+  return out === text ? text : out.replace(/\s+/g, " ").trim();
+}
