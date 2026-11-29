@@ -1,0 +1,47 @@
+.column {
+  width: min(560px, 100%);
+}
+
+/* Scrollable terms text in a soft panel, like the PLaMo screen's fact list. */
+.box {
+  composes: surface from "../../styles/squircle.module.css";
+  position: relative;
+  max-height: min(46vh, 420px);
+  overflow-y: auto;
+  padding: var(--spacing-md) var(--spacing-lg);
+  --sq-fill: var(--sq-fill-lg);
+  border-radius: var(--sq-radius-lg);
+  --sq-bg: var(--color-bg-secondary);
+}
+
+.box:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.text {
+  font-size: var(--font-size-small);
+  line-height: 1.8;
+  color: var(--color-text);
+}
+
+.text p {
+  margin: 0 0 var(--spacing-sm);
+  color: var(--color-text-secondary);
+}
+
+.heading {
+  margin: var(--spacing-md) 0 var(--spacing-xs);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+}
+
+.text section:first-child .heading {
+  margin-top: 0;
+}
+
+.declined {
+  margin: var(--spacing-md) 0 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}

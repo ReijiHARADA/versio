@@ -8,6 +8,7 @@ import { FavoritesScreen } from "./components/library/FavoritesScreen";
 import { TrashScreen } from "./components/library/TrashScreen";
 import { PdfFileDropLayer } from "./components/shell/PdfFileDropLayer";
 import { IntroOverlay } from "./components/intro/IntroOverlay";
+import { TermsGate } from "./components/intro/TermsGate";
 import { useAppStore } from "./stores/appStore";
 import { isTauriApp } from "./utils/serverReady";
 import { flushPersistence } from "./services/database";
@@ -110,6 +111,7 @@ function App() {
     <HashRouter>
       <PdfFileDropLayer />
       <IntroOverlay />
+      <TermsGate />
       <div className={`${styles.root} ${isTauriApp() ? styles.rootDesktop : ""}`}>
         <div className={styles.routes}>
           <Routes>

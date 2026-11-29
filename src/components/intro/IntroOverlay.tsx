@@ -9,6 +9,8 @@ import { usePlamoModel } from "../settings/usePlamoModel";
 import { HowToScreen } from "./HowToScreen";
 import { PlamoSetupScreen } from "./PlamoSetupScreen";
 import { introStepAfterCta, nextIntroStep, type IntroStep } from "./introSteps";
+import { TermsScreen } from "./TermsScreen";
+import { hasAcceptedTerms, markTermsAccepted } from "../../data/termsOfUse";
 import { hasSeenIntro, markIntroSeen } from "./introSeen";
 import { playStapleSound, primeStapleSound, STAPLE_FIRST_CLICK_S } from "./stapleSound";
 import styles from "./IntroOverlay.module.css";
@@ -71,7 +73,8 @@ export function IntroOverlay() {
     window.setTimeout(() => setOpen(false), 400);
   };
 
-  const onCta = () => setStep(introStepAfterCta(plamo.state));
+  // The terms come right after the start button, before anything is downloaded.
+  const onCta = () => setStep(hasAcceptedTerms() ? introStepAfterCta(plamo.state) : "terms");
   const advance = () => {
     const next = nextIntroStep(step);
     if (next === "close") close();
@@ -113,6 +116,14 @@ export function IntroOverlay() {
           ))}
         </span>
       </button>
+      {step === "terms" ? (
+        <TermsScreen
+          onAccept={() => {
+            markTermsAccepted();
+            setStep(introStepAfterCta(plamo.state));
+          }}
+        />
+      ) : null}
       {step === "plamo" ? (
         <PlamoSetupScreen
           onDownload={() => {
