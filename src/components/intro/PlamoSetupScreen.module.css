@@ -7,7 +7,7 @@
   overflow-y: auto;
   background: var(--color-bg);
   color: var(--color-text);
-  animation: enter 0.45s ease;
+  animation: enter var(--duration-pane) ease;
 }
 
 .column {

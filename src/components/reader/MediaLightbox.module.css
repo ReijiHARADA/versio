@@ -18,7 +18,7 @@
 }
 
 .backdropEnter {
-  animation: lightboxBackdropIn 0.28s ease-out both;
+  animation: lightboxBackdropIn var(--duration-long) ease-out both;
 }
 
 .backdropOpen {
@@ -26,7 +26,7 @@
 }
 
 .backdropExit {
-  animation: lightboxBackdropOut 0.28s ease-in both;
+  animation: lightboxBackdropOut var(--duration-long) ease-in both;
 }
 
 @keyframes lightboxBackdropIn {
@@ -74,7 +74,7 @@
   pointer-events: auto;
   transition:
     --sq-bg var(--transition-fast),
-    opacity 0.2s ease-in;
+    opacity var(--duration-short) ease-in;
 }
 
 .closeButton:hover {
@@ -102,8 +102,8 @@
   opacity: 0;
   transform: translateY(6px);
   transition:
-    opacity 0.22s ease-out 0.12s,
-    transform 0.22s ease-out 0.12s;
+    opacity var(--duration-medium) ease-out var(--duration-micro),
+    transform var(--duration-medium) ease-out var(--duration-micro);
 }
 
 .captionVisible {
@@ -114,5 +114,5 @@
 .chromeHidden {
   opacity: 0 !important;
   pointer-events: none;
-  transition: opacity 0.18s ease-in !important;
+  transition: opacity var(--duration-short) ease-in !important;
 }

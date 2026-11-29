@@ -22,8 +22,8 @@
   box-shadow: 0 8px 24px var(--color-shadow);
   transition:
     bottom var(--transition-normal),
-    width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
-    background-color 0.3s ease;
+    width var(--duration-pane) var(--ease-standard),
+    background-color var(--duration-long) ease;
 }
 
 .toast[data-raised="true"] {
@@ -48,7 +48,7 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  animation: swap 0.3s ease;
+  animation: swap var(--duration-long) ease;
 }
 
 /* a long failure reason ellipsizes inside the pill's max width (16px padding each side) */
@@ -82,7 +82,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--color-selection-fg);
-  transition: width 0.3s ease;
+  transition: width var(--duration-long) ease;
 }
 
 @keyframes swap {

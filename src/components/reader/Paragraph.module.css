@@ -161,7 +161,7 @@
 }
 
 .spinning {
-  animation: spin 1s linear infinite;
+  animation: spin 1s linear infinite; /* motion-literal-ok: spinner loop */
 }
 
 .originalFallback {

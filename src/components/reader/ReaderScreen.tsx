@@ -406,7 +406,7 @@ export function ReaderScreen({ paperId: paneId, onClosePane }: ReaderScreenProps
             </h1>
           </div>
         </div>
-        <div className={styles.headerRight}>
+        <div className={styles.headerRight} data-inspector-follow="edge">
           <button
             className={styles.iconButton}
             onClick={() => setShowOutline((value) => !value)}
@@ -468,6 +468,7 @@ export function ReaderScreen({ paperId: paneId, onClosePane }: ReaderScreenProps
           style={contentStyle}
           ref={contentRef}
           data-testid="reader-body"
+          data-inspector-follow="center"
           aria-label="論文本文"
         >
           <PaperContent

@@ -104,8 +104,8 @@
   --sq-bg: var(--color-surface-segment-selected);
   transform: translateX(calc(var(--tab-index) * (100% + 2px)));
   transition:
-    transform 280ms var(--pane-ease),
-    width 280ms var(--pane-ease);
+    transform var(--duration-long) var(--pane-ease),
+    width var(--duration-long) var(--pane-ease);
   pointer-events: none;
 }
 
@@ -146,7 +146,7 @@
   gap: var(--spacing-md);
   min-height: 0;
   /* Remounted per tab (key), so each switch fades the new content in. */
-  animation: tabBodyIn 240ms var(--pane-ease);
+  animation: tabBodyIn var(--duration-medium) var(--pane-ease);
 }
 
 @keyframes tabBodyIn {

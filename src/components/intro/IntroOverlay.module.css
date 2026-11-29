@@ -7,7 +7,7 @@
   inset: 0;
   z-index: var(--z-intro-overlay);
   background: #fcfdfd; /* color-literal-ok: intro artwork canvas */
-  transition: opacity 0.4s ease;
+  transition: opacity 0.4s ease; /* motion-literal-ok: intro choreography synced to its sound */
 }
 
 .overlay[data-leaving="true"] {
@@ -90,15 +90,15 @@
 }
 
 .cta[data-visible="true"] .letter {
-  animation: letter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation: letter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; /* motion-literal-ok: intro choreography synced to its sound */
 }
 
 .cta[data-visible="true"] .pill {
-  animation: ink 0.4s ease 0.75s forwards;
+  animation: ink 0.4s ease 0.75s forwards; /* motion-literal-ok: intro choreography synced to its sound */
 }
 
 .cta[data-visible="true"] .pill::before {
-  animation: grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.7s forwards;
+  animation: grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.7s forwards; /* motion-literal-ok: intro choreography synced to its sound */
 }
 
 .cta:hover .pill::before {
@@ -136,6 +136,6 @@
   .cta[data-visible="true"] .pill,
   .cta[data-visible="true"] .pill::before {
     animation-duration: 0.01s;
-    animation-delay: 0s !important;
+    animation-delay: 0s !important; /* motion-literal-ok: intro choreography synced to its sound */
   }
 }

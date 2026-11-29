@@ -402,7 +402,9 @@
   padding: 0;
   margin: 0;
   opacity: var(--sidebar-expand-t);
-  overflow: hidden;
+  /* clip, not hidden: a hidden box can still be scrolled, and focusing the + button nudged the
+     title a few px left (its first letter got cut). */
+  overflow: clip;
   pointer-events: none;
 }
 
@@ -612,6 +614,20 @@
 .item.active.toneDanger {
   --sq-bg: var(--color-selection-danger-bg);
   color: var(--color-selection-danger-fg);
+}
+
+/* Coloured folder: the pill takes the folder's label colour (dark text on the light yellow). */
+.item.active[data-tone] {
+  --sq-bg: var(--item-tone);
+  color: var(--color-selection-fg);
+}
+
+.item.active[data-tone="yellow"] {
+  color: var(--color-selection-favorite-fg);
+}
+
+.item.active[data-tone] .icon {
+  color: inherit !important;
 }
 
 .scroll {
@@ -867,7 +883,7 @@
 
 .item.selectionArriving {
   background: none;
-  transition: color 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: color var(--duration-long) var(--ease-emphasized);
 }
 
 .item.selectionArriving::before,

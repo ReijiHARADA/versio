@@ -2,6 +2,9 @@
   height: 100%;
   box-sizing: border-box;
   padding: var(--spacing-md) var(--spacing-sm);
+  /* The last item (ライセンス) sits level with the app sidebar's 設定 (both card-gap above the
+     window's bottom edge, which the card now runs to). */
+  padding-bottom: calc(var(--card-gap) - 1px); /* spacing-literal-ok: minus the card's 1px border */
   display: flex;
   flex-direction: column;
 }
