@@ -156,13 +156,47 @@
   transition: none;
 }
 
-.toast {
-  composes: surface from "../../styles/squircle.module.css";
+/* Notification stack: newest in front, older ones peek out above it (fanned out on hover).
+   All toasts share one grid cell, so they share the widest one's width. */
+.toastStack {
   position: fixed;
   left: 50%;
   bottom: 28px;
-  transform: translateX(-50%);
   z-index: var(--z-side-panel);
+  transform: translateX(-50%);
+  display: grid;
+  max-width: min(640px, calc(100vw - 32px));
+  --toast-peek: 8px;
+  --toast-fan: 52px;
+  --toast-count: 1;
+}
+
+.toastStack[data-count="2"] { --toast-count: 2; }
+.toastStack[data-count="3"] { --toast-count: 3; }
+
+/* Keep the pointer inside the stack while it is fanned out. */
+.toastStack::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(100% + (var(--toast-count) - 1) * var(--toast-fan));
+}
+
+.toast {
+  composes: surface from "../../styles/squircle.module.css";
+  grid-area: 1 / 1;
+  position: relative;
+  justify-content: center;
+  transform: translateY(calc(var(--toast-index, 0) * var(--toast-peek) * -1))
+    scale(calc(1 - var(--toast-index, 0) * 0.05));
+  transform-origin: 50% 0;
+  transition:
+    transform var(--motion-enter-soft),
+    opacity var(--motion-enter-soft);
+  animation: toastIn var(--motion-enter-soft);
+  cursor: default;
   display: flex;
   align-items: center;
   gap: var(--spacing-sm-plus);
@@ -173,6 +207,37 @@
   font-size: var(--font-size-body);
   font-weight: 500;
   box-shadow: 0 8px 24px var(--color-shadow);
+}
+
+.toast:not([data-front]) {
+  opacity: 0.85;
+}
+
+.toast:not([data-front]) > * {
+  visibility: hidden;
+}
+
+.toastStack:hover .toast {
+  transform: translateY(calc(var(--toast-index, 0) * var(--toast-fan) * -1));
+  opacity: 1;
+}
+
+.toastStack:hover .toast > * {
+  visibility: visible;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+    animation: none;
+  }
 }
 
 .toastMessage {
