@@ -1,3 +1,10 @@
+---
+type: Plan
+title: Versio ロードマップ
+description: これから達成するプロダクト目標だけを書く。
+tags: [roadmap]
+---
+
 # Versio ロードマップ
 
 > 2026-11-26  
@@ -121,7 +128,7 @@ UI の置き方は [UI_INTERACTION_PRINCIPLES.md](./UI_INTERACTION_PRINCIPLES.md
 
 詳細仕様・ベンチ・監査手順は専門文書へ。ここは受け入れ目標のみ。
 
-参照: [ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md](./ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md)、[TRANSLATION_CORPUS_AUDIT.md](./TRANSLATION_CORPUS_AUDIT.md)
+参照: [ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md](./ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md)、[TRANSLATION_CORPUS_AUDIT.md](./docs/history/TRANSLATION_CORPUS_AUDIT.md)
 
 ### B0. 継続的な保守リファクタリング
 

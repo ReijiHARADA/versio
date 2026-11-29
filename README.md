@@ -105,8 +105,8 @@ npm run verify:browser   # Playwright（dev / preview 起動後）
 | [UI_INTERACTION_PRINCIPLES.md](./UI_INTERACTION_PRINCIPLES.md) | UI の設計原則 |
 | [DATA_ARCHITECTURE.md](./DATA_ARCHITECTURE.md) | Paper Package / SQLite |
 | [ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md](./ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md) | PDF 抽出のアーキテクチャ |
-| [TRANSLATION_CORPUS_AUDIT.md](./TRANSLATION_CORPUS_AUDIT.md) | 翻訳品質の監査 |
-| [P0_HARDENING.md](./P0_HARDENING.md) | セキュリティ・起動・再現ビルド |
+| [TRANSLATION_CORPUS_AUDIT.md](./docs/history/TRANSLATION_CORPUS_AUDIT.md) | 旧エンジン（MADLAD）時代の翻訳品質監査（履歴） |
+| [P0_HARDENING.md](./docs/history/P0_HARDENING.md) | 2026-09 のセキュリティ・起動・再現ビルドの改善メモ（履歴） |
 | [docs/](./docs/) | ベンチマーク・評価・リリース手順など |
 | [docs/research/](./docs/research/) | 翻訳モデルの評価・実験ノート |
 | [AGENTS.md](./AGENTS.md) | コーディングエージェント向けの実装制約 |

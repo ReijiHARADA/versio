@@ -1,3 +1,11 @@
+---
+type: Report
+title: P0 改善メモ（2026-09-13）
+description: 製品投入向けの 4 課題（起動時の本文ロード廃止など）の実装要約。履歴。
+tags: [history, hardening]
+status: deprecated
+---
+
 # P0 改善メモ（2026-09-13）
 
 製品投入向けの 4 課題。実装の要約と残課題。
