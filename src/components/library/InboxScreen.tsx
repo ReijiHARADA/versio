@@ -47,7 +47,7 @@ export function InboxScreen() {
   const openPaper = useOpenPaper();
 
   return (
-    <div className={styles.container}>
+    <div className={styles.container} data-inbox-drop="" data-pane-drop="">
       <PdfFileInput inputRef={fileInputRef} onFiles={(files) => void tryStartPdfImports(files)} />
 
       <header className={styles.header} data-tauri-drag-region>

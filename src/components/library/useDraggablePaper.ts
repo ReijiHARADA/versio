@@ -55,6 +55,8 @@ export function useDraggablePaper(
       skipClick.current = false;
       const card = (event.currentTarget as HTMLElement).closest<HTMLElement>("article[data-paper-id][data-layout]");
       let draggedIds: string[] = [];
+      // The folder / inbox pane holding the card (split view shows two).
+      const originPane = (event.currentTarget as HTMLElement).closest("[data-pane-drop]");
       const pointerId = event.pointerId;
       const originX = event.clientX;
       const originY = event.clientY;
@@ -81,7 +83,7 @@ export function useDraggablePaper(
         movePointer(
           moveEvent.clientX,
           moveEvent.clientY,
-          paperDropTargetAtPoint(moveEvent.clientX, moveEvent.clientY)
+          paperDropTargetAtPoint(moveEvent.clientX, moveEvent.clientY, originPane)
         );
       };
 
@@ -90,9 +92,10 @@ export function useDraggablePaper(
         stop();
         if (!dragging) return;
         skipClick.current = true;
-        const targetId = paperDropTargetAtPoint(upEvent.clientX, upEvent.clientY);
+        const targetId = paperDropTargetAtPoint(upEvent.clientX, upEvent.clientY, originPane);
         endDrag();
-        if (targetId && upEvent.type !== "pointercancel") {
+        // Released over the folder it came from: nothing to move.
+        if (targetId && targetId !== sourceNodeIdRef.current && upEvent.type !== "pointercancel") {
           void completePaperDrop(targetId, draggedIds, sourceNodeIdRef.current ?? null);
         }
       };
