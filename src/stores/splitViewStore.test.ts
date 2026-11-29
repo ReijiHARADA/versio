@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { useSplitView } from "./splitViewStore";
+import { openInFocusedSplitPane, useSplitView } from "./splitViewStore";
 
 const state = () => useSplitView.getState();
 
@@ -52,5 +52,32 @@ describe("split view left tab group", () => {
     state().showPage("page:/");
     state().openSplit("paper:a");
     expect(state()).toMatchObject({ tab: "paper:a", leftTabs: ["paper:a"] });
+  });
+});
+
+describe("sidebar navigation into the focused pane", () => {
+  beforeEach(() => state().closeSplit());
+
+  it("leaves navigation to the router unless the left pane has focus", () => {
+    expect(openInFocusedSplitPane("/favorites")).toBe(false);
+    state().openSplit("paper:a");
+    expect(openInFocusedSplitPane("/favorites")).toBe(false);
+  });
+
+  it("shows library pages, folders and papers in the focused left pane", () => {
+    state().openSplit("paper:a");
+    state().setFocus("left");
+    expect(openInFocusedSplitPane("/trash")).toBe(true);
+    expect(state().tab).toBe("page:/trash");
+    expect(openInFocusedSplitPane("/project/f1")).toBe(true);
+    expect(state().tab).toBe("folder:f1");
+    expect(openInFocusedSplitPane("/settings")).toBe(false);
+  });
+
+  it("returns focus to the right when the split closes", () => {
+    state().openSplit("paper:a");
+    state().setFocus("left");
+    state().closeSplit();
+    expect(state().focus).toBe("right");
   });
 });

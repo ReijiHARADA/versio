@@ -105,6 +105,27 @@ async function attachToWorkspace(nodeId: string, paperId: string): Promise<void>
 }
 
 
+/** Importing a PDF whose paper sits in the trash brings that paper back instead of failing as a duplicate. */
+async function restoreTrashedDuplicate(jobId: string, paperId: string, workspaceNodeId?: string): Promise<void> {
+  try {
+    const { restorePaperFromTrash } = await import("../trashService");
+    const restored = await restorePaperFromTrash(paperId);
+    useLibraryCache.getState().addPaper(restored);
+    if (workspaceNodeId) await attachToWorkspace(workspaceNodeId, paperId);
+    useImportJobStore.getState().removeJob(jobId);
+    showToast({ kind: "info", message: `「${displayPaperTitle(restored)}」をゴミ箱から戻しました` });
+  } catch (error) {
+    console.error("Failed to restore trashed duplicate:", error);
+    useImportJobStore.getState().patchJob(jobId, {
+      stage: "failed",
+      failureKind: "duplicate",
+      existingPaperId: paperId,
+      message: "同じ論文がゴミ箱にあります",
+      error: error instanceof Error ? error.message : "ゴミ箱からの復元に失敗しました",
+    });
+  }
+}
+
 async function runImport(jobId: string, file: File, fileKey: string, workspaceNodeId?: string): Promise<void> {
   const patch = useImportJobStore.getState().patchJob;
   // Extraction proceeds without waiting for the translation model.
@@ -112,6 +133,7 @@ async function runImport(jobId: string, file: File, fileKey: string, workspaceNo
   let attached = false;
   let similarChecked = false;
   let duplicatePaperId: string | undefined;
+  let duplicateInTrash = false;
   const controller = importAbortControllers.get(jobId) ?? new AbortController();
   importAbortControllers.set(jobId, controller);
 
@@ -137,6 +159,7 @@ async function runImport(jobId: string, file: File, fileKey: string, workspaceNo
               next.message.toLowerCase().includes("already imported"))
           ) {
             duplicatePaperId = next.paper.id;
+            duplicateInTrash = Boolean(next.paper.trashedAt);
             patch(jobId, {
               stage: "duplicate",
               failureKind: "duplicate",
@@ -238,6 +261,10 @@ async function runImport(jobId: string, file: File, fileKey: string, workspaceNo
     importAbortControllers.delete(jobId);
     // importPDFV2 returns null for duplicates AND for handled failures.
     // Only the duplicate path sets duplicatePaperId via onProgress.
+    if (duplicatePaperId && duplicateInTrash) {
+      await restoreTrashedDuplicate(jobId, duplicatePaperId, workspaceNodeId);
+      return;
+    }
     if (duplicatePaperId) {
       useImportJobStore.getState().patchJob(jobId, {
         stage: "duplicate",

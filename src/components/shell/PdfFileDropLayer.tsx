@@ -5,8 +5,9 @@ import {
 } from "@solar-icons/react/linear";
 import {
   fileFromDroppedPath,
-  firstPdfPath,
+  pdfPaths,
   importWorkspaceNodeIdFromLocation,
+  isPdfFile,
   tryStartPdfImport,
 } from "../../services/pdfImport";
 import { showToast } from "../../stores/toastStore";
@@ -33,6 +34,18 @@ export function PdfFileDropLayer() {
     await tryStartPdfImport(file, { workspaceNodeId });
   }, []);
 
+  /** Imports every dropped PDF in order; one unreadable file does not stop the rest. */
+  const importDroppedPaths = useCallback(async (paths: string[]) => {
+    for (const path of paths) {
+      try {
+        await importDroppedFile(await fileFromDroppedPath(path));
+      } catch (error: unknown) {
+        console.error("Failed to read dropped PDF:", error);
+        showToast({ kind: "error", message: "読み込みに失敗しました" });
+      }
+    }
+  }, [importDroppedFile]);
+
   useEffect(() => {
     if (!isTauriApp()) return;
     let cancelled = false;
@@ -51,17 +64,12 @@ export function PdfFileDropLayer() {
           return;
         }
         setHovering(false);
-        const path = firstPdfPath(payload.paths);
-        if (!path) {
+        const paths = pdfPaths(payload.paths);
+        if (!paths.length) {
           showToast({ kind: "error", message: "PDF形式ではありません" });
           return;
         }
-        void fileFromDroppedPath(path)
-          .then((file) => importDroppedFile(file))
-          .catch((error: unknown) => {
-            console.error("Failed to read dropped PDF:", error);
-            showToast({ kind: "error", message: "読み込みに失敗しました" });
-          });
+        void importDroppedPaths(paths);
       });
       if (cancelled) {
         stop();
@@ -74,7 +82,7 @@ export function PdfFileDropLayer() {
       cancelled = true;
       unlisten?.();
     };
-  }, [importDroppedFile]);
+  }, [importDroppedPaths]);
 
   // PDFs opened from Finder ("Open With") or `open -a Versio a.pdf b.pdf`.
   // Rust queues them (they can arrive before this mounts); drain on mount and on each signal.
@@ -85,15 +93,7 @@ export function PdfFileDropLayer() {
 
     const drain = async () => {
       const { invoke } = await import("@tauri-apps/api/core");
-      const paths = await invoke<string[]>("take_opened_pdfs");
-      for (const path of paths) {
-        try {
-          await importDroppedFile(await fileFromDroppedPath(path));
-        } catch (error: unknown) {
-          console.error("Failed to read opened PDF:", error);
-          showToast({ kind: "error", message: "読み込みに失敗しました" });
-        }
-      }
+      await importDroppedPaths(await invoke<string[]>("take_opened_pdfs"));
     };
 
     void (async () => {
@@ -111,7 +111,7 @@ export function PdfFileDropLayer() {
       cancelled = true;
       unlisten?.();
     };
-  }, [importDroppedFile]);
+  }, [importDroppedPaths]);
 
   useEffect(() => {
     if (isTauriApp()) return;
@@ -136,8 +136,14 @@ export function PdfFileDropLayer() {
       event.preventDefault();
       dragDepth.current = 0;
       setHovering(false);
-      const file = event.dataTransfer?.files[0];
-      if (file) void importDroppedFile(file);
+      const files = Array.from(event.dataTransfer?.files ?? []).filter(isPdfFile);
+      if (!files.length) {
+        showToast({ kind: "error", message: "PDF形式ではありません" });
+        return;
+      }
+      void (async () => {
+        for (const file of files) await importDroppedFile(file);
+      })();
     };
 
     window.addEventListener("dragenter", onEnter);

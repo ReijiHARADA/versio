@@ -7,7 +7,7 @@ import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE, useAppStore } from "..
 import { getAllPapers, getAllWorkspacePapers } from "../../services/database";
 import { seedIntroductionPaper } from "../../services/introductionPaper";
 import { addPaperToWorkspace, createWorkspaceNode, listWorkspace, movePaperInWorkspace, removePaperFromAllWorkspaces, removeWorkspaceItem } from "../../services/projectService";
-import { tryStartPdfImport } from "../../services/pdfImport";
+import { tryStartPdfImports } from "../../services/pdfImport";
 import type { WorkspaceNode } from "../../types/project";
 import { AppSidebar } from "./AppSidebar";
 import { PaperTabBar } from "./PaperTabBar";
@@ -137,6 +137,9 @@ export function AppShell() {
   }, [isPresentationDemo, mergeWorkspaceNodes, setLoaded, setMemberships, setPapers]);
 
   const routeNodeId = location.pathname.startsWith("/project/") ? location.pathname.slice("/project/".length).split("/")[0] : null;
+  // The sidebar highlights the folder of the pane it drives (the left pane while it has focus).
+  const leftFocusTab = useSplitView((state) => (state.focus === "left" ? state.tab : null));
+  const sidebarNodeId = leftFocusTab ? (leftFocusTab.startsWith("folder:") ? leftFocusTab.slice("folder:".length) : null) : routeNodeId;
   const papers = useLibraryCache((state) => state.papers); const inboxCount = useMemo(() => {
     const activeNodes = new Set(workspaceNodes.map((node) => node.id));
     const assigned = new Set(
@@ -227,9 +230,9 @@ export function AppShell() {
 
   return <div className={styles.shell}>
     <div className={styles.titlebarDrag} data-tauri-drag-region />
-    <PdfFileInput inputRef={fileInputRef} onFile={(file) => { void tryStartPdfImport(file, fileNodeId ? { workspaceNodeId: fileNodeId } : undefined); setFileNodeId(null); }} />
-    <AppSidebar workspaceNodes={workspaceNodes} searchQuery={searchQuery} onSearchChange={setSearchQuery} onNewWorkspace={() => setCreateParentId(null)} onNewChild={(node) => setCreateParentId(node.id)} onDeleteNode={deleteNode} onAddPaperToWorkspace={addPaperFile} activeNodeId={routeNodeId} inboxCount={inboxCount} />
-    <div className={styles.mainColumn}><PaperTabBar /><div className={styles.cards} data-main-pane><div className={styles.splitPeekLeft} data-split-peek-left aria-hidden />{splitTab && <SplitReaderPane tab={splitTab} />}<div className={styles.main} style={splitTab ? { flexGrow: 1 - clampSplitRatio(splitRatio) } : undefined} data-main-card><div ref={mainBodyRef} className={styles.mainBody} data-paper-marquee>{demoReady && <Outlet context={{ openNewWorkspace: () => setCreateParentId(null) }} />}</div><div className={styles.mainRim} aria-hidden /></div></div></div><div className={styles.splitPeek} data-split-peek aria-hidden /><div id={INSPECTOR_SLOT_ID} className={styles.inspectorSlot} /><div className={styles.splitPeek} data-split-peek-outer aria-hidden /><PaperDragPreview /><PaperMarquee />
+    <PdfFileInput inputRef={fileInputRef} onFiles={(files) => { void tryStartPdfImports(files, fileNodeId ? { workspaceNodeId: fileNodeId } : undefined); setFileNodeId(null); }} />
+    <AppSidebar workspaceNodes={workspaceNodes} searchQuery={searchQuery} onSearchChange={setSearchQuery} onNewWorkspace={() => setCreateParentId(null)} onNewChild={(node) => setCreateParentId(node.id)} onDeleteNode={deleteNode} onAddPaperToWorkspace={addPaperFile} activeNodeId={sidebarNodeId} inboxCount={inboxCount} />
+    <div className={styles.mainColumn}><PaperTabBar /><div className={styles.cards} data-main-pane><div className={styles.splitPeekLeft} data-split-peek-left aria-hidden />{splitTab && <SplitReaderPane tab={splitTab} />}<div className={styles.main} style={splitTab ? { flexGrow: 1 - clampSplitRatio(splitRatio) } : undefined} data-main-card onPointerDownCapture={() => useSplitView.getState().setFocus("right")}><div ref={mainBodyRef} className={styles.mainBody} data-paper-marquee>{demoReady && <Outlet context={{ openNewWorkspace: () => setCreateParentId(null) }} />}</div><div className={styles.mainRim} aria-hidden /></div></div></div><div className={styles.splitPeek} data-split-peek aria-hidden /><div id={INSPECTOR_SLOT_ID} className={styles.inspectorSlot} /><div className={styles.splitPeek} data-split-peek-outer aria-hidden /><PaperDragPreview /><PaperMarquee />
     <PlamoDownloadToast raised={Boolean(toast)} />
     <TagMenu />
     {toast && <div ref={toastRef} className={`${styles.toast} ${toast.kind === "error" ? styles.toastError : toast.kind === "info" ? styles.toastInfo : styles.toastOk}`} role="status"><span className={styles.toastMessage}>{toast.message}</span>{toast.actionLabel && toast.onAction && <button type="button" className={styles.toastAction} onClick={() => { toast.onAction?.(); clearToast(); }}>{toast.actionLabel}</button>}</div>}

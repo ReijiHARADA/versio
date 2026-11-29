@@ -7,7 +7,7 @@ import { useLibraryCache } from "../../stores/libraryCache";
 import { useImportJobStore, visibleImportJobs } from "../../stores/importJobStore";
 import { useProjectStore } from "../../stores/projectStore";
 import { useLibraryPaperSearch } from "../../hooks/useLibraryPaperSearch";
-import { tryStartPdfImport } from "../../services/pdfImport";
+import { tryStartPdfImports } from "../../services/pdfImport";
 import { LibraryViewToggle, useLibraryView } from "./LibraryViewToggle";
 import { LibrarySortMenu, useSortedPapers } from "./LibrarySortMenu";
 import { useDeletePaper } from "../../hooks/useDeletePaper";
@@ -38,7 +38,7 @@ export function LibraryScreen() {
       <PdfFileInput
         inputRef={fileInputRef}
         testId="library-add-pdf-input"
-        onFile={(file) => void tryStartPdfImport(file)}
+        onFiles={(files) => void tryStartPdfImports(files)}
       />
 
       <header className={styles.header} data-tauri-drag-region>

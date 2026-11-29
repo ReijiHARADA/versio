@@ -7,7 +7,7 @@ import { useLibraryCache } from "../../stores/libraryCache";
 import { useImportJobStore, visibleImportJobs } from "../../stores/importJobStore";
 import { useProjectStore } from "../../stores/projectStore";
 import { useLibraryPaperSearch } from "../../hooks/useLibraryPaperSearch";
-import { tryStartPdfImport } from "../../services/pdfImport";
+import { tryStartPdfImports } from "../../services/pdfImport";
 import { useDeletePaper } from "../../hooks/useDeletePaper";
 import { useImportJobRecovery } from "./useImportJobRecovery";
 import { LibraryViewToggle, useLibraryView } from "./LibraryViewToggle";
@@ -48,7 +48,7 @@ export function InboxScreen() {
 
   return (
     <div className={styles.container}>
-      <PdfFileInput inputRef={fileInputRef} onFile={(file) => void tryStartPdfImport(file)} />
+      <PdfFileInput inputRef={fileInputRef} onFiles={(files) => void tryStartPdfImports(files)} />
 
       <header className={styles.header} data-tauri-drag-region>
         <div className={styles.headerLeft}>

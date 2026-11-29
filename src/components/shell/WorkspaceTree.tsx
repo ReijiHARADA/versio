@@ -17,6 +17,7 @@ import type { Paper } from "../../types/paper";
 import { buildWorkspaceTree, collectDescendantIds } from "../../data/workspace/tree";
 import { useProjectStore } from "../../stores/projectStore";
 import { showToast } from "../../stores/toastStore";
+import { openInFocusedSplitPane } from "../../stores/splitViewStore";
 import { useLibraryCache } from "../../stores/libraryCache";
 import { useFolderExport } from "../../hooks/useFolderExport";
 import { useDraggablePaper } from "../library/useDraggablePaper";
@@ -339,6 +340,7 @@ export function WorkspaceTree({
                 lastNodeClick.current = rename ? null : { nodeId: node.id, at: event.timeStamp, toggled };
                 setOpenMenuId(null);
                 if (rename) setEditingId(node.id);
+                if (openInFocusedSplitPane(`/project/${node.id}`)) event.preventDefault();
               }}
             >
               <span className={styles.icon} style={folderIconStyle(node)}>
@@ -440,7 +442,7 @@ function PaperItem({
         onPointerDown={drag.onPointerDown}
         onDragStart={(event) => event.preventDefault()}
         onClick={(event) => {
-          if (drag.consumeClickIfDragged()) event.preventDefault();
+          if (drag.consumeClickIfDragged() || openInFocusedSplitPane(`/reader/${paper.id}`)) event.preventDefault();
         }}
       >
         <span className={styles.icon}>

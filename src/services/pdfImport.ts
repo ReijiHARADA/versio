@@ -8,8 +8,8 @@ export function isPdfFile(file: File): boolean {
   return file.type.includes("pdf") || isPdfFilename(file.name);
 }
 
-export function firstPdfPath(paths: string[]): string | null {
-  return paths.find((path) => isPdfFilename(path)) ?? null;
+export function pdfPaths(paths: string[]): string[] {
+  return paths.filter((path) => isPdfFilename(path));
 }
 
 export function importWorkspaceNodeIdFromLocation(
@@ -32,6 +32,14 @@ export async function fileFromDroppedPath(path: string): Promise<File> {
   });
   Object.defineProperty(file, "path", { value: path });
   return file;
+}
+
+/** Starts one background import per PDF, in order, so several dropped or picked files all land. */
+export async function tryStartPdfImports(
+  files: File[],
+  options?: { workspaceNodeId?: string }
+): Promise<void> {
+  for (const file of files) await startBackgroundImport(file, options);
 }
 
 export async function tryStartPdfImport(

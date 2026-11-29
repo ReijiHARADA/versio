@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  firstPdfPath,
+  pdfPaths,
   importWorkspaceNodeIdFromLocation,
   isPdfFilename,
 } from "../services/pdfImport";
@@ -12,11 +12,11 @@ describe("pdfImport helpers", () => {
     expect(isPdfFilename("notes.txt")).toBe(false);
   });
 
-  it("picks the first pdf path from a dropped list", () => {
+  it("keeps every pdf path from a dropped list", () => {
     expect(
-      firstPdfPath(["/tmp/notes.txt", "/tmp/study.PDF", "/tmp/other.pdf"])
-    ).toBe("/tmp/study.PDF");
-    expect(firstPdfPath(["/tmp/notes.txt"])).toBeNull();
+      pdfPaths(["/tmp/notes.txt", "/tmp/study.PDF", "/tmp/other.pdf"])
+    ).toEqual(["/tmp/study.PDF", "/tmp/other.pdf"]);
+    expect(pdfPaths(["/tmp/notes.txt"])).toEqual([]);
   });
 
   it("uses the open project for import membership", () => {

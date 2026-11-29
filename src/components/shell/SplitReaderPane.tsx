@@ -7,6 +7,8 @@ import { SPLIT_INSPECTOR_SLOT_ID } from "./inspectorSlot";
 import { ProjectScreen } from "../project/ProjectScreen";
 import { LibraryScreen } from "../library/LibraryScreen";
 import { InboxScreen } from "../library/InboxScreen";
+import { FavoritesScreen } from "../library/FavoritesScreen";
+import { TrashScreen } from "../library/TrashScreen";
 import styles from "./AppShell.module.css";
 import { suppressTextSelection } from "../../utils/dragSelection";
 import { SplitPaneContext } from "./splitPaneContext";
@@ -67,7 +69,12 @@ export function SplitReaderPane({ tab }: { tab: SplitTab }) {
 
   return (
     <>
-      <div className={`${styles.main} ${styles.splitCard}`} style={{ flexGrow: clampSplitRatio(ratio) }} data-split-card>
+      <div
+        className={`${styles.main} ${styles.splitCard}`}
+        style={{ flexGrow: clampSplitRatio(ratio) }}
+        data-split-card
+        onPointerDownCapture={() => useSplitView.getState().setFocus("left")}
+      >
         <div className={styles.splitPane} data-split-pane>
           <SplitPaneContext.Provider value={true}>
             <Suspense fallback={null}>
@@ -75,6 +82,10 @@ export function SplitReaderPane({ tab }: { tab: SplitTab }) {
                 <LibraryScreen />
               ) : page === "/inbox" ? (
                 <InboxScreen />
+              ) : page === "/favorites" ? (
+                <FavoritesScreen />
+              ) : page === "/trash" ? (
+                <TrashScreen />
               ) : kind === "paper" ? (
                 <ReaderScreen key={tab} paperId={id} onClosePane={() => useSplitView.getState().removeLeftTab(tab)} />
               ) : (

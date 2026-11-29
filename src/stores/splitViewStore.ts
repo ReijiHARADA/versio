@@ -6,10 +6,10 @@ import type { TabKey } from "./paperTabsStore";
  * Split view (UI state only): a second paper, folder or pinned page shown on the left of the main card, beside the
  * routed page on the right. Opened by dragging a paper tab onto either half of the card (the right half moves the routed paper to the left).
  */
-/** A pinned page (すべての論文 / インボックス) shown in the left pane. It is not a strip tab. */
-export type PageTab = "page:/" | "page:/inbox";
+/** A library page (すべての論文 / インボックス / お気に入り / ゴミ箱) shown in the left pane. It is not a strip tab. */
+export type PageTab = "page:/" | "page:/inbox" | "page:/favorites" | "page:/trash";
 export type SplitTab = TabKey | PageTab;
-export const PAGE_PATHS = ["/", "/inbox"] as const;
+export const PAGE_PATHS = ["/", "/inbox", "/favorites", "/trash"] as const;
 export const pageTabForPath = (pathname: string): PageTab | null =>
   (PAGE_PATHS as readonly string[]).includes(pathname) ? (`page:${pathname}` as PageTab) : null;
 export const isPageTab = (tab: SplitTab | null): tab is PageTab => tab != null && tab.startsWith("page:");
@@ -22,6 +22,9 @@ type SplitViewState = {
   leftTabs: TabKey[];
   /** Left pane's share of the card width (0–1). */
   ratio: number;
+  /** Pane the user last worked in; sidebar navigation goes there while split. Not persisted. */
+  focus: "left" | "right";
+  setFocus: (focus: "left" | "right") => void;
   /** Shows `tab` in the left pane and adds it to the left group (starting one if closed). */
   openSplit: (tab: TabKey) => void;
   closeSplit: () => void;
@@ -47,12 +50,14 @@ export const useSplitView = create<SplitViewState>()(
       tab: null,
       leftTabs: [],
       ratio: 0.5,
+      focus: "right",
+      setFocus: (focus) => set((state) => (state.focus === focus ? state : { focus })),
       openSplit: (tab) =>
         set((state) => {
           const base = state.tab ? state.leftTabs : [];
           return { tab, leftTabs: base.includes(tab) ? base : [...base, tab] };
         }),
-      closeSplit: () => set({ tab: null, leftTabs: [] }),
+      closeSplit: () => set({ tab: null, leftTabs: [], focus: "right" }),
       showPage: (page) => set((state) => ({ tab: page, leftTabs: state.tab ? state.leftTabs : [] })),
       addLeftTab: (tab) =>
         set((state) => (!state.tab || state.leftTabs.includes(tab) ? state : { leftTabs: [...state.leftTabs, tab] })),
@@ -61,14 +66,14 @@ export const useSplitView = create<SplitViewState>()(
           if (isPageTab(tab)) {
             if (state.tab !== tab) return state;
             const next = state.leftTabs[state.leftTabs.length - 1] ?? null;
-            return next ? { tab: next } : { tab: null, leftTabs: [] };
+            return next ? { tab: next } : { tab: null, leftTabs: [], focus: "right" as const };
           }
           if (!state.leftTabs.includes(tab) && state.tab !== tab) return state;
           const index = state.leftTabs.indexOf(tab);
           const leftTabs = state.leftTabs.filter((key) => key !== tab);
           if (state.tab !== tab) return { leftTabs };
           const next = leftTabs[index] ?? leftTabs[index - 1] ?? null;
-          return next ? { tab: next, leftTabs } : { tab: null, leftTabs: [] };
+          return next ? { tab: next, leftTabs } : { tab: null, leftTabs: [], focus: "right" as const };
         }),
       setRatio: (ratio) => set({ ratio: clampSplitRatio(ratio) }),
     }),
@@ -87,3 +92,29 @@ export const useSplitView = create<SplitViewState>()(
     }
   )
 );
+
+/**
+ * Routes a sidebar destination into the left pane when the split is open and the left pane has focus.
+ * Returns true when handled (the caller skips its own navigation). Settings and other routes stay on the right.
+ */
+export function openInFocusedSplitPane(path: string): boolean {
+  const state = useSplitView.getState();
+  if (!state.tab || state.focus !== "left") return false;
+  const page = pageTabForPath(path);
+  if (page) {
+    state.showPage(page);
+    return true;
+  }
+  const match = /^\/(reader|project)\/([^/?#]+)/.exec(path);
+  if (!match) return false;
+  const id = decodeURIComponent(match[2]);
+  state.openSplit(match[1] === "reader" ? `paper:${id}` : `folder:${id}`);
+  return true;
+}
+
+/** Path shown in the left pane, for sidebar highlighting. */
+export function splitTabPath(tab: SplitTab): string {
+  if (isPageTab(tab)) return pagePath(tab);
+  const at = tab.indexOf(":");
+  return `${tab.slice(0, at) === "paper" ? "/reader" : "/project"}/${tab.slice(at + 1)}`;
+}
