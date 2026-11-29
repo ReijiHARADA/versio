@@ -308,6 +308,8 @@
     rgb(0 0 0 / var(--edge-shade)) /* color-literal-ok: dynamic edge shade */
   );
   -webkit-mask-box-image: var(--sq-rim-card);
+  /* Set by the active tab: no rim across the tab's joint with the card. */
+  clip-path: var(--tab-rim-notch, none);
 }
 
 /* Opening the inspector: the layout narrows in one step (no per-frame reflow of the paper), and only the

@@ -10,6 +10,7 @@
   gap: var(--spacing-md);
   font-size: var(--font-size-title);
   font-weight: 500;
-  z-index: var(--z-overlay);
+  /* Above the title bar controls: tabs and search must dim with the rest, not stay lit. */
+  z-index: var(--z-modal);
   pointer-events: none;
 }

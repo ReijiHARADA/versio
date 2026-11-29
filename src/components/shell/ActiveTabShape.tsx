@@ -5,6 +5,8 @@ import { SETTLE_MS } from "./tabDrag";
 import styles from "./PaperTabBar.module.css";
 
 const SHADOW_ROOM = 32;
+/** Depth of the cut in the card rim under the active tab (covers the rim's 1–2px ring). */
+const RIM_NOTCH = 3;
 /** Cuts the shadow at the card's top edge but keeps a cap that drops `width` px wide into it. */
 const dropClip = (left: number | null, right: number | null) => {
   const S = SHADOW_ROOM;
@@ -60,6 +62,17 @@ export function ActiveTabShape({ moving, textured, card: cardSelector = "[data-m
     const r = tab.getBoundingClientRect();
     setGap(snapGap(r.left - c.left));
     setRightGap(snapGap(c.right - r.right));
+    // Cut the card rim's top edge under the tab so its edge highlight never draws a seam across
+    // the joint (visible in dark mode). The rim box sits 1px outside the card.
+    const s = shapeRef.current?.getBoundingClientRect();
+    if (s) {
+      const from = Math.max(0, s.left - c.left + 1);
+      const to = Math.max(from, s.right - c.left + 1);
+      card.style.setProperty(
+        "--tab-rim-notch",
+        `polygon(0 0, ${from}px 0, ${from}px ${RIM_NOTCH}px, ${to}px ${RIM_NOTCH}px, ${to}px 0, 100% 0, 100% 100%, 0 100%)`
+      );
+    }
     // Only folder tabs carry the texture; paper tabs still need the gap above.
     if (!texture) return;
     const t = texture.getBoundingClientRect();
@@ -83,6 +96,7 @@ export function ActiveTabShape({ moving, textured, card: cardSelector = "[data-m
       observer.disconnect();
       bar?.removeEventListener("transitionend", sync);
       bar?.removeEventListener("animationend", sync);
+      card.style.removeProperty("--tab-rim-notch");
     };
   }, [cardSelector]);
   // While tabs move (drag, then the glide into place) follow the tab every frame.

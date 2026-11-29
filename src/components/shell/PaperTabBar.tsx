@@ -158,10 +158,15 @@ export function PaperTabBar() {
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
+    const search = document.querySelector("[data-titlebar-right]");
+    if (search) observer.observe(search);
+    // The sidebar and inspector glide; the search field can move without either box resizing.
     window.addEventListener("resize", measure);
+    document.addEventListener("transitionend", measure);
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", measure);
+      document.removeEventListener("transitionend", measure);
     };
   }, []);
 
@@ -662,7 +667,7 @@ export function PaperTabBar() {
         onKeyDown={(event) => { if (event.key === "Enter") open(); }}
       >
         {/* In split view the page shows in the left card; one left on the right card is only filled. */}
-        {active && <ActiveTabShape moving={drag != null} textured={false} card={split ? "[data-split-card]" : "[data-main-card]"} />}
+        {active && <ActiveTabShape moving={drag != null} textured card={split ? "[data-split-card]" : "[data-main-card]"} />}
         <Icon className={styles.icon} size={15} strokeWidth={1.6} aria-hidden />
       </div>
     );
@@ -675,7 +680,12 @@ export function PaperTabBar() {
       data-tauri-drag-region="deep"
       role="tablist"
       aria-label="開いている論文とフォルダ"
-      style={{ paddingLeft, paddingRight: Math.max(EDGE_PAD + 10, inset.right) }}
+      style={{
+        paddingLeft,
+        paddingRight: Math.max(EDGE_PAD + 10, inset.right),
+        // Nothing (a squeezed strip's last tab, a flare, a dragged tab) ever draws under the search field.
+        clipPath: inset.right > 0 ? `inset(-48px ${Math.max(0, inset.right - 8)}px -48px -48px)` : undefined,
+      }}
     >
       {leadWidth != null && (
         <div className={styles.lead} style={{ width: leadWidth, paddingRight: leadGutter }}>
