@@ -42,12 +42,16 @@ export function setPaperDropHandler(handler: PaperDropHandler | null): void {
   paperDropHandler = handler;
 }
 
-export function paperDropTargetAtPoint(x: number, y: number): string | null {
+/** Drop target under the point. `originPane` (the pane the drag started in) is never a target
+ *  itself, so releasing a card back over its own folder / inbox pane does nothing. */
+export function paperDropTargetAtPoint(x: number, y: number, originPane?: Element | null): string | null {
   const node = document.elementFromPoint(x, y);
   if (!(node instanceof Element)) return null;
   if (node.closest("[data-paper-drop-invalid]")) return null;
-  if (node.closest(`[${INBOX_DROP_ATTR}]`)) return INBOX_DROP_ID;
-  return node.closest(`[${PROJECT_DROP_ATTR}]`)?.getAttribute(PROJECT_DROP_ATTR) ?? null;
+  const target = node.closest(`[${INBOX_DROP_ATTR}], [${PROJECT_DROP_ATTR}]`);
+  if (!target || target === originPane) return null;
+  if (target.hasAttribute(INBOX_DROP_ATTR)) return INBOX_DROP_ID;
+  return target.getAttribute(PROJECT_DROP_ATTR);
 }
 
 export async function completePaperDrop(
@@ -81,7 +85,7 @@ export const usePaperDragStore = create<PaperDragState>((set) => ({
       dragLabel: label,
       pointerX: x,
       pointerY: y,
-      dropTargetId: paperDropTargetAtPoint(x, y),
+      dropTargetId: null,
     });
   },
 

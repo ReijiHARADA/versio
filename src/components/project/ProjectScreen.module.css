@@ -3,6 +3,13 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  transition: box-shadow 120ms ease;
+}
+
+/* A paper or folder held over this folder's pane (from the other split pane or the sidebar). */
+.paneDropTarget {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent-light) 40%, transparent);
 }
 
 /* Matches the Library / Inbox header (LibraryScreen.module.css). */

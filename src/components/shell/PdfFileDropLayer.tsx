@@ -16,6 +16,11 @@ import styles from "./PdfFileDropLayer.module.css";
 import { Presence, MotionDiv } from "../ui/Presence";
 import motion from "../../styles/motion.module.css";
 
+/** Text fields keep their own paste. */
+function isTextTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("input, textarea, [contenteditable='true']") != null;
+}
+
 function dragHasFiles(event: DragEvent): boolean {
   return Array.from(event.dataTransfer?.types ?? []).includes("Files");
 }
@@ -112,6 +117,45 @@ export function PdfFileDropLayer() {
       unlisten?.();
     };
   }, [importDroppedPaths]);
+
+  // ⌘V with PDFs copied in Finder imports them (text fields keep their normal paste).
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      if (isTextTarget(event.target)) return;
+      const files = Array.from(event.clipboardData?.files ?? []).filter(isPdfFile);
+      if (!isTauriApp()) {
+        if (!files.length) return;
+        event.preventDefault();
+        void (async () => {
+          for (const file of files) await importDroppedFile(file);
+        })();
+        return;
+      }
+      void pasteNative();
+    };
+    // WKWebView hands over at most a file icon; read the copied file URLs natively. The menu's
+    // ペースト may stay disabled outside text fields, so ⌘V is caught as a key as well; whichever
+    // arrives first wins.
+    let lastNativePaste = 0;
+    const pasteNative = async () => {
+      if (!isTauriApp() || Date.now() - lastNativePaste < 600) return;
+      lastNativePaste = Date.now();
+      const { invoke } = await import("@tauri-apps/api/core");
+      const paths = await invoke<string[]>("clipboard_pdf_paths");
+      if (paths.length) await importDroppedPaths(paths);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.metaKey || event.shiftKey || event.altKey || event.key.toLowerCase() !== "v") return;
+      if (isTextTarget(event.target)) return;
+      void pasteNative();
+    };
+    window.addEventListener("paste", onPaste);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("paste", onPaste);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [importDroppedFile, importDroppedPaths]);
 
   useEffect(() => {
     if (isTauriApp()) return;

@@ -12,13 +12,15 @@ import {
   PenIcon as Pencil,
   QuoteIcon as Quote,
   TrashBinMinimalisticIcon as Trash2,
+  SidebarIcon as SplitIcon,
 } from "@solar-icons/react/linear";
 import type { WorkspaceNode, WorkspacePaper } from "../../types/project";
 import type { Paper } from "../../types/paper";
 import { buildWorkspaceTree, collectDescendantIds } from "../../data/workspace/tree";
 import { useProjectStore } from "../../stores/projectStore";
 import { showToast } from "../../stores/toastStore";
-import { openInFocusedSplitPane } from "../../stores/splitViewStore";
+import { openInFocusedSplitPane, useSplitView } from "../../stores/splitViewStore";
+import { folderTab } from "../../stores/paperTabsStore";
 import { useLibraryCache } from "../../stores/libraryCache";
 import { useFolderExport } from "../../hooks/useFolderExport";
 import { useDraggablePaper } from "../library/useDraggablePaper";
@@ -203,6 +205,18 @@ export function WorkspaceTree({
               <LabelColorPicker label="フォルダの色" value={node.color} onChange={(color) => void setFolderColor(node, color)} />
             </div>
             <div className={styles.projectMenuSeparator} role="separator" />
+            <button
+              type="button"
+              className={styles.projectMenuItem}
+              role="menuitem"
+              onClick={() => {
+                setOpenMenuId(null);
+                useSplitView.getState().openSplit(folderTab(node.id));
+              }}
+            >
+              <SplitIcon size={14} />
+              左右に分割して開く
+            </button>
             <button
               type="button"
               className={styles.projectMenuItem}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useCallback, useMemo, useState } from "react";
+import { useSearchDrivesPane } from "../shell/splitPaneContext";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { INSPECTOR_ON_GROUND_QUERY, INSPECTOR_SLOT_ID, SPLIT_INSPECTOR_SLOT_ID } from "../shell/inspectorSlot";
@@ -70,6 +71,8 @@ export function ReaderScreen({ paperId: paneId, onClosePane }: ReaderScreenProps
   const navigate = useNavigate();
   const params = useParams<{ paperId: string }>();
   const inPane = paneId !== undefined;
+  // In split view the title bar search drives the pane the user last worked in.
+  const searchDrivesPane = useSearchDrivesPane();
   const paperId = inPane ? paneId : params.paperId;
   const [searchParams] = useSearchParams();
   const papers = useLibraryCache((s) => s.papers);
@@ -215,7 +218,7 @@ export function ReaderScreen({ paperId: paneId, onClosePane }: ReaderScreenProps
     applySearchHits,
     handleSearchResultClick,
     handleSearchClose,
-  } = useReaderSearch({ contentRef, paperContentRef, storeBlocks, enabled: !inPane });
+  } = useReaderSearch({ contentRef, paperContentRef, storeBlocks, enabled: searchDrivesPane });
 
   const {
     annotations,

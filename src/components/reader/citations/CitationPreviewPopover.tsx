@@ -40,7 +40,6 @@ export function CitationPreviewPopover({
             identifiers={model.identifiers}
             rawText={model.rawText}
             className={styles.action}
-            inline
             onDone={onClose}
           />
           {model.doiUrl ? (

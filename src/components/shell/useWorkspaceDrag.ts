@@ -16,6 +16,14 @@ function workspaceDropAtPoint(nodes: WorkspaceNode[], sourceId: string, x: numbe
   if (id === "root") return { id, parentId: null, edge: "inside" };
   const target = nodes.find((node) => node.id === id);
   if (!target) return null;
+  // Folder tiles and a whole folder pane only take a folder inside them (no before/after order).
+  if (element.hasAttribute("data-workspace-drop-inside")) {
+    if (id === sourceId) return null;
+    let error: string | undefined;
+    try { assertMoveAllowed(nodes, sourceId, id); }
+    catch (cause) { error = cause instanceof Error ? cause.message : String(cause); }
+    return { id, parentId: id, edge: "inside", error };
+  }
   const rect = element.getBoundingClientRect();
   const fraction = (y - rect.top) / rect.height;
   const edge = fraction < 0.22 ? "before" : fraction > 0.78 ? "after" : "inside";

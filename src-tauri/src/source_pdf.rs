@@ -204,6 +204,35 @@ pub fn source_pdf_exists(app: AppHandle, paper_id: String) -> Result<bool, Strin
     Ok(paper_dir(&app, &paper_id)?.join("source.pdf").exists())
 }
 
+/// PDF files copied in Finder (⌘C), for ⌘V import. Only file URLs ending in .pdf; the bytes are
+/// read afterwards through `read_dropped_pdf`, which re-checks each path.
+#[tauri::command]
+pub fn clipboard_pdf_paths() -> Vec<String> {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_app_kit::{NSPasteboard, NSPasteboardTypeFileURL};
+        use objc2_foundation::NSURL;
+        let board = NSPasteboard::generalPasteboard();
+        let Some(items) = board.pasteboardItems() else {
+            return Vec::new();
+        };
+        // SAFETY: an AppKit-provided constant NSString.
+        let file_url_type = unsafe { NSPasteboardTypeFileURL };
+        items
+            .iter()
+            .filter_map(|item| item.stringForType(file_url_type))
+            .filter_map(|url| NSURL::URLWithString(&url))
+            .filter_map(|url| url.path())
+            .map(|path| path.to_string())
+            .filter(|path| path.to_lowercase().ends_with(".pdf"))
+            .collect()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Vec::new()
+    }
+}
+
 #[tauri::command]
 pub fn read_dropped_pdf(path: String) -> Result<tauri::ipc::Response, String> {
     let file_path = require_readable_pdf(&path)?;

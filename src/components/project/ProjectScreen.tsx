@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePaneSearchQuery } from "../shell/splitPaneContext";
 import {
   FileTextIcon as FileText,
   RemoveFolderIcon as FolderX,
@@ -24,6 +25,7 @@ import { useImportJobRecovery } from "../library/useImportJobRecovery";
 import { useDeletePaper } from "../../hooks/useDeletePaper";
 import { ExportDialog } from "../reader/ExportDialog";
 import { WorkspaceFolderCard } from "./WorkspaceFolderCard";
+import { useWorkspaceDrag } from "../shell/useWorkspaceDrag";
 import { LibraryViewToggle, useLibraryView } from "../library/LibraryViewToggle";
 import { LibrarySortMenu, useSortedPapers } from "../library/LibrarySortMenu";
 import { WorkspacePathTrail } from "../workspace/WorkspacePathTrail";
@@ -53,13 +55,17 @@ export function ProjectScreen({ nodeId: paneNodeId }: { nodeId?: string } = {}) 
   const navigate = useNavigate();
   const openPaper = useOpenPaper();
   const storePapers = useLibraryCache((state) => state.papers);
-  const searchQuery = useProjectStore((state) => state.searchQuery);
+  const searchQuery = usePaneSearchQuery();
   const workspaceNodes = useProjectStore((state) => state.workspaceNodes);
   const memberships = useProjectStore((state) => state.memberships);
   const removeMembershipLocal = useProjectStore((state) => state.removeMembershipLocal);
   const importJobs = useImportJobStore((state) => state.jobs);
   const dropTargetId = usePaperDragStore((state) => state.dropTargetId);
   const draggingPaperId = usePaperDragStore((state) => state.draggingPaperId);
+  // Folder tiles drag into another folder; the whole pane is a drop target for papers and folders
+  // dragged from elsewhere (the other split pane, the sidebar).
+  const folderDrag = useWorkspaceDrag(workspaceNodes, () => {});
+  const paneDropTarget = Boolean(nodeId) && (dropTargetId === nodeId || folderDrag.drop?.id === nodeId);
   const { requestDelete } = useDeletePaper();
   const folderExport = useFolderExport();
   const view = useLibraryView();
@@ -131,7 +137,13 @@ export function ProjectScreen({ nodeId: paneNodeId }: { nodeId?: string } = {}) 
   const isEmpty = merged.length === 0 && jobs.length === 0 && childFolders.length === 0;
 
   return (
-    <div className={styles.container}>
+    <div
+      className={`${styles.container} ${paneDropTarget ? styles.paneDropTarget : ""}`}
+      data-project-drop-id={nodeId}
+      data-workspace-id={nodeId}
+      data-workspace-drop-inside=""
+      data-pane-drop=""
+    >
       <PdfFileInput inputRef={fileInputRef} onFiles={(selected) => void file(selected)} />
       <header className={styles.header} data-tauri-drag-region>
         <div className={styles.headerText}>
@@ -189,7 +201,9 @@ export function ProjectScreen({ nodeId: paneNodeId }: { nodeId?: string } = {}) 
                     coverPaperIds={paperIds}
                     childFolderCount={listChildWorkspaceNodes(workspaceNodes, folder.id).length}
                     paperCount={paperIds.length}
-                    dropTarget={dropTargetId === folder.id}
+                    dropTarget={dropTargetId === folder.id || (folderDrag.drop?.id === folder.id && !folderDrag.drop.error)}
+                    onDragStart={(event) => folderDrag.onPointerDown(event, folder.id)}
+                    onClickCapture={folderDrag.onClickCapture}
                     onOpen={() => {
                       if (draggingPaperId) return;
                       if (inPane) useSplitView.getState().openSplit(folderTab(folder.id));

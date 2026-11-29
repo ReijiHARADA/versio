@@ -1,4 +1,5 @@
 import { useMemo, useRef } from "react";
+import { usePaneSearchQuery } from "../shell/splitPaneContext";
 import {
   UploadIcon as Upload,
   InboxIcon as Inbox,
@@ -22,7 +23,7 @@ export function InboxScreen() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const papers = useLibraryCache((s) => s.papers);
   const memberships = useProjectStore((s) => s.memberships);
-  const searchQuery = useProjectStore((s) => s.searchQuery);
+  const searchQuery = usePaneSearchQuery();
   const importJobs = useImportJobStore((state) => state.jobs);
   const jobs = useMemo(
     () => visibleImportJobs(importJobs, { inboxOnly: true }),
@@ -47,7 +48,7 @@ export function InboxScreen() {
   const openPaper = useOpenPaper();
 
   return (
-    <div className={styles.container}>
+    <div className={styles.container} data-inbox-drop="" data-pane-drop="">
       <PdfFileInput inputRef={fileInputRef} onFiles={(files) => void tryStartPdfImports(files)} />
 
       <header className={styles.header} data-tauri-drag-region>

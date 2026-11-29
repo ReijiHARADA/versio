@@ -21,6 +21,10 @@ type WorkspaceFolderCardProps = {
   layout?: "list" | "grid";
   /** Papers shown peeking out of the folder in grid layout (first two are used). */
   coverPaperIds?: string[];
+  /** Starts dragging the folder into another folder (tile, sidebar row or the other split pane). */
+  onDragStart?: (event: React.PointerEvent) => void;
+  /** Swallows the click that ends a drag. */
+  onClickCapture?: (event: React.MouseEvent) => void;
 };
 
 const FLAP_OPEN_MS = 220;
@@ -33,6 +37,8 @@ export function WorkspaceFolderCard({
   onOpen,
   layout = "list",
   coverPaperIds = [],
+  onDragStart,
+  onClickCapture,
 }: WorkspaceFolderCardProps) {
   const meta = [
     "フォルダ",
@@ -56,6 +62,10 @@ export function WorkspaceFolderCard({
 
   const open = {
     "data-project-drop-id": node.id,
+    "data-workspace-id": node.id,
+    "data-workspace-drop-inside": "",
+    onPointerDown: onDragStart,
+    onClickCapture,
     role: "button",
     tabIndex: 0,
     onClick: activate,
