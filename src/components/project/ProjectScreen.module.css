@@ -111,17 +111,11 @@
   container-name: project-list;
 }
 
+/* List view: folders span the full width, one per row, like the paper rows below them. */
 .folderList {
   display: grid;
   grid-template-columns: 1fr;
   gap: var(--spacing-md);
-}
-
-/* Wide enough for two readable folder cards side by side. */
-@container project-list (min-width: 560px) {
-  .folderList {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 .paperList {

@@ -5,7 +5,6 @@ import {
 } from "@solar-icons/react/linear";
 import {
   ECOSYSTEM_LABELS,
-  STATUS_LABELS,
   filterLicensePackages,
   loadLicenseInventory,
 } from "../../data/licenses";
@@ -66,11 +65,8 @@ export function LicensesSettingsSection() {
     return filtered.filter((pkg) => pkg.ecosystem !== "app");
   }, [ecosystem, inventory, query]);
 
-  const unknownCount = inventory?.summary.byStatus.unknown ?? 0;
-  const partialCount = inventory?.summary.byStatus.partial ?? 0;
-
   return (
-    <div className={styles.page}>
+    <div className={styles.sectionPage}>
       <h2 className={styles.pageTitle}>ライセンス</h2>
 
       <div className={styles.cardStack}>
@@ -136,12 +132,7 @@ export function LicensesSettingsSection() {
                 </div>
               </div>
 
-              <p className={licenseStyles.summary}>
-                {listPackages.length} 件
-                {unknownCount > 0 || partialCount > 0
-                  ? `（要確認 ${unknownCount} / 一部未確認 ${partialCount}）`
-                  : null}
-              </p>
+              <p className={licenseStyles.summary}>{listPackages.length} 件</p>
 
               {listPackages.length === 0 ? (
                 <p className={licenseStyles.empty}>一致するライブラリはありません</p>
@@ -157,25 +148,12 @@ export function LicensesSettingsSection() {
                         <span className={licenseStyles.packageMain}>
                           <span className={licenseStyles.packageName}>{pkg.name}</span>
                           <span className={licenseStyles.packageMeta}>
-                            {[
-                              `v${pkg.version}`,
-                              ECOSYSTEM_LABELS[pkg.ecosystem],
-                              pkg.license ?? "種別未確認",
-                            ].join(" · ")}
+                            {`v${pkg.version} · ${ECOSYSTEM_LABELS[pkg.ecosystem]}`}
                           </span>
                         </span>
                         <span className={licenseStyles.packageSide}>
-                          {pkg.status !== "ok" ? (
-                            <span
-                              className={
-                                pkg.status === "unknown"
-                                  ? licenseStyles.badgeUnknown
-                                  : licenseStyles.badgePartial
-                              }
-                            >
-                              {STATUS_LABELS[pkg.status]}
-                            </span>
-                          ) : null}
+                          {/* Without an SPDX id the notice text itself is the license; never guess one. */}
+                          <span className={licenseStyles.licenseName}>{pkg.license ?? "全文を参照"}</span>
                           <ChevronRight size={16} aria-hidden="true" />
                         </span>
                       </button>

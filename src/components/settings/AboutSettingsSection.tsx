@@ -38,7 +38,7 @@ export function AboutSettingsSection() {
   };
 
   return (
-    <div className={styles.page}>
+    <div className={styles.sectionPage}>
       <h2 className={styles.pageTitle}>このアプリについて</h2>
 
       <div className={styles.cardStack}>

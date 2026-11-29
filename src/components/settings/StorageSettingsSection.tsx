@@ -177,7 +177,7 @@ export function StorageSettingsSection({
   };
 
   return (
-    <div className={styles.page}>
+    <div className={styles.sectionPage}>
       <h2 className={styles.pageTitle}>ライブラリとデータ</h2>
 
       <div className={styles.cardStack}>

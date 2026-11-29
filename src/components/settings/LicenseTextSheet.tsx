@@ -6,7 +6,6 @@ import {
 import type { LicenseInventory, LicensePackage } from "../../types/licenses";
 import {
   ECOSYSTEM_LABELS,
-  STATUS_LABELS,
   getLicenseText,
   getNoticeText,
 } from "../../data/licenses";
@@ -63,12 +62,7 @@ export function LicenseTextSheet({ inventory, pkg, onClose }: LicenseTextSheetPr
               {pkg.name}
             </h2>
             <p className={styles.meta}>
-              {[
-                pkg.version,
-                ECOSYSTEM_LABELS[pkg.ecosystem],
-                pkg.license ?? "ライセンス種別未確認",
-                STATUS_LABELS[pkg.status],
-              ].join(" · ")}
+              {[`v${pkg.version}`, ECOSYSTEM_LABELS[pkg.ecosystem], pkg.license].filter(Boolean).join(" · ")}
             </p>
           </div>
           <button
