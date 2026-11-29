@@ -21,7 +21,6 @@ export function rebuildPaperFts(
     annotation: string;
   }
 ): void {
-  const words = singleCharWords([input.title, input.authors, input.original, input.translation, input.annotation].join("\n"));
   const fields = {
     title: normalizeIndexText(input.title),
     authors: normalizeIndexText(input.authors),
@@ -31,9 +30,15 @@ export function rebuildPaperFts(
   };
   const native = nativeSearchIndex();
   if (native) {
-    native.put({ paperId, ...fields, words });
+    native.put({
+      paperId,
+      ...fields,
+      words: singleCharWords([input.original, input.translation].join("\n")),
+      metaWords: singleCharWords([input.title, input.authors, input.annotation].join("\n")),
+    });
     return;
   }
+  const words = singleCharWords([input.title, input.authors, input.original, input.translation, input.annotation].join("\n"));
   db.exec("DELETE FROM papers_fts WHERE paper_id = ?", [paperId]);
   db.exec("INSERT OR REPLACE INTO paper_words (paper_id, words) VALUES (?, ?)", [paperId, words]);
   db.exec(
@@ -57,6 +62,7 @@ export function refreshPaperFtsMeta(
     title: normalizeIndexText(input.title),
     authors: normalizeIndexText(input.authors),
     annotation: normalizeIndexText(input.annotation),
+    metaWords: singleCharWords([input.title, input.authors, input.annotation].join("\n")),
   });
   return true;
 }
