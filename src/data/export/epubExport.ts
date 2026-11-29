@@ -5,8 +5,17 @@ import type { FileSystem } from "../fs/types";
 import type { DocumentNode } from "../types/document";
 import { exportPaperMarkdown, type MarkdownExportResult } from "./markdownExport";
 
+// XML 1.0 forbids C0 controls other than tab / newline / CR (PDF text sometimes carries them).
+const XML_INVALID = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+
 function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char] ?? char));
+  return value.replace(XML_INVALID, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char] ?? char));
+}
+
+/** EPUB 3 requires dcterms:modified as CCYY-MM-DDThh:mm:ssZ (no milliseconds). */
+export function epubModified(iso: string | undefined): string {
+  const date = iso ? new Date(iso) : new Date();
+  return (Number.isNaN(date.getTime()) ? new Date() : date).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 function inlineHtml(value: string): string {
@@ -219,12 +228,12 @@ export async function exportPaperEpub(
   const nav = headings.map(({ node, id }) => `<li><a href="content.xhtml#${escapeHtml(id)}">${inlineHtml(node.text)}</a></li>`).join("");
   files["META-INF/container.xml"] = strToU8('<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
   files["OEBPS/styles.css"] = strToU8("body{font-family:serif;line-height:1.7;margin:1em}h1,h2,h3,h4,h5,h6{margin-top:1.5em}img{max-width:100%;height:auto}figure{margin:1em 0;text-align:center}.caption{color:#666;font-size:.9em;text-align:center}.equation{white-space:pre-wrap}.footnote{font-size:.85em;color:#555;margin:1em 0}.callout{padding:.75em;background:#f3f3f3}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:.35em;text-align:left}");
-  files["OEBPS/content.xhtml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>${escapeHtml(title)}</title><link rel="stylesheet" href="styles.css"/></head><body>${body}</body></html>`);
-  files["OEBPS/nav.xhtml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>目次</title></head><body><nav epub:type="toc" id="toc"><h1>目次</h1><ol>${nav}</ol></nav></body></html>`);
+  files["OEBPS/content.xhtml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="ja" lang="ja"><head><title>${escapeHtml(title)}</title><link rel="stylesheet" href="styles.css"/></head><body>${body}</body></html>`);
+  files["OEBPS/nav.xhtml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="ja" lang="ja"><head><title>目次</title></head><body><nav epub:type="toc" id="toc"><h1>目次</h1><ol>${nav}</ol></nav></body></html>`);
   const manifestAssets = [...assetNames.values()]
     .map((name, index) => `<item id="img${index}" href="${escapeHtml(name)}" media-type="${escapeHtml(assetMimeTypes.get(name) || "application/octet-stream")}"/>`)
     .join("");
-  files["OEBPS/package.opf"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" unique-identifier="bookid" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">urn:versio:${escapeHtml(paperId)}</dc:identifier><dc:title>${escapeHtml(title)}</dc:title><dc:creator>${escapeHtml(authors)}</dc:creator><dc:language>ja</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="content" href="content.xhtml" media-type="application/xhtml+xml"/><item id="css" href="styles.css" media-type="text/css"/>${manifestAssets}</manifest><spine toc="nav"><itemref idref="content"/></spine></package>`);
+  files["OEBPS/package.opf"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" unique-identifier="bookid" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">urn:versio:${escapeHtml(paperId)}</dc:identifier><dc:title>${escapeHtml(title)}</dc:title><dc:creator>${escapeHtml(authors)}</dc:creator><dc:language>ja</dc:language><meta property="dcterms:modified">${epubModified(pkg.paper.updatedAt)}</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="content" href="content.xhtml" media-type="application/xhtml+xml"/><item id="css" href="styles.css" media-type="text/css"/>${manifestAssets}</manifest><spine><itemref idref="content"/></spine></package>`);
   const epub = zipSync(files);
   return { ...markdownResult, fileName: packageName(title, paperId), epub };
 }
