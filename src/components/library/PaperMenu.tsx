@@ -11,7 +11,12 @@ import {
   StarIcon as Star,
   TrashBinMinimalisticIcon as Trash2,
   UserMinusIcon as UserMinus,
+  SidebarIcon as SplitIcon,
 } from "@solar-icons/react/linear";
+import { useNavigate } from "react-router-dom";
+import { paperTab } from "../../stores/paperTabsStore";
+import { useSplitView } from "../../stores/splitViewStore";
+import { useInSplitPane } from "../shell/splitPaneContext";
 import type { Paper } from "../../types/paper";
 import { useLibraryCache } from "../../stores/libraryCache";
 import { usePaperSelectionStore } from "../../stores/paperSelectionStore";
@@ -50,6 +55,8 @@ export function PaperMenu({
   onRemoveFromWorkspace,
 }: PaperMenuProps) {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+  const inSplitPane = useInSplitPane();
   const [pickingWorkspace, setPickingWorkspace] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const blocks = useLibraryCache((state) => state.blocks[paper.id]);
@@ -66,10 +73,10 @@ export function PaperMenu({
   const selectedIds = usePaperSelectionStore((state) => state.ids);
   const bulkIds = selectedIds.size > 1 && selectedIds.has(paper.id) ? [...selectedIds] : null;
   const bulkPapers = useLibraryCache((state) => state.papers).filter((item) => bulkIds?.includes(item.id));
-  const readiness = derivePaperReadiness({
+  const { readiness, canOpen } = derivePaperReadiness({
     processingStatus: paper.processingStatus,
     blocks,
-  }).readiness;
+  });
 
   useEffect(() => {
     if (!open && !pickingWorkspace) return;
@@ -256,6 +263,26 @@ export function PaperMenu({
       )}</Presence>
       <Presence>{open && !bulkIds && (
         <MotionDiv className={`${styles.menu} ${motion.popover}`} role="menu">
+          {canOpen && (
+            <>
+              <button
+                type="button"
+                className={styles.menuItem}
+                role="menuitem"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setOpen(false);
+                  // From the left pane the other side is the routed (right) card.
+                  if (inSplitPane) navigate(`/reader/${paper.id}`);
+                  else useSplitView.getState().openSplit(paperTab(paper.id));
+                }}
+              >
+                <SplitIcon size={14} />
+                {inSplitPane ? "右側に開く" : "左右に分割して開く"}
+              </button>
+              <div className={styles.menuSep} />
+            </>
+          )}
           <button
             type="button"
             className={styles.menuItem}
