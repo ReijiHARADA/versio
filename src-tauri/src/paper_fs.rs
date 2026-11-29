@@ -541,6 +541,56 @@ pub fn save_verification_export(
     Ok(Some(dest_root.to_string_lossy().to_string()))
 }
 
+/// What startup index sync needs from one Paper Package's `paper.json`.
+#[derive(Debug, serde::Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PaperPackageSummary {
+    pub id: String,
+    pub revision: i64,
+    pub doi: Option<String>,
+}
+
+fn summarize_packages(papers: &Path) -> Vec<PaperPackageSummary> {
+    let Ok(entries) = fs::read_dir(papers) else {
+        return vec![];
+    };
+    let mut out = vec![];
+    for entry in entries.flatten() {
+        let id = entry.file_name().to_string_lossy().to_string();
+        if id.ends_with(".tmp") || id.ends_with(".bak") {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(entry.path().join("paper.json")) else {
+            continue;
+        };
+        // An unreadable paper.json is listed with revision -1 so the caller
+        // still sees the package but never matches its stored revision.
+        let (revision, doi) = match serde_json::from_str::<serde_json::Value>(&text) {
+            Ok(value) => (
+                value.get("revision").and_then(|v| v.as_i64()).unwrap_or(0),
+                value
+                    .get("doi")
+                    .and_then(|v| v.as_str())
+                    .map(|d| d.trim().to_lowercase())
+                    .filter(|d| !d.is_empty()),
+            ),
+            Err(_) => (-1, None),
+        };
+        out.push(PaperPackageSummary { id, revision, doi });
+    }
+    out
+}
+
+/// Revision and DOI of every Paper Package in one call. Startup sync used to read
+/// each `paper.json` over IPC and list every file under `papers/` recursively.
+#[tauri::command]
+pub async fn list_paper_packages(app: AppHandle) -> Result<Vec<PaperPackageSummary>, String> {
+    let root = e2e_app_data_root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || summarize_packages(&root.join("papers")))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn list_app_files(app: AppHandle, prefix: String) -> Result<Vec<String>, String> {
     // Keep listing on the same app-data root as read/write.  In particular,
@@ -564,8 +614,69 @@ pub fn list_app_files(app: AppHandle, prefix: String) -> Result<Vec<String>, Str
 
 #[cfg(test)]
 mod tests {
-    use super::{ensure_extension, is_safe_asset_rel, is_safe_relative, percent_decode};
+    use super::{
+        ensure_extension, is_safe_asset_rel, is_safe_relative, percent_decode, summarize_packages,
+        PaperPackageSummary,
+    };
     use std::path::PathBuf;
+
+    /// `SCAN_DIR=<dir with papers/> cargo test --release --lib package_scan_scale -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn package_scan_scale() {
+        let root = PathBuf::from(std::env::var("SCAN_DIR").expect("SCAN_DIR"));
+        let start = std::time::Instant::now();
+        let summaries = summarize_packages(&root.join("papers"));
+        let summary_ms = start.elapsed().as_millis();
+        let start = std::time::Instant::now();
+        let mut files = vec![];
+        super::collect_files(&root, &root.join("papers"), &mut files).unwrap();
+        let list_ms = start.elapsed().as_millis();
+        println!(
+            "packages={} summary={summary_ms}ms | old recursive list: {} paths in {list_ms}ms",
+            summaries.len(),
+            files.len()
+        );
+    }
+
+    #[test]
+    fn summarizes_packages_without_tmp_or_bak() {
+        let dir = std::env::temp_dir().join(format!("versio-pkg-summary-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (id, json) in [
+            ("a", r#"{"revision": 3, "doi": " 10.1/ABC "}"#),
+            ("b", r#"{"title": "no revision"}"#),
+            ("c", "not json"),
+            ("d.tmp", r#"{"revision": 9}"#),
+        ] {
+            std::fs::create_dir_all(dir.join(id)).unwrap();
+            std::fs::write(dir.join(id).join("paper.json"), json).unwrap();
+        }
+        std::fs::create_dir_all(dir.join("e")).unwrap();
+        let mut got = summarize_packages(&dir);
+        got.sort_by(|x, y| x.id.cmp(&y.id));
+        assert_eq!(
+            got,
+            vec![
+                PaperPackageSummary {
+                    id: "a".into(),
+                    revision: 3,
+                    doi: Some("10.1/abc".into())
+                },
+                PaperPackageSummary {
+                    id: "b".into(),
+                    revision: 0,
+                    doi: None
+                },
+                PaperPackageSummary {
+                    id: "c".into(),
+                    revision: -1,
+                    doi: None
+                },
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn decodes_header_paths() {
