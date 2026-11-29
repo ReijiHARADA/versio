@@ -76,6 +76,10 @@ generated: 2026-11-26
 - 1〜2 文字の CJK（`研究`、`数`）は印付き trigram（`研究\uE000`、`数\uE000\uE000`）で引く。
 - 1000 本相当を移す初回の移行は約 30 秒。起動を止めないよう、バックグラウンドで走らせる。
 
+### 起動時のパッケージ同期
+
+`syncPaperIndexesFromPackages` は論文ごとに `paper.json` の存在確認と読み込みで IPC を 2 回呼び、さらに `papers/` 以下の全ファイルを再帰で列挙していた（10000 本・1 本 5 ファイルで 5 万パス、Rust 側だけで 470ms）。いまは `list_paper_packages` の 1 回で全論文の revision と DOI を受け取る: 10000 本で 193ms（ファイルキャッシュが温まった状態。冷えた状態では 1 秒）。`cd src-tauri && SCAN_DIR=<papers/ を含むディレクトリ> cargo test --release --lib package_scan_scale -- --ignored --nocapture`。
+
 ## 結論
 
 - 〜300 本: 問題なし。

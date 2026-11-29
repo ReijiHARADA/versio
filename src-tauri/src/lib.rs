@@ -140,6 +140,7 @@ pub fn run() {
             paper_fs::remove_app_file,
             paper_fs::rename_app_file,
             paper_fs::list_app_files,
+            paper_fs::list_paper_packages,
             paper_fs::save_export_file,
             paper_fs::save_markdown_export,
             paper_fs::save_verification_export,
