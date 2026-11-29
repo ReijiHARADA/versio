@@ -1,11 +1,11 @@
 import { useMemo, useRef } from "react";
+import { usePaneSearchQuery } from "../shell/splitPaneContext";
 import {
   FileTextIcon as FileText,
   UploadIcon as Upload,
 } from "@solar-icons/react/linear";
 import { useLibraryCache } from "../../stores/libraryCache";
 import { useImportJobStore, visibleImportJobs } from "../../stores/importJobStore";
-import { useProjectStore } from "../../stores/projectStore";
 import { useLibraryPaperSearch } from "../../hooks/useLibraryPaperSearch";
 import { tryStartPdfImports } from "../../services/pdfImport";
 import { LibraryViewToggle, useLibraryView } from "./LibraryViewToggle";
@@ -21,7 +21,7 @@ import styles from "./LibraryScreen.module.css";
 export function LibraryScreen() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const papers = useLibraryCache((state) => state.papers);
-  const searchQuery = useProjectStore((state) => state.searchQuery);
+  const searchQuery = usePaneSearchQuery();
   const importJobs = useImportJobStore((state) => state.jobs);
   const jobs = useMemo(() => visibleImportJobs(importJobs), [importJobs]);
   const visiblePapers = useSortedPapers(useLibraryPaperSearch(papers, searchQuery));

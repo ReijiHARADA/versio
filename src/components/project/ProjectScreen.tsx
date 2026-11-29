@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePaneSearchQuery } from "../shell/splitPaneContext";
 import {
   FileTextIcon as FileText,
   RemoveFolderIcon as FolderX,
@@ -55,7 +56,7 @@ export function ProjectScreen({ nodeId: paneNodeId }: { nodeId?: string } = {}) 
   const navigate = useNavigate();
   const openPaper = useOpenPaper();
   const storePapers = useLibraryCache((state) => state.papers);
-  const searchQuery = useProjectStore((state) => state.searchQuery);
+  const searchQuery = usePaneSearchQuery();
   const workspaceNodes = useProjectStore((state) => state.workspaceNodes);
   const memberships = useProjectStore((state) => state.memberships);
   const removeMembershipLocal = useProjectStore((state) => state.removeMembershipLocal);

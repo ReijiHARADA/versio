@@ -118,8 +118,9 @@ export function AppSidebar({
   if (navigationType === "PUSH") maxHistoryIdx.current = historyIdx;
   else maxHistoryIdx.current = Math.max(maxHistoryIdx.current, historyIdx);
   void location; // re-render on every navigation so the idx above stays current
-  const searchScope = searchScopeLabel(location.pathname, workspaceNodes);
-  const searchShortcut = location.pathname.startsWith("/reader/") ? "⌘F" : "⌘K";
+  // The search follows the pane it drives (the left one while split and focused there).
+  const searchScope = searchScopeLabel(panePath, workspaceNodes);
+  const searchShortcut = panePath.startsWith("/reader/") ? "⌘F" : "⌘K";
   const canGoBack = historyIdx > 0;
   const canGoForward = historyIdx < maxHistoryIdx.current;
   useEffect(() => {

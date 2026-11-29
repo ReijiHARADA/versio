@@ -1,9 +1,9 @@
 import { useMemo } from "react";
+import { usePaneSearchQuery } from "../shell/splitPaneContext";
 import {
   StarIcon as Star,
 } from "@solar-icons/react/linear";
 import { useLibraryCache } from "../../stores/libraryCache";
-import { useProjectStore } from "../../stores/projectStore";
 import { useLibraryPaperSearch } from "../../hooks/useLibraryPaperSearch";
 import { useDeletePaper } from "../../hooks/useDeletePaper";
 import { LibraryViewToggle, useLibraryView } from "./LibraryViewToggle";
@@ -14,7 +14,7 @@ import styles from "./LibraryScreen.module.css";
 
 export function FavoritesScreen() {
   const papers = useLibraryCache((s) => s.papers);
-  const searchQuery = useProjectStore((s) => s.searchQuery);
+  const searchQuery = usePaneSearchQuery();
   const favoriteBase = useMemo(() => papers.filter((p) => p.favorite), [papers]);
   const favorites = useSortedPapers(useLibraryPaperSearch(favoriteBase, searchQuery));
   const view = useLibraryView();

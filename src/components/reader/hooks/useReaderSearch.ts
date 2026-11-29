@@ -22,7 +22,7 @@ export function useReaderSearch(opts: {
   contentRef: RefObject<HTMLDivElement | null>;
   paperContentRef: RefObject<ReaderContentHandle | null>;
   storeBlocks: PaperBlock[];
-  /** False in the split pane: the title bar search drives the main pane only. */
+  /** False when the title bar search drives the other split pane. */
   enabled?: boolean;
 }) {
   const { contentRef, paperContentRef, storeBlocks, enabled = true } = opts;

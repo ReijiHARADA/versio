@@ -221,6 +221,14 @@ export function AppShell() {
   };
   const handleDropPaper = useCallback(async (targetId: string, droppedPaperId: string, sourceNodeId: string | null) => { if (targetId === INBOX_DROP_ID) { const removed = await removePaperFromAllWorkspaces(droppedPaperId); removeMembershipsForPaper(droppedPaperId); showDragToast({ kind: removed ? "added" : "duplicate", message: removed ? "インボックスに戻しました" : "すでにインボックスにあります" }); return; } if (isPresentationDemo) { /* capture-only nodes live in memory, not SQLite */ const now = new Date().toISOString(); if (sourceNodeId) useProjectStore.getState().removeMembershipLocal(sourceNodeId, droppedPaperId); upsertMembership({ nodeId: targetId, paperId: droppedPaperId, order: 0, status: "unread", createdAt: now, updatedAt: now }); showDragToast({ kind: "added", message: "論文の配置を更新しました" }); return; } try { const link = sourceNodeId ? await movePaperInWorkspace(droppedPaperId, sourceNodeId, targetId) : await addPaperToWorkspace(targetId, droppedPaperId); if (sourceNodeId) useProjectStore.getState().removeMembershipLocal(sourceNodeId, droppedPaperId); upsertMembership(link); showDragToast({ kind: "added", message: "論文の配置を更新しました" }); } catch (error) { showDragToast({ kind: error instanceof Error && error.message.includes("すでに") ? "duplicate" : "error", message: error instanceof Error ? error.message : "論文の配置に失敗しました" }); } }, [isPresentationDemo, removeMembershipsForPaper, showDragToast, upsertMembership]);
   useEffect(() => { setPaperDropHandler(handleDropPaper); return () => setPaperDropHandler(null); }, [handleDropPaper]);
+  // The title bar search drives one split pane; moving to the other pane starts a fresh query.
+  const paneFocus = useSplitView((state) => state.focus);
+  const lastPaneFocus = useRef(paneFocus);
+  useEffect(() => {
+    if (lastPaneFocus.current === paneFocus) return;
+    lastPaneFocus.current = paneFocus;
+    useProjectStore.getState().setSearchQuery("");
+  }, [paneFocus]);
 
   useEffect(() => {
     const open = createParentId !== undefined;
