@@ -43,7 +43,7 @@
   cursor: default;
   user-select: none;
   -webkit-user-select: none;
-  transition: --sq-bg 120ms ease;
+  transition: --sq-bg var(--duration-micro) ease;
 }
 
 /* Divider between two inactive tabs (hidden next to the active or hovered tab). */
@@ -152,18 +152,18 @@
 
 /* While a tab is dragged its neighbours glide aside; the dragged one tracks the pointer. */
 .reordering .tab {
-  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1), --sq-bg 120ms ease;
+  transition: transform var(--duration-short) var(--ease-snappy), --sq-bg var(--duration-micro) ease;
 }
 
 .reordering .dragging {
   z-index: var(--z-tab-drag);
-  transition: --sq-bg 120ms ease;
+  transition: --sq-bg var(--duration-micro) ease;
 }
 
 /* Pulled down towards the card: the tab itself follows the pointer (no transform transition). */
 .reordering .pulled {
   z-index: var(--z-tab-drag);
-  transition: --sq-bg 120ms ease;
+  transition: --sq-bg var(--duration-micro) ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -192,7 +192,7 @@
   stroke-width: 1.5;
   stroke-dasharray: 6 5;
   opacity: 0.45;
-  transition: opacity 120ms ease;
+  transition: opacity var(--duration-micro) ease;
 }
 
 .splitZoneActive .splitZoneOutline {
@@ -203,7 +203,7 @@
   position: relative;
   font-size: var(--font-size-small);
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity var(--duration-micro) ease;
 }
 
 .splitZoneActive .splitZoneLabel {

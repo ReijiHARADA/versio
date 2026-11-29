@@ -17,8 +17,8 @@
   color: var(--color-text-secondary);
   cursor: pointer;
   transition:
-    color 240ms ease,
-    background-color 240ms ease;
+    color var(--duration-medium) ease,
+    background-color var(--duration-medium) ease;
 }
 
 .trigger:hover,

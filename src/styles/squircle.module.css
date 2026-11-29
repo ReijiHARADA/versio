@@ -58,45 +58,26 @@
   --sq-edge-lift: var(--edge-lift);
   --sq-edge-sink: var(--edge-sink);
 }
-/* Primary (accent) buttons, lit from the top-left like the app icon. All
-   colours derive from --sq-bg so hover follows. The host paints the face;
-   ::before the outer ring (darker toward the bottom-right); ::after a 1px
-   inner rim, concentric clothoid (--sq-rim), bright at the top-left and
-   shaded at the bottom-right. The host's circle radius sits at most ~1.3px
-   inside the clothoid, so the two opaque rings hide where it differs.
-   `to bottom right` puts the light/dark split on the other diagonal, so the
-   top and left edges stay lit at any width. */
+/* Primary (accent) buttons: flat. A solid face in --sq-bg (hover follows it) with no ring or
+   rim highlight; pressing sinks it (darker, slightly smaller). ::before / ::after stay in the
+   surface contract but paint the same face, so composing hosts need no change. */
 .cta {
   --sq-ring: var(--sq-ring-md);
   --sq-rim: var(--sq-rim-md);
-  --cta-ring: color-mix(in oklab, var(--sq-bg), #000 12%);
-  --cta-face: linear-gradient(
-    to bottom right,
-    color-mix(in oklab, var(--sq-bg), #fff 6%),
-    var(--sq-bg) 50%,
-    color-mix(in oklab, var(--sq-bg), #000 4%)
-  );
+  --cta-face: var(--sq-bg);
   background: var(--cta-face) border-box;
 }
 .cta::before {
-  background: linear-gradient(
-    to bottom right,
-    color-mix(in oklab, var(--cta-ring), #fff 10%),
-    color-mix(in oklab, var(--cta-ring), #000 22%)
-  );
+  background: var(--cta-face);
   -webkit-mask-box-image: var(--sq-ring);
 }
 .cta::after {
   z-index: -1;
-  background:
-    linear-gradient(
-      to bottom right,
-      rgb(255 255 255 / var(--edge-highlight)),
-      transparent 50%,
-      rgb(0 0 0 / var(--edge-shade))
-    ),
-    var(--cta-face);
+  background: var(--cta-face);
   -webkit-mask-box-image: var(--sq-rim);
+}
+.cta:active:not(:disabled) {
+  --cta-face: color-mix(in oklab, var(--sq-bg), #000 14%);
 }
 
 .clip {

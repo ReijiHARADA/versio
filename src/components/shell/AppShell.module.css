@@ -17,14 +17,17 @@
 
 /* Tab strip (title bar band) over the main card. No z-index: the card and the strip keep
    their own layers in the shell's stacking context. */
-/* Card row below the title bar, flush with the window's right and bottom. Holds the main card,
-   and in split view a second card on its left with a groove of ground between them. */
+/* Card row below the title bar. Holds the main card, and in split view a second card on its left
+   with a groove of ground between them. The cards run past the window's bottom edge by their
+   corner radius, so they read as sheets cut off by the window (no bottom corners, no ground
+   strip under them); --card-overhang pads their content back above the edge. */
 .cards {
+  --card-overhang: calc(var(--sq-radius-card) + 2px);
   flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
-  margin: 0 var(--card-gap) var(--card-gap) 0;
+  margin: 0 var(--card-gap) calc(-1 * var(--card-overhang)) 0;
 }
 
 .mainColumn {
@@ -70,8 +73,8 @@
   flex-shrink: 0;
   min-height: 0;
   display: flex;
-  /* Same bottom inset as the main card, so the inspector's scroll ends level with the card. */
-  margin: var(--titlebar-h) 0 var(--card-gap);
+  /* Runs to the window's bottom edge like the cards (their content ends there too). */
+  margin: var(--titlebar-h) 0 0;
 }
 
 /* Empty slots that open beside the main card while a tab is pulled down onto it: the card shrinks
@@ -79,8 +82,8 @@
 .splitPeek {
   flex-shrink: 0;
   width: 0;
-  margin: var(--titlebar-h) 0 var(--card-gap);
-  transition: width 220ms var(--pane-ease);
+  margin: var(--titlebar-h) 0 0;
+  transition: width var(--duration-medium) var(--pane-ease);
 }
 
 .splitPeek[data-open] {
@@ -92,7 +95,7 @@
   flex-shrink: 0;
   width: 0;
   margin-right: 0;
-  transition: width 220ms var(--pane-ease), margin-right 220ms var(--pane-ease);
+  transition: width var(--duration-medium) var(--pane-ease), margin-right var(--duration-medium) var(--pane-ease);
 }
 
 .splitPeekLeft[data-open] {
@@ -102,7 +105,7 @@
 
 /* The tab strip moves with the card, so the current tab (often a pinned page) stays on it. */
 .mainColumn > [role="tablist"] {
-  transition: margin-left 220ms var(--pane-ease);
+  transition: margin-left var(--duration-medium) var(--pane-ease);
 }
 
 .mainColumn:has([data-split-peek-left][data-open]) > [role="tablist"] {
@@ -130,6 +133,8 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: var(--sq-radius-card);
+  /* Content ends at the window edge; the card's hidden bottom corners stay below it. */
+  margin-bottom: var(--card-overhang);
 }
 
 /* Resize guide: the divider line turns accent while resizing. */
@@ -141,14 +146,14 @@
   z-index: var(--z-page-header); /* above sticky page headers */
   pointer-events: none;
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity var(--duration-micro) ease;
 }
 
 /* Hover shows the guide only after the pointer rests on the handle, so a quick
    pass from main into the sidebar never flashes it. Dragging shows it at once. */
 .shell:has([data-sidebar-mode] [role="separator"]:hover) .mainBody::after {
   opacity: 1;
-  transition-delay: 250ms;
+  transition-delay: var(--duration-medium);
 }
 
 .shell:has([data-sidebar-resizing]) .mainBody::after {
@@ -405,13 +410,59 @@
   }
 }
 
+/* The layout narrows in one step, so what sits on the right edge (Reader's toolbar) and what is
+   centred in the card (the paper column) would jump. They start where they were and glide in
+   with the frame: the toolbar by the full inspector width, the column by half. Closing mirrors
+   it, ending where the widened layout puts them. */
+.shell:has(.inspectorSlot:not(:empty)) [data-main-card] [data-inspector-follow="edge"] {
+  animation: inspectorFollowEdge var(--pane-motion);
+}
+
+.shell:has(.inspectorSlot:not(:empty)) [data-main-card] [data-inspector-follow="center"] > * {
+  animation: inspectorFollowCenter var(--pane-motion);
+}
+
+.shell:has(.inspectorSlot [data-motion="closed"]) [data-main-card] [data-inspector-follow="edge"] {
+  animation: inspectorLeaveEdge var(--motion-exit-pane) both;
+}
+
+.shell:has(.inspectorSlot [data-motion="closed"]) [data-main-card] [data-inspector-follow="center"] > * {
+  animation: inspectorLeaveCenter var(--motion-exit-pane) both;
+}
+
+@keyframes inspectorFollowEdge {
+  from {
+    translate: var(--notes-panel-width) 0;
+  }
+}
+
+@keyframes inspectorFollowCenter {
+  from {
+    translate: calc(var(--notes-panel-width) / 2) 0;
+  }
+}
+
+@keyframes inspectorLeaveEdge {
+  to {
+    translate: var(--notes-panel-width) 0;
+  }
+}
+
+@keyframes inspectorLeaveCenter {
+  to {
+    translate: calc(var(--notes-panel-width) / 2) 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shell:has(.inspectorSlot:not(:empty)) .main::before,
   .shell:has(.inspectorSlot:not(:empty)) .main::after,
   .shell:has(.inspectorSlot:not(:empty)) .mainRim,
   .shell:has(.inspectorSlot [data-motion="closed"]) .main::before,
   .shell:has(.inspectorSlot [data-motion="closed"]) .main::after,
-  .shell:has(.inspectorSlot [data-motion="closed"]) .mainRim {
+  .shell:has(.inspectorSlot [data-motion="closed"]) .mainRim,
+  .shell [data-main-card] [data-inspector-follow="edge"],
+  .shell [data-main-card] [data-inspector-follow="center"] > * {
     animation: none;
   }
 }
@@ -453,6 +504,7 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: var(--sq-radius-card);
+  margin-bottom: var(--card-overhang);
 }
 
 /* Groove between the cards, as wide as the card gap; drag to resize, a grip shows on hover. */
@@ -472,7 +524,7 @@
   border-radius: 2px; /* squircle-exempt: 4px-wide capsule ends; a clothoid is indistinguishable at this size */
   background: var(--color-border);
   opacity: 0;
-  transition: opacity 120ms ease, background-color 120ms ease;
+  transition: opacity var(--duration-micro) ease, background-color var(--duration-micro) ease;
 }
 
 .splitGroove:hover .splitGrip,

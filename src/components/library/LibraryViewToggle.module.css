@@ -7,6 +7,8 @@
   padding: 3px; /* spacing-literal-ok: segmented control inset, sized with the thumb */
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-text) 6%, var(--color-bg));
+  position: relative;
+  isolation: isolate;
 }
 
 .option {
@@ -30,10 +32,10 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    color 240ms ease,
-    background 240ms ease,
-    width 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    padding 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    color var(--duration-medium) ease,
+    background var(--duration-medium) ease,
+    width var(--duration-long) var(--ease-standard),
+    padding var(--duration-long) var(--ease-standard);
 }
 
 /* The label folds to zero width so the selected pill grows into place. */
@@ -42,8 +44,8 @@
   grid-template-columns: 0fr;
   opacity: 0;
   transition:
-    grid-template-columns 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 200ms ease;
+    grid-template-columns var(--duration-long) var(--ease-standard),
+    opacity var(--duration-short) ease;
 }
 
 .label > span {
@@ -51,7 +53,7 @@
   overflow: hidden;
   white-space: nowrap;
   padding-left: 0;
-  transition: padding-left 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: padding-left var(--duration-long) var(--ease-standard);
 }
 
 .active .label > span {
@@ -66,7 +68,8 @@
 @media (prefers-reduced-motion: reduce) {
   .option,
   .label,
-  .label > span {
+  .label > span,
+  .group::before {
     transition: none;
   }
 }
@@ -91,11 +94,28 @@
   text-align: center;
 }
 
-/* Narrow page header (split view): the selected pill keeps only its icon. */
+/* Narrow page header (split view): the selected pill keeps only its icon, and the pill is one
+   thumb that slides between the two icons instead of the fill jumping. */
 @container page-header (max-width: 640px) {
+  .group::before {
+    /* squircle-exempt: circular thumb nested in the pill group */
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 3px; /* spacing-literal-ok: segmented control inset */
+    left: 3px; /* spacing-literal-ok: segmented control inset */
+    width: 29px;
+    height: 28px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-text) 11%, var(--color-bg));
+    transform: translateX(calc(var(--active-index, 0) * (29px + var(--spacing-2xs))));
+    transition: transform var(--duration-long) var(--ease-standard);
+  }
+
   .option.active {
     width: 29px;
     padding-left: 7px; /* spacing-literal-ok: segmented control geometry */
+    background: transparent;
   }
 
   .active .label {

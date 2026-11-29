@@ -3,7 +3,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: box-shadow 120ms ease;
+  transition: box-shadow var(--duration-micro) ease;
 }
 
 /* A paper or folder held over this folder's pane (from the other split pane or the sidebar). */
@@ -148,7 +148,7 @@
   max-width: 320px;
 }
 
-.spin { animation: spin 1s linear infinite; }
+.spin { animation: spin 1s linear infinite; /* motion-literal-ok: spinner loop */ }
 
 .tileGrid {
   display: grid;

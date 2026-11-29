@@ -18,7 +18,12 @@ export function LibraryViewToggle() {
   const view = useLibraryView();
   const setDisplaySettings = useAppStore((state) => state.setDisplaySettings);
   return (
-    <div className={styles.group} role="radiogroup" aria-label="表示方法">
+    <div
+      className={styles.group}
+      role="radiogroup"
+      aria-label="表示方法"
+      style={{ "--active-index": Math.max(0, OPTIONS.findIndex((option) => option.value === view)) } as React.CSSProperties}
+    >
       {OPTIONS.map(({ value, label, Icon }) => (
         <button
           key={value}

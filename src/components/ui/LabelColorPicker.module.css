@@ -16,7 +16,7 @@
   background: var(--swatch);
   color: var(--color-selection-fg);
   cursor: pointer;
-  transition: transform var(--motion-duration-fast, 120ms) ease;
+  transition: transform var(--duration-micro) ease;
 }
 
 .swatch:hover {

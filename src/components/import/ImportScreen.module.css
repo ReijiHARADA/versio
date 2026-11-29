@@ -107,7 +107,7 @@
 .progressFill {
   height: 100%;
   background-color: var(--color-accent);
-  transition: width 0.3s ease;
+  transition: width var(--duration-long) ease;
 }
 
 .stages {
@@ -142,7 +142,7 @@
 
 .iconProcessing {
   color: var(--color-accent);
-  animation: spin 1s linear infinite;
+  animation: spin 1s linear infinite; /* motion-literal-ok: spinner loop */
 }
 
 .iconError {

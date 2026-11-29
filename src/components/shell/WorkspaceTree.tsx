@@ -347,6 +347,9 @@ export function WorkspaceTree({
               to={`/project/${node.id}`}
               draggable={false}
               className={`${styles.item} ${styles.treeLabel} ${activeNodeId === node.id ? styles.active : ""}`}
+              // A coloured folder's selection pill takes its label colour.
+              data-tone={node.color ?? undefined}
+              style={node.color ? ({ "--item-tone": labelColorVar(node.color) } as React.CSSProperties) : undefined}
               title={node.name}
               aria-expanded={hasNested ? isOpen : undefined}
               onClick={(event) => {

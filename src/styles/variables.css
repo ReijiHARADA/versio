@@ -163,17 +163,35 @@
   --notes-panel-min-width: 260px;
   --notes-panel-max-width: 480px;
 
-  /* Transitions */
-  --transition-fast: 150ms ease;
-  --transition-normal: 250ms ease;
-  /* Pane open/close/resize: long, soft deceleration (ease-out quint) so panes glide to rest. */
-  --pane-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --pane-motion: 420ms var(--pane-ease);
+  /* ── Motion tokens ────────────────────────────────────────────────
+     Component CSS uses these instead of literal ms / cubic-bezier (motionGuard.test.ts).
+     Durations: how far / how big the change is. */
+  --duration-instant: 90ms;   /* progress strokes, immediate feedback */
+  --duration-micro: 120ms;    /* hover / colour / opacity fades */
+  --duration-short: 180ms;    /* small surfaces appear (popover, menu), tab slide */
+  --duration-medium: 240ms;   /* controls change state (toggle, pill, hover fills) */
+  --duration-long: 280ms;     /* controls that move or resize; sheets settle */
+  --duration-pane: 420ms;     /* panes open / close / resize */
+  --duration-exit: 160ms;     /* leaving surfaces; = MOTION_EXIT_MS in Presence.tsx */
+  --duration-exit-pane: 260ms;/* leaving panes; = MOTION_EXIT_PANE_MS in Presence.tsx */
+  /* Easings. */
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);    /* moves within the UI */
+  --ease-decelerate: cubic-bezier(0.22, 1, 0.36, 1);  /* enters and settles (ease-out quint) */
+  --ease-accelerate: cubic-bezier(0.4, 0, 1, 1);      /* leaves */
+  --ease-emphasized: cubic-bezier(0.32, 0.72, 0, 1);  /* selection pill glide */
+  --ease-snappy: cubic-bezier(0.2, 0, 0, 1);          /* tab reorder glide */
+
+  /* Semantic motion (compose the tokens above). */
+  --transition-fast: 150ms ease; /* legacy: prefer --duration-micro */
+  --transition-normal: 250ms ease; /* legacy: prefer --duration-medium */
+  /* Pane open/close/resize: long, soft deceleration so panes glide to rest. */
+  --pane-ease: var(--ease-decelerate);
+  --pane-motion: var(--duration-pane) var(--pane-ease);
   /* Transient surfaces (styles/motion.module.css). Exit lengths match Presence's exitMs. */
-  --motion-enter: 180ms var(--pane-ease);
-  --motion-enter-soft: 280ms var(--pane-ease);
-  --motion-exit: 160ms cubic-bezier(0.4, 0, 1, 1);
-  --motion-exit-pane: 260ms cubic-bezier(0.4, 0, 1, 1);
+  --motion-enter: var(--duration-short) var(--ease-decelerate);
+  --motion-enter-soft: var(--duration-long) var(--ease-decelerate);
+  --motion-exit: var(--duration-exit) var(--ease-accelerate);
+  --motion-exit-pane: var(--duration-exit-pane) var(--ease-accelerate);
 
   /* Layering */
   --z-base: 0;
@@ -275,6 +293,19 @@
   /* Kept low: a bright top-left rim glares on dark surfaces. */
   --edge-highlight: 0.16;
   --edge-shade: 0.16;
+}
+
+/* Pressed feedback: a held button sinks a little (the independent `scale` property, so components'
+   own transforms and transitions are untouched). Menu rows, tabs and segmented options keep
+   their selection feedback instead. */
+button:active:not(:disabled, [role="menuitem"], [role="tab"], [role="radio"], [role="option"]) {
+  scale: 0.96;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:active {
+    scale: none;
+  }
 }
 
 * {
