@@ -88,4 +88,4 @@ generated: 2026-11-26
 2. **一覧を仮想化する**（済: `LibraryPaperList` を `@tanstack/react-virtual` で行単位に仮想化。グリッドは列数ごとに行へまとめる）。ワークスペース画面（`ProjectScreen`）は未対応。
 3. **SQLite をネイティブにする**（検索本文は済: `search-index.sqlite`。sql.js に残るのはメタデータ・注釈・`translation_cache`・`benchmarks`）。
 4. **検索を索引で引く**（済: FTS5 trigram の列ごとのフレーズ検索で採点）。
-5. `translation_cache` は件数に上限を設けるか、別ファイルに分ける。
+5. **`translation_cache` を分ける**（済: デスクトップ版は `translation-cache.sqlite`。全削除の取り消しはネイティブ側の退避テーブルで行い、キャッシュ全体をページへ送らない）。`benchmarks` は読む画面が無いので新しい 2000 行だけ残す。

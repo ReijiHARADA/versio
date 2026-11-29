@@ -7,6 +7,7 @@ import type { FileSystem } from "./fs/types";
 import { resetDocumentCache } from "./repositories/documentRepository";
 import { openSqlite, type SqliteClient } from "./sqlite/client";
 import { createTauriSearchIndex, setNativeSearchIndex } from "./sqlite/nativeSearchIndex";
+import { createTauriTranslationCache, setNativeTranslationCache } from "./sqlite/nativeTranslationCache";
 
 export type StorageRuntime = {
   fs: FileSystem;
@@ -37,7 +38,9 @@ export async function getStorage(): Promise<StorageRuntime> {
               : createIdbFileSystem()
         );
       // The desktop app keeps paper bodies for search in a native SQLite file.
-      setNativeSearchIndex(!testFs && isTauriApp() ? createTauriSearchIndex() : null);
+      const desktop = !testFs && isTauriApp();
+      setNativeSearchIndex(desktop ? createTauriSearchIndex() : null);
+      setNativeTranslationCache(desktop ? createTauriTranslationCache() : null);
       const db = await openSqlite(fs);
       runtime = { fs, db };
       return runtime;
