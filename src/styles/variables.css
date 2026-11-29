@@ -272,7 +272,8 @@
 
   --edge-lift: 0.1;
   --edge-sink: 0.04;
-  --edge-highlight: 0.55;
+  /* Kept low: a bright top-left rim glares on dark surfaces. */
+  --edge-highlight: 0.16;
   --edge-shade: 0.16;
 }
 

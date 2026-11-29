@@ -21,7 +21,10 @@
   composes: surface from "../../styles/squircle.module.css";
   position: relative;
   flex: 0 1 220px;
-  min-width: 44px;
+  /* Inactive tabs squeeze without limit (Chrome-style); the active one keeps its own minimum. */
+  min-width: 0;
+  /* Its own width decides whether the close button fits (see the container query below). */
+  container: tab / inline-size;
   /* Top sits card-gap below the window edge, like the card's side and bottom insets. */
   height: calc(var(--titlebar-h) - var(--card-gap) - var(--spacing-xs));
   margin-bottom: var(--spacing-xs);
@@ -297,6 +300,27 @@
 .close:hover {
   opacity: 1;
   background: var(--color-bg-tertiary);
+}
+
+/* Many tabs (Chrome-style): a narrow inactive tab drops its close button, even on hover, and then
+   its title, down to the icon; only the active tab can be closed by its ×. */
+@container tab (max-width: 96px) {
+  .tab:not(.active, .inSplit) .close {
+    display: none;
+  }
+}
+
+@container tab (max-width: 56px) {
+  .tab:not(.active, .inSplit) .title,
+  .tab:not(.active, .inSplit) .status {
+    display: none;
+  }
+}
+
+@container tab (max-width: 26px) {
+  .tab:not(.active, .inSplit) .icon {
+    display: none;
+  }
 }
 
 /* Split view: the current pinned page (it opens in the right card, away from the icon). */
