@@ -16,12 +16,6 @@ export const ECOSYSTEM_LABELS: Record<LicenseEcosystem, string> = {
   asset: "アセット",
 };
 
-export const STATUS_LABELS: Record<LicenseStatus, string> = {
-  ok: "確認済み",
-  partial: "一部未確認",
-  unknown: "要確認",
-};
-
 let cachedInventory: LicenseInventory | null = null;
 let loadingPromise: Promise<LicenseInventory> | null = null;
 

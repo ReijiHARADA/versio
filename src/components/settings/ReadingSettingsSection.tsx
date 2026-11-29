@@ -31,7 +31,7 @@ export function ReadingSettingsSection() {
   const handleThemeChange = (theme: Theme) => setDisplaySettings({ theme });
 
   return (
-    <div className={styles.page}>
+    <div className={styles.sectionPage}>
       <h2 className={styles.pageTitle}>読書</h2>
 
       <div className={styles.cardStack}>

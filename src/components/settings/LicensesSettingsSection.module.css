@@ -31,8 +31,9 @@
   color: var(--color-text);
 }
 
+/* The squircle surface paints --sq-bg; a plain background would sit under it. */
 .filterChipActive {
-  background: var(--color-selection-bg);
+  --sq-bg: var(--color-selection-bg);
   color: var(--color-selection-fg);
   font-weight: var(--font-weight-semibold);
 }
@@ -158,26 +159,10 @@
   font-size: var(--font-size-caption);
 }
 
-.badgeUnknown { composes: surface from "../../styles/squircle.module.css"; position: relative; --sq-fill: var(--sq-fill-sm); }
-.badgePartial { composes: surface from "../../styles/squircle.module.css"; position: relative; --sq-fill: var(--sq-fill-sm); }
-
-.badgeUnknown,
-.badgePartial {
-  display: inline-flex;
-  align-items: center;
-  min-height: 20px;
-  padding: 0 var(--spacing-xs-plus);
-  border-radius: var(--sq-radius-sm);
-  font-size: var(--font-size-micro);
-  font-weight: var(--font-weight-semibold);
-}
-
-.badgeUnknown {
-  --sq-bg: color-mix(in srgb, var(--color-danger) 14%, transparent);
-  color: var(--color-danger);
-}
-
-.badgePartial {
-  --sq-bg: color-mix(in srgb, var(--color-text-secondary) 12%, transparent);
+.licenseName {
+  max-width: 18ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--color-text-secondary);
 }
