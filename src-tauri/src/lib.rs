@@ -117,6 +117,7 @@ pub fn run() {
             source_pdf::delete_source_pdf,
             source_pdf::source_pdf_exists,
             source_pdf::read_dropped_pdf,
+            source_pdf::clipboard_pdf_paths,
             opened_files::take_opened_pdfs,
             source_pdf::acceptance_fixture_path,
             source_pdf::ui_e2e_enabled,
