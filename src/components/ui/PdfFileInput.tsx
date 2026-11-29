@@ -1,13 +1,13 @@
 import type { Ref } from "react";
 
-/** Hidden PDF picker opened through `inputRef.current.click()`. Resets its value so the same file can be picked again. */
+/** Hidden multi-select PDF picker opened through `inputRef.current.click()`. Resets its value so the same files can be picked again. */
 export function PdfFileInput({
   inputRef,
-  onFile,
+  onFiles,
   testId,
 }: {
   inputRef: Ref<HTMLInputElement>;
-  onFile: (file: File) => void;
+  onFiles: (files: File[]) => void;
   testId?: string;
 }) {
   return (
@@ -15,12 +15,13 @@ export function PdfFileInput({
       ref={inputRef}
       type="file"
       accept="application/pdf,.pdf"
+      multiple
       data-testid={testId}
       aria-label="PDFファイルを選択"
       hidden
       onChange={(event) => {
-        const file = event.target.files?.[0];
-        if (file) onFile(file);
+        const files = Array.from(event.target.files ?? []);
+        if (files.length) onFiles(files);
         event.target.value = "";
       }}
     />

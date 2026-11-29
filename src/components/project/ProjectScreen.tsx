@@ -16,7 +16,7 @@ import { useLibraryPaperSearch } from "../../hooks/useLibraryPaperSearch";
 import { useFolderExport } from "../../hooks/useFolderExport";
 import { collectDescendantIds, listChildWorkspaceNodes, workspaceAncestorPath } from "../../data/workspace/tree";
 import { listPapersForWorkspace, removePaperFromWorkspace } from "../../services/projectService";
-import { tryStartPdfImport } from "../../services/pdfImport";
+import { tryStartPdfImports } from "../../services/pdfImport";
 import { PaperCard } from "../library/PaperCard";
 import { PaperMenu } from "../library/PaperMenu";
 import { useOpenPaper } from "../library/useOpenPaper";
@@ -110,8 +110,8 @@ export function ProjectScreen({ nodeId: paneNodeId }: { nodeId?: string } = {}) 
   );
 
   const file = useCallback(
-    async (selected: File) => {
-      if (nodeId) await tryStartPdfImport(selected, { workspaceNodeId: nodeId });
+    async (selected: File[]) => {
+      if (nodeId) await tryStartPdfImports(selected, { workspaceNodeId: nodeId });
     },
     [nodeId]
   );
@@ -129,7 +129,7 @@ export function ProjectScreen({ nodeId: paneNodeId }: { nodeId?: string } = {}) 
 
   return (
     <div className={styles.container}>
-      <PdfFileInput inputRef={fileInputRef} onFile={(selected) => void file(selected)} />
+      <PdfFileInput inputRef={fileInputRef} onFiles={(selected) => void file(selected)} />
       <header className={styles.header} data-tauri-drag-region>
         <div className={styles.headerText}>
           {folderPath.length > 0 ? (

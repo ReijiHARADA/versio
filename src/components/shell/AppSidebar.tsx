@@ -32,6 +32,7 @@ import {
 import { setTranslationUiDeferReason } from "../../utils/batchBlockUpdates";
 import { WorkspaceTree } from "./WorkspaceTree";
 import { useLibraryCache } from "../../stores/libraryCache";
+import { openInFocusedSplitPane, splitTabPath, useSplitView } from "../../stores/splitViewStore";
 import { SearchExpansionButton } from "./SearchExpansionButton";
 import styles from "./AppSidebar.module.css";
 import { useSelectionSlide } from "./useSelectionSlide";
@@ -106,7 +107,10 @@ export function AppSidebar({
       ),
     [papers]
   );
-  const tagActive = location.pathname === "/" && tagFilter != null;
+  // While split with the left pane focused, the sidebar shows and drives that pane.
+  const leftPaneTab = useSplitView((state) => (state.focus === "left" ? state.tab : null));
+  const panePath = leftPaneTab ? splitTabPath(leftPaneTab) : location.pathname;
+  const tagActive = panePath === "/" && tagFilter != null;
   const navigationType = useNavigationType();
   // HashRouter stores the entry index in history.state.idx; track the furthest one for "forward".
   const historyIdx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
@@ -376,7 +380,7 @@ export function AppSidebar({
               <nav className={styles.nav}>
                 <LibItem
                   to="/"
-                  end
+                  panePath={panePath}
                   icon={<Library size={16} />}
                   label="すべての論文"
                   inactive={tagActive}
@@ -384,6 +388,7 @@ export function AppSidebar({
                 />
                 <LibItem
                   to="/inbox"
+                  panePath={panePath}
                   icon={<Inbox size={16} />}
                   label="インボックス"
                   badge={inboxCount > 0 ? inboxCount : undefined}
@@ -391,8 +396,8 @@ export function AppSidebar({
                   dropTarget={dropTargetId === INBOX_DROP_ID}
                   preventNav={Boolean(draggingPaperId)}
                 />
-                <LibItem to="/favorites" icon={<Star size={16} />} label="お気に入り" tone="favorite" />
-                <LibItem to="/trash" icon={<Trash2 size={16} />} label="ゴミ箱" tone="danger" />
+                <LibItem to="/favorites" panePath={panePath} icon={<Star size={16} />} label="お気に入り" tone="favorite" />
+                <LibItem to="/trash" panePath={panePath} icon={<Trash2 size={16} />} label="ゴミ箱" tone="danger" />
               </nav>
             </section>
 
@@ -405,7 +410,7 @@ export function AppSidebar({
                 <nav className={`${styles.nav} ${styles.tagRail}`}>
                   <LibItem
                     to="/"
-                    end
+                    panePath={panePath}
                     icon={<Tag size={16} />}
                     label={tagActive && tagFilter ? tagFilter : "タグ"}
                     inactive={!tagActive}
@@ -431,6 +436,7 @@ export function AppSidebar({
                             event.preventDefault();
                             return;
                           }
+                          if (openInFocusedSplitPane("/")) event.preventDefault();
                           setLibraryFilter({ tag: selected ? null : tag });
                         }}
                       >
@@ -473,7 +479,7 @@ export function AppSidebar({
 
 function LibItem({
   to,
-  end,
+  panePath,
   icon,
   label,
   badge,
@@ -485,7 +491,8 @@ function LibItem({
   onNavigate,
 }: {
   to: string;
-  end?: boolean;
+  /** Path shown in the pane the sidebar drives (the focused split pane, else the route). */
+  panePath: string;
   icon: React.ReactNode;
   label: string;
   badge?: number;
@@ -499,21 +506,20 @@ function LibItem({
   onNavigate?: () => void;
 }) {
   const toneClass = tone === "favorite" ? styles.toneFavorite : tone === "danger" ? styles.toneDanger : "";
+  const active = panePath === to && !inactive;
   return (
     <NavLink
       to={to}
-      end={end}
       data-inbox-drop={inboxDrop ? "" : undefined}
-      className={({ isActive }) =>
-        `${styles.item} ${toneClass} ${isActive && !inactive ? styles.active : ""} ${dropTarget ? styles.dropTarget : ""}`
-      }
-      aria-current={inactive ? false : undefined}
+      className={`${styles.item} ${toneClass} ${active ? styles.active : ""} ${dropTarget ? styles.dropTarget : ""}`}
+      aria-current={active ? "page" : false}
       title={label}
       onClick={(event) => {
         if (preventNav) {
           event.preventDefault();
           return;
         }
+        if (openInFocusedSplitPane(to)) event.preventDefault();
         onNavigate?.();
       }}
     >
