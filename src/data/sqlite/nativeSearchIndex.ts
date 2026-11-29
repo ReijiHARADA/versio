@@ -14,10 +14,13 @@ export type NativePaperText = {
   annotation: string;
   original: string;
   translation: string;
+  /** `singleCharWords` of the body (original + translation). */
   words: string;
+  /** `singleCharWords` of title / authors / annotation; replaced with them by `setMeta`. */
+  metaWords: string;
 };
 
-export type NativePaperMeta = Pick<NativePaperText, "paperId" | "title" | "authors" | "annotation">;
+export type NativePaperMeta = Pick<NativePaperText, "paperId" | "title" | "authors" | "annotation" | "metaWords">;
 
 /** One query group for `search_index_search`; needles come from `variantNeedles`. */
 export type NativeSearchGroup = {
