@@ -711,6 +711,11 @@
     color var(--transition-fast);
 }
 
+/* "ほか N 件" under a folder with more papers than the sidebar lists. */
+.treeMore {
+  color: var(--color-text-secondary);
+}
+
 .sidebarAuto:is(:has(.sidebar:hover), :has([data-workspace-editing])) .treePaper,
 .sidebarExpanded .treePaper,
 .sidebarResizing .treePaper,

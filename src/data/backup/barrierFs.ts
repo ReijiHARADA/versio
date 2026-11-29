@@ -30,5 +30,6 @@ export function wrapFileSystemWithBackupBarrier(base: FileSystem): FileSystem {
       return withLibraryWriteLease(() => base.rename(from, to));
     },
     list: (prefix) => base.list(prefix),
+    ...(base.listPaperPackages ? { listPaperPackages: () => base.listPaperPackages!() } : {}),
   };
 }

@@ -95,6 +95,36 @@ describe("sqlite persist safety", () => {
     expect(getAllPaperIndexes(db).map((p) => p.id)).toEqual(["orphan-1"]);
   });
 
+  it("syncs from one package summary call when the file system offers it", async () => {
+    const base = createMemoryFileSystem();
+    const paper = samplePaper("pkg-1");
+    await persistPaperPackage(base, projectionToPackage({ paper, sections: [], blocks: [], revision: 0 }));
+    const calls: string[] = [];
+    const fs = {
+      ...base,
+      list: (prefix: string) => {
+        calls.push(`list:${prefix}`);
+        return base.list(prefix);
+      },
+      async listPaperPackages() {
+        calls.push("listPaperPackages");
+        const text = await base.readText("papers/pkg-1/paper.json");
+        const parsed = JSON.parse(text!) as { revision?: number };
+        return [{ id: "pkg-1", revision: Number(parsed.revision ?? 0), doi: "10.1/new" }];
+      },
+    };
+    const db = await openSqlite(fs);
+    // A row whose package is gone is dropped.
+    upsertPaperIndex(db, samplePaper("gone-1"));
+
+    await syncPaperIndexesFromPackages(fs, db);
+    expect(getAllPaperIndexes(db).map((p) => p.id)).toEqual(["pkg-1"]);
+    // Next launch: same revision, but the summary's DOI is newer than the row.
+    await syncPaperIndexesFromPackages(fs, db);
+    expect(getAllPaperIndexes(db)[0].doi).toBe("10.1/new");
+    expect(calls).toEqual(["listPaperPackages", "listPaperPackages"]);
+  });
+
   it("listPackagePaperIds ignores tmp/bak leftovers", () => {
     expect(
       listPackagePaperIds([

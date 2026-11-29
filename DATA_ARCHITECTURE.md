@@ -275,7 +275,7 @@ Tables:
 - `workspace_papers` — many-to-many membership (paper is not copied; kept while folders/papers are in Trash)
 - `annotations` — block-anchored notes
 - `reading_positions` — `paperId + blockId + offset`
-- `glossaries`, `translation_cache`, `translation_jobs`, `settings`, `benchmarks`
+- `glossaries`, `translation_cache`, `translation_jobs`, `settings`, `benchmarks` (newest 2000 rows). The desktop app keeps the translation cache in `<AppData>/translation-cache.sqlite` instead (native rusqlite; `src-tauri/src/translation_cache.rs`); old sql.js rows move there in the background after startup
 - `papers_fts` — search cache for the browser build; rebuildable from packages + annotations. Columns hold normalized search text (`normalizeIndexText`), not display text (schema v10 rewrote existing rows). The desktop app keeps this text in `<AppData>/search-index.sqlite` instead (native rusqlite, FTS5 trigram; `src-tauri/src/search_index.rs`) and empties `papers_fts` / `paper_words` once moved
 
 ### Soft delete / Trash (schema v7)

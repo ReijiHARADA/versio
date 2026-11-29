@@ -130,10 +130,31 @@ export async function syncPaperIndexesFromPackages(
   let rebuilt = 0;
   let backfilled = false;
 
+  const summaries = fs.listPaperPackages ? await fs.listPaperPackages() : null;
+  const packages = summaries ? new Map(summaries.map((pkg) => [pkg.id, pkg])) : null;
+
+  /** `undefined`: no package; `null`: unreadable paper.json (leave the row alone). */
+  const readPackage = async (id: string): Promise<{ revision: number; doi: string | null } | null | undefined> => {
+    if (packages) {
+      const pkg = packages.get(id);
+      if (!pkg) return undefined;
+      return pkg.revision < 0 ? null : pkg;
+    }
+    if (!(await fs.exists(`papers/${id}/paper.json`))) return undefined;
+    const paperText = await fs.readText(`papers/${id}/paper.json`);
+    if (!paperText) return null;
+    try {
+      const parsed = JSON.parse(paperText) as { revision?: number; doi?: string | null };
+      return { revision: Number(parsed.revision ?? 0), doi: parsed.doi?.trim().toLowerCase() || null };
+    } catch {
+      return null;
+    }
+  };
+
   const known = [...getAllPaperIndexes(db), ...getTrashedPaperIndexes(db)];
   for (const index of known) {
-    const hasPrimary = await fs.exists(`papers/${index.id}/paper.json`);
-    if (!hasPrimary) {
+    const pkg = await readPackage(index.id);
+    if (pkg === undefined) {
       // Drop non-trash orphans (including stuck *.tmp writes) so UNIQUE hash
       // cannot block re-import. Do not treat .bak/.tmp alone as a live package.
       if (!index.trashedAt) {
@@ -145,28 +166,20 @@ export async function syncPaperIndexesFromPackages(
       }
       continue;
     }
-    const paperText = await fs.readText(`papers/${index.id}/paper.json`);
-    if (!paperText) continue;
-    let revision = 0;
-    let doi: string | null = null;
-    try {
-      const parsed = JSON.parse(paperText) as { revision?: number; doi?: string | null };
-      revision = Number(parsed.revision ?? 0);
-      doi = parsed.doi?.trim().toLowerCase() || null;
-    } catch {
-      continue;
-    }
+    if (pkg === null) continue;
     // Libraries from before schema v9 have no DOI column values yet.
-    if (doi !== (index.doi ?? null)) {
-      setPaperDoiIndex(db, index.id, doi);
+    if (pkg.doi !== (index.doi ?? null)) {
+      setPaperDoiIndex(db, index.id, pkg.doi);
       backfilled = true;
     }
-    if (revision === (index.packageRevision ?? 0)) continue;
+    if (pkg.revision === (index.packageRevision ?? 0)) continue;
     if (await rebuildIndexFromPackage(fs, db, index.id, index)) rebuilt += 1;
   }
 
-  const paths = (await fs.exists("papers")) ? await fs.list("papers") : [];
-  for (const paperId of listPackagePaperIds(paths)) {
+  const packageIds = packages
+    ? [...packages.keys()]
+    : listPackagePaperIds((await fs.exists("papers")) ? await fs.list("papers") : []);
+  for (const paperId of packageIds) {
     if (getPaperIndex(db, paperId)) continue;
     if (await rebuildIndexFromPackage(fs, db, paperId)) rebuilt += 1;
   }

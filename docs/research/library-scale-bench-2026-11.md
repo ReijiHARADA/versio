@@ -76,6 +76,10 @@ generated: 2026-11-26
 - 1〜2 文字の CJK（`研究`、`数`）は印付き trigram（`研究\uE000`、`数\uE000\uE000`）で引く。
 - 1000 本相当を移す初回の移行は約 30 秒。起動を止めないよう、バックグラウンドで走らせる。
 
+### 起動時のパッケージ同期
+
+`syncPaperIndexesFromPackages` は論文ごとに `paper.json` の存在確認と読み込みで IPC を 2 回呼び、さらに `papers/` 以下の全ファイルを再帰で列挙していた（10000 本・1 本 5 ファイルで 5 万パス、Rust 側だけで 470ms）。いまは `list_paper_packages` の 1 回で全論文の revision と DOI を受け取る: 10000 本で 193ms（ファイルキャッシュが温まった状態。冷えた状態では 1 秒）。`cd src-tauri && SCAN_DIR=<papers/ を含むディレクトリ> cargo test --release --lib package_scan_scale -- --ignored --nocapture`。
+
 ## 結論
 
 - 〜300 本: 問題なし。
@@ -85,7 +89,7 @@ generated: 2026-11-26
 ## 直す順番
 
 1. **IPC をバイナリで渡す**（済: `write_app_file` / `read_app_file` / `read_dropped_pdf` / `download_open_access_pdf` を Tauri v2 の raw body / `tauri::ipc::Response` にした）。小さい変更で 1000 本の壁を外せる。
-2. **一覧を仮想化する**（済: `LibraryPaperList` を `@tanstack/react-virtual` で行単位に仮想化。グリッドは列数ごとに行へまとめる）。ワークスペース画面（`ProjectScreen`）は未対応。
+2. **一覧を仮想化する**（済: `LibraryPaperList` を `@tanstack/react-virtual` で行単位に仮想化。グリッドは列数ごとに行へまとめる。ワークスペース画面も同じ一覧を使う）。サイドバーのツリーはフォルダごとに論文を 50 件まで出し、残りは「ほか N 件」でワークスペース画面へ。`BENCH_PATH=/project/demo-wearables npm run bench:library-render -- 1000 10000`: 10000 本のワークスペースで DOM 2.7k、5 文字入力 0.16 秒、スクロール p95 16.8ms（サイドバーを抑える前は DOM 9.2 万・入力 18 秒）。
 3. **SQLite をネイティブにする**（検索本文は済: `search-index.sqlite`。sql.js に残るのはメタデータ・注釈・`translation_cache`・`benchmarks`）。
 4. **検索を索引で引く**（済: FTS5 trigram の列ごとのフレーズ検索で採点）。
-5. `translation_cache` は件数に上限を設けるか、別ファイルに分ける。
+5. **`translation_cache` を分ける**（済: デスクトップ版は `translation-cache.sqlite`。全削除の取り消しはネイティブ側の退避テーブルで行い、キャッシュ全体をページへ送らない）。`benchmarks` は読む画面が無いので新しい 2000 行だけ残す。

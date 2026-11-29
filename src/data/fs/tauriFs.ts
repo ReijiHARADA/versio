@@ -1,4 +1,4 @@
-import type { FileSystem } from "./types";
+import type { FileSystem, PaperPackageSummary } from "./types";
 
 /** `read_app_file` reports a missing file with this error (see `paper_fs.rs`). */
 const NOT_FOUND = "ENOENT";
@@ -37,6 +37,9 @@ export function createTauriFileSystem(): FileSystem {
     },
     async writeText(path, text) {
       await this.writeBytes(path, new TextEncoder().encode(text));
+    },
+    async listPaperPackages() {
+      return invoke<PaperPackageSummary[]>("list_paper_packages", {});
     },
     async exists(path) {
       return invoke<boolean>("app_file_exists", { relativePath: path });
