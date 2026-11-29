@@ -125,12 +125,6 @@
   gap: var(--spacing-md);
 }
 
-.paperList {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }

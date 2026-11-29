@@ -55,7 +55,7 @@ function fakeNative() {
           const value = weights[i] * v.weight * (v.single ? 0.2 : 1);
           if (value > best && text && v.needles.some((n) => text.includes(n))) best = value;
         });
-        if (v.single && v.weight > best && doc.words.includes(` ${v.term} `)) best = v.weight;
+        if (v.single && v.weight > best && (doc.words + doc.metaWords).includes(` ${v.term} `)) best = v.weight;
       }
       if (best === 0) return 0;
       total += best;
@@ -143,7 +143,7 @@ describe("native search index", () => {
       prefixContext: "",
       suffixContext: "",
       translationTextHash: "x",
-      note: "zebra crossing",
+      note: "zebra crossing 蚊 が いる",
       status: "active",
       createdAt: now,
       updatedAt: now,
@@ -151,6 +151,8 @@ describe("native search index", () => {
     refreshPaperAnnotationFts(db, "p1");
     expect(await searchPaperIds(db, "zebra")).toEqual(["p1"]);
     expect(native.calls).toContain("search_index_set_meta");
+    // A one-character word in the note is searchable without a full re-index.
+    expect(await searchPaperIds(db, "蚊")).toEqual(["p1"]);
     expect(native.docs.get("p1")?.original).toContain("body text");
   });
 
@@ -168,7 +170,7 @@ describe("native search index", () => {
     expect(searchPapersFts(db, "old corpus")).toEqual(["legacy"]);
 
     const native = fakeNative();
-    native.docs.set("gone", { paperId: "gone", title: "", authors: "", annotation: "", original: "x", translation: "", words: "" });
+    native.docs.set("gone", { paperId: "gone", title: "", authors: "", annotation: "", original: "x", translation: "", words: "", metaWords: "" });
     setNativeSearchIndex(native.index);
     const result = await reconcileNativeSearchIndex(fs, db);
 

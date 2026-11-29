@@ -32,12 +32,12 @@ function fixtureFileSystem(): FileSystem {
     front +
     "# A paper\n<!-- pr:block id=\"title\" -->\n\n" +
     "![Figure](assets/figure.png)\n<!-- pr:block id=\"figure-1\" -->\n\n" +
-    "*Figure 1*\n";
+    "*Figure 1*\n\nBody\u0001 text.\n<!-- pr:block id=\"p-1\" -->\n";
   const translated =
     front.replace("language: en", "language: ja") +
     "# 論文\n<!-- pr:block id=\"title\" -->\n\n" +
     "![図](assets/figure.png)\n<!-- pr:block id=\"figure-1\" -->\n\n" +
-    "*図1*\n";
+    "*図1*\n\n本文\u0005です。\n<!-- pr:block id=\"p-1\" -->\n";
   putText(path("original.md"), original);
   putText(path("ja.md"), translated);
   putText(
@@ -84,5 +84,12 @@ describe("EPUB export", () => {
     expect(archive["OEBPS/images/figure.png"]).toBeDefined();
     expect(strFromU8(archive["OEBPS/content.xhtml"])).toContain('src="images/figure.png"');
     expect(strFromU8(archive["OEBPS/nav.xhtml"])).toContain("論文");
+    // XML forbids C0 control characters that PDF text sometimes carries.
+    expect(strFromU8(archive["OEBPS/content.xhtml"])).toContain("本文です。");
+    expect(strFromU8(archive["OEBPS/content.xhtml"])).not.toMatch(/[\u0001-\u0008]/);
+    // EPUB 3 package rules (epubcheck): dcterms:modified once, no NCX-only spine toc attribute.
+    const opf = strFromU8(archive["OEBPS/package.opf"]);
+    expect(opf).toMatch(/<meta property="dcterms:modified">\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z<\/meta>/);
+    expect(opf).not.toContain("toc=");
   });
 });

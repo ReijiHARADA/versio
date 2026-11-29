@@ -5,6 +5,7 @@ import type { GlossaryEntry } from "./llm/types";
 import type { TranslationCacheEntry } from "./translation/types";
 import type { BenchmarkEntry } from "../data/types/benchmark";
 import { getStorage, type StorageRuntime } from "../data/runtime";
+import { nativeTranslationCache } from "../data/sqlite/nativeTranslationCache";
 import { applyMetadataPatch, type PaperMetadataPatch } from "./bibliography/applyPatch";
 import { migrateIndexedDbV4IfNeeded } from "../data/migration/migrate";
 import {
@@ -66,10 +67,10 @@ import { syncPaperIndexesFromPackages } from "../data/package/syncIndex";
 export type { BenchmarkEntry };
 
 let migrated = false;
-/** Settles when the startup search index reconcile is done; search waits for it. */
+/** Settles when startup maintenance (search index reconcile, cache move) is done; search waits for it. */
 let searchIndexReady: Promise<void> = Promise.resolve();
 
-async function reconcileSearchIndexInBackground(storage: StorageRuntime): Promise<void> {
+async function backgroundStorageMaintenance(storage: StorageRuntime): Promise<void> {
   try {
     const { reconcileNativeSearchIndex } = await import("../data/sqlite/reconcileSearchIndex");
     const result = await reconcileNativeSearchIndex(storage.fs, storage.db);
@@ -78,7 +79,16 @@ async function reconcileSearchIndexInBackground(storage: StorageRuntime): Promis
     // Search degrades; the library stays usable, and the next launch retries.
     console.warn("search index reconcile failed:", error);
   }
+  try {
+    const { moveTranslationCacheToNative } = await import("../data/sqlite/moveTranslationCache");
+    const moved = await moveTranslationCacheToNative(storage.db);
+    if (moved) console.info("translation cache moved to native", moved);
+  } catch (error) {
+    // Lookups fall back to sql.js until a later launch finishes the move.
+    console.warn("translation cache move failed:", error);
+  }
 }
+
 let migrationInFlight: Promise<void> | null = null;
 
 async function ready() {
@@ -94,7 +104,7 @@ async function ready() {
         await syncPaperIndexesFromPackages(storage.fs, storage.db);
         migrated = true;
         // In the background: moving a large sql.js index over must not hold up startup.
-        searchIndexReady = reconcileSearchIndexInBackground(storage);
+        searchIndexReady = backgroundStorageMaintenance(storage);
       })().finally(() => {
         migrationInFlight = null;
       });
@@ -310,6 +320,12 @@ export async function getCachedTranslation(
   targetLanguage: string
 ): Promise<string | null> {
   const { db } = await ready();
+  const native = nativeTranslationCache();
+  if (native) {
+    const hit = await native.get({ textHash, model, modelVersion, sourceLanguage, targetLanguage });
+    if (hit !== null) return hit;
+    // Until the background move finishes, older rows are still in sql.js.
+  }
   return getCachedTranslationRow(db, textHash, model, modelVersion, sourceLanguage, targetLanguage);
 }
 
@@ -318,29 +334,45 @@ export async function saveTranslationCache(
   entry: Omit<TranslationCacheEntry, "textHash" | "cachedAt">
 ): Promise<void> {
   const { db } = await ready();
+  const native = nativeTranslationCache();
+  if (native) {
+    await native.put([{ ...entry, textHash, cachedAt: Date.now() }]);
+    return;
+  }
   saveTranslationCacheRow(db, textHash, entry);
 }
 
 export async function clearCacheByModel(model: string): Promise<number> {
   const { db } = await ready();
-  return clearTranslationCacheRows(db, model);
+  const legacy = clearTranslationCacheRows(db, model);
+  const native = nativeTranslationCache();
+  return legacy + (native ? await native.clear(model) : 0);
 }
+
+/** What `restoreTranslationCache` needs to undo a clear: the rows, or the native cache's own copy. */
+export type TranslationCacheSnapshot = TranslationCacheEntry[] | { native: true; legacy: TranslationCacheEntry[] };
 
 export async function clearTranslationCache(): Promise<{
   count: number;
-  snapshot: TranslationCacheEntry[];
+  snapshot: TranslationCacheSnapshot;
 }> {
   const { db } = await ready();
-  const snapshot = listTranslationCacheRows(db);
+  const legacy = listTranslationCacheRows(db);
   clearTranslationCacheRows(db);
-  return { count: snapshot.length, snapshot };
+  const native = nativeTranslationCache();
+  if (!native) return { count: legacy.length, snapshot: legacy };
+  const count = await native.clear();
+  return { count: count + legacy.length, snapshot: { native: true, legacy } };
 }
 
-export async function restoreTranslationCache(
-  entries: TranslationCacheEntry[]
-): Promise<void> {
+export async function restoreTranslationCache(snapshot: TranslationCacheSnapshot): Promise<void> {
   const { db } = await ready();
-  restoreTranslationCacheRows(db, entries);
+  if (Array.isArray(snapshot)) {
+    restoreTranslationCacheRows(db, snapshot);
+    return;
+  }
+  restoreTranslationCacheRows(db, snapshot.legacy);
+  await nativeTranslationCache()?.restore();
 }
 
 export async function saveGlossary(paperId: string, entries: GlossaryEntry[]): Promise<void> {

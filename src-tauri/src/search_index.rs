@@ -40,8 +40,12 @@ pub struct PaperText {
     pub annotation: String,
     pub original: String,
     pub translation: String,
-    /// `singleCharWords` output (` 蚊 数 `).
+    /// `singleCharWords` output (` 蚊 数 `) of the body (original + translation).
     pub words: String,
+    /// `singleCharWords` of title / authors / annotation; replaced by `set_meta`
+    /// so a note's one-character words follow the note.
+    #[serde(default)]
+    pub meta_words: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -51,6 +55,8 @@ pub struct PaperMeta {
     pub title: String,
     pub authors: String,
     pub annotation: String,
+    #[serde(default)]
+    pub meta_words: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -88,6 +94,17 @@ pub(crate) fn open(path: &Path) -> rusqlite::Result<Connection> {
            tokenize = 'trigram case_sensitive 1', content = '', contentless_delete = 1
          );",
     )?;
+    let has_meta_words: bool = conn.query_row(
+        "SELECT count(*) > 0 FROM pragma_table_info('paper_text') WHERE name = 'meta_words'",
+        [],
+        |row| row.get(0),
+    )?;
+    if !has_meta_words {
+        // Rows from before keep every word in `words` until their next full write.
+        conn.execute_batch(
+            "ALTER TABLE paper_text ADD COLUMN meta_words TEXT NOT NULL DEFAULT ''",
+        )?;
+    }
     Ok(conn)
 }
 
@@ -139,8 +156,8 @@ pub(crate) fn put(conn: &mut Connection, doc: &PaperText) -> rusqlite::Result<()
         tx.execute("DELETE FROM paper_text WHERE rowid = ?1", [rowid])?;
     }
     tx.execute(
-        "INSERT INTO paper_text (paper_id, title, authors, annotation, original, translation, words)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        "INSERT INTO paper_text (paper_id, title, authors, annotation, original, translation, words, meta_words)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         params![
             doc.paper_id,
             doc.title,
@@ -148,7 +165,8 @@ pub(crate) fn put(conn: &mut Connection, doc: &PaperText) -> rusqlite::Result<()
             doc.annotation,
             doc.original,
             doc.translation,
-            doc.words
+            doc.words,
+            doc.meta_words
         ],
     )?;
     let rowid = tx.last_insert_rowid();
@@ -162,7 +180,7 @@ pub(crate) fn put(conn: &mut Connection, doc: &PaperText) -> rusqlite::Result<()
             indexed_field(&doc.annotation),
             indexed_field(&doc.original),
             indexed_field(&doc.translation),
-            doc.words
+            doc.all_words()
         ],
     )?;
     tx.commit()
@@ -170,7 +188,7 @@ pub(crate) fn put(conn: &mut Connection, doc: &PaperText) -> rusqlite::Result<()
 
 fn get(conn: &Connection, paper_id: &str) -> rusqlite::Result<Option<PaperText>> {
     conn.query_row(
-        "SELECT paper_id, title, authors, annotation, original, translation, words
+        "SELECT paper_id, title, authors, annotation, original, translation, words, meta_words
          FROM paper_text WHERE paper_id = ?1",
         [paper_id],
         row_to_text,
@@ -187,7 +205,15 @@ fn row_to_text(row: &rusqlite::Row<'_>) -> rusqlite::Result<PaperText> {
         original: row.get(4)?,
         translation: row.get(5)?,
         words: row.get(6)?,
+        meta_words: row.get(7)?,
     })
+}
+
+impl PaperText {
+    /// Body and metadata words together, as `scoreFields` sees one words field.
+    fn all_words(&self) -> String {
+        format!("{}{}", self.words, self.meta_words)
+    }
 }
 
 /// Replace title / authors / annotation, keeping the body. False when the paper
@@ -199,6 +225,7 @@ pub(crate) fn set_meta(conn: &mut Connection, meta: &PaperMeta) -> rusqlite::Res
     doc.title = meta.title.clone();
     doc.authors = meta.authors.clone();
     doc.annotation = meta.annotation.clone();
+    doc.meta_words = meta.meta_words.clone();
     put(conn, &doc)?;
     Ok(true)
 }
@@ -265,9 +292,10 @@ pub(crate) fn score(doc: &PaperText, groups: &[Group]) -> f64 {
                     best = value;
                 }
             }
-            if variant.single && variant.weight > best && !doc.words.is_empty() {
+            let words = doc.all_words();
+            if variant.single && variant.weight > best && !words.is_empty() {
                 let needle = format!(" {} ", variant.term);
-                if doc.words.contains(&needle) {
+                if words.contains(&needle) {
                     best = variant.weight;
                 }
             }
@@ -359,7 +387,7 @@ pub(crate) fn search(conn: &Connection, groups: &[Group]) -> rusqlite::Result<Ve
         }
         None => {
             let mut stmt = conn.prepare(
-                "SELECT rowid, paper_id, title, authors, annotation, original, translation, words FROM paper_text",
+                "SELECT rowid, paper_id, title, authors, annotation, original, translation, words, meta_words FROM paper_text",
             )?;
             let mut rows = stmt.query([])?;
             while let Some(row) = rows.next()? {
@@ -371,6 +399,7 @@ pub(crate) fn search(conn: &Connection, groups: &[Group]) -> rusqlite::Result<Ve
                     original: row.get(5)?,
                     translation: row.get(6)?,
                     words: row.get(7)?,
+                    meta_words: row.get(8)?,
                 };
                 let value = score(&doc, groups);
                 if value > 0.0 {
@@ -483,6 +512,7 @@ mod tests {
             original: original.into(),
             translation: translation.into(),
             words: words.into(),
+            meta_words: String::new(),
         }
     }
 
@@ -614,6 +644,7 @@ mod tests {
             title: " renamed ".into(),
             authors: String::new(),
             annotation: " my note ".into(),
+            meta_words: String::new(),
         };
         assert!(set_meta(&mut conn, &meta).unwrap());
         let groups = vec![Group {
@@ -629,6 +660,7 @@ mod tests {
             title: String::new(),
             authors: String::new(),
             annotation: String::new(),
+            meta_words: String::new(),
         };
         assert!(!set_meta(&mut conn, &missing).unwrap());
     }
@@ -636,7 +668,7 @@ mod tests {
     /// Ranking by reading every body with `score`, to check the index-only path.
     fn search_by_scan(conn: &Connection, groups: &[Group]) -> Vec<String> {
         let mut stmt = conn
-            .prepare("SELECT rowid, paper_id, title, authors, annotation, original, translation, words FROM paper_text")
+            .prepare("SELECT rowid, paper_id, title, authors, annotation, original, translation, words, meta_words FROM paper_text")
             .unwrap();
         let mut scored: Vec<(f64, i64, String)> = stmt
             .query_map([], |row| {
@@ -660,6 +692,7 @@ mod tests {
             original: row.get(at + 4)?,
             translation: row.get(at + 5)?,
             words: row.get(at + 6)?,
+            meta_words: row.get(at + 7)?,
         })
     }
 
@@ -708,6 +741,50 @@ mod tests {
                 search_by_scan(&conn, groups)
             );
         }
+    }
+
+    #[test]
+    fn a_note_brings_and_takes_its_one_character_words() {
+        let mut conn = library();
+        let one = vec![Group {
+            variants: vec![variant("蚊", 1.0, true, &["蚊"])],
+        }];
+        assert!(search(&conn, &one).unwrap().is_empty());
+        let meta = |words: &str| PaperMeta {
+            paper_id: "b".into(),
+            title: " vision ".into(),
+            authors: String::new(),
+            annotation: " 蚊 の メモ ".into(),
+            meta_words: words.into(),
+        };
+        set_meta(&mut conn, &meta(" 蚊 の ")).unwrap();
+        assert_eq!(search(&conn, &one).unwrap(), vec!["b"]);
+        assert_eq!(search(&conn, &one).unwrap(), search_by_scan(&conn, &one));
+        let mut gone = meta("");
+        gone.annotation = String::new();
+        set_meta(&mut conn, &gone).unwrap();
+        assert!(search(&conn, &one).unwrap().is_empty());
+    }
+
+    #[test]
+    fn adds_meta_words_to_an_older_index_file() {
+        let path =
+            std::env::temp_dir().join(format!("versio-meta-words-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE paper_text (rowid INTEGER PRIMARY KEY, paper_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
+                   authors TEXT NOT NULL, annotation TEXT NOT NULL, original TEXT NOT NULL, translation TEXT NOT NULL,
+                   words TEXT NOT NULL);
+                 INSERT INTO paper_text (paper_id, title, authors, annotation, original, translation, words)
+                   VALUES ('old', 't', '', '', 'o', '', ' 数 ');",
+            )
+            .unwrap();
+        }
+        let conn = open(&path).unwrap();
+        assert_eq!(get(&conn, "old").unwrap().unwrap().meta_words, "");
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
@@ -781,6 +858,7 @@ mod scale_bench {
                     original: body(&input.en, 60_000, &mut seed, &format!(" uniqtoken{i} ")),
                     translation: body(&input.ja, 25_000, &mut seed, ""),
                     words: input.words[i % input.words.len()].clone(),
+                    meta_words: String::new(),
                 };
                 put(&mut conn, &doc).unwrap();
             }
@@ -797,6 +875,7 @@ mod scale_bench {
                 original: body(&input.en, 60_000, &mut seed, ""),
                 translation: body(&input.ja, 25_000, &mut seed, ""),
                 words: String::new(),
+                meta_words: String::new(),
             };
             put(&mut conn, &doc).unwrap();
             let one_put = start.elapsed();

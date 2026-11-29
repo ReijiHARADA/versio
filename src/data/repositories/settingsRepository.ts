@@ -155,7 +155,16 @@ export function saveBenchmarkRow(db: SqliteClient, entry: BenchmarkEntry): void 
       entry.timestamp,
     ]
   );
+  // Translation timing is diagnostics only; keep the newest rows (~47 per paper
+  // otherwise, ~25 KB of library.sqlite each).
+  db.exec(
+    "DELETE FROM benchmarks WHERE id IN (SELECT id FROM benchmarks ORDER BY timestamp DESC LIMIT -1 OFFSET ?)",
+    [MAX_BENCHMARK_ROWS]
+  );
 }
+
+/** Most `benchmarks` rows kept. */
+export const MAX_BENCHMARK_ROWS = 2000;
 
 export function listBenchmarksByPaper(db: SqliteClient, paperId: string): BenchmarkEntry[] {
   return db.query("SELECT * FROM benchmarks WHERE paper_id = ?", [paperId]).map(benchmarkFromRow);

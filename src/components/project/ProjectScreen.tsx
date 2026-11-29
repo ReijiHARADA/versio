@@ -18,10 +18,9 @@ import { useFolderExport } from "../../hooks/useFolderExport";
 import { collectDescendantIds, listChildWorkspaceNodes, workspaceAncestorPath } from "../../data/workspace/tree";
 import { listPapersForWorkspace, removePaperFromWorkspace } from "../../services/projectService";
 import { tryStartPdfImports } from "../../services/pdfImport";
-import { PaperCard } from "../library/PaperCard";
+import { LibraryPaperList } from "../library/LibraryPaperList";
 import { PaperMenu } from "../library/PaperMenu";
 import { useOpenPaper } from "../library/useOpenPaper";
-import { ImportJobCard } from "../library/ImportJobCard";
 import { useImportJobRecovery } from "../library/useImportJobRecovery";
 import { useDeletePaper } from "../../hooks/useDeletePaper";
 import { ExportDialog } from "../reader/ExportDialog";
@@ -90,16 +89,20 @@ export function ProjectScreen({ nodeId: paneNodeId }: { nodeId?: string } = {}) 
     void listPapersForWorkspace(nodeId).then(setNodePapers).finally(() => setLoading(false));
   }, [nodeId, memberships]);
 
-  const projectBase = useMemo(
-    () => {
-      // Finder-like: only papers placed directly here; child folders show theirs as folder tiles
-      const direct = new Set(memberships.filter((link) => link.nodeId === nodeId).map((link) => link.paperId));
-      return nodePapers
-        .filter((paper) => direct.has(paper.id))
-        .map((paper) => storePapers.find((item) => item.id === paper.id) ?? paper);
-    },
-    [nodePapers, storePapers, memberships, nodeId]
-  );
+  const projectBase = useMemo(() => {
+    // Finder-like: only papers placed directly here; child folders show theirs as folder tiles.
+    // The library cache has every live paper; the DB load covers a cache not filled yet.
+    // Maps, not `find` per paper: 10000 papers made this 10^8 comparisons.
+    const storeById = new Map(storePapers.map((paper) => [paper.id, paper]));
+    const loadedById = new Map(nodePapers.map((paper) => [paper.id, paper]));
+    const direct = new Set(memberships.filter((link) => link.nodeId === nodeId).map((link) => link.paperId));
+    const papers: Paper[] = [];
+    for (const id of direct) {
+      const paper = storeById.get(id) ?? loadedById.get(id);
+      if (paper && !paper.trashedAt) papers.push(paper);
+    }
+    return papers;
+  }, [nodePapers, storePapers, memberships, nodeId]);
   const merged = useSortedPapers(useLibraryPaperSearch(projectBase, searchQuery));
 
   const childFolders = useMemo(() => {
@@ -211,34 +214,28 @@ export function ProjectScreen({ nodeId: paneNodeId }: { nodeId?: string } = {}) 
               })}
             </div>
           )}
-          <div className={view === "grid" ? styles.tileGrid : styles.paperList}>
-            {jobs.map((job) => (
-              <ImportJobCard key={job.id} job={job} layout={view} {...recovery} />
-            ))}
-            {merged.map((paper) => (
-              <PaperCard
-                key={paper.id}
+          <LibraryPaperList
+            view={view}
+            papers={merged}
+            busyId={null}
+            jobs={jobs}
+            recovery={recovery}
+            sourceNodeId={nodeId}
+            onOpen={(paper) => openPaper(paper, `?workspace=${nodeId}`)}
+            onDeleteRequest={requestDelete}
+            renderActions={(paper) => (
+              <PaperMenu
                 paper={paper}
-                layout={view}
-                sourceNodeId={nodeId}
-                onOpen={() => openPaper(paper, `?workspace=${nodeId}`)}
-                actions={
-                  <PaperMenu
-                    paper={paper}
-                    variant="workspace"
-                    onRemoveFromWorkspace={(paperId) => {
-                      if (nodeId) {
-                        void removePaperFromWorkspace(nodeId, paperId).then(() =>
-                          removeMembershipLocal(nodeId, paperId)
-                        );
-                      }
-                    }}
-                    onDeleteRequest={requestDelete}
-                  />
-                }
+                variant="workspace"
+                onRemoveFromWorkspace={(paperId) => {
+                  if (nodeId) {
+                    void removePaperFromWorkspace(nodeId, paperId).then(() => removeMembershipLocal(nodeId, paperId));
+                  }
+                }}
+                onDeleteRequest={requestDelete}
               />
-            ))}
-          </div>
+            )}
+          />
         </div>
       )}
       <ExportDialog
