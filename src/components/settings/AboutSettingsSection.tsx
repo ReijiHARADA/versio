@@ -7,12 +7,15 @@ import { Presence } from "../ui/Presence";
 import { ShortcutsSheet } from "../shell/ShortcutsSheet";
 import { SettingsCard, SettingsRow } from "./SettingsPrimitives";
 import styles from "./SettingsScreen.module.css";
+import { TermsText } from "../intro/TermsScreen";
+import { TERMS_VERSION } from "../../data/termsOfUse";
 
 export function AboutSettingsSection() {
   const desktop = isTauriApp();
   const [version, setVersion] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
 
   useEffect(() => {
     void getAppVersion().then(setVersion);
@@ -60,6 +63,15 @@ export function AboutSettingsSection() {
               </button>
             </SettingsRow>
           ) : null}
+        </SettingsCard>
+
+        <SettingsCard title="利用規約">
+          <SettingsRow label="Versio 利用規約" description={`${TERMS_VERSION} 版に同意済み`}>
+            <button type="button" className={styles.button} onClick={() => setTermsOpen((open) => !open)} aria-expanded={termsOpen}>
+              {termsOpen ? "閉じる" : "全文を表示"}
+            </button>
+          </SettingsRow>
+          {termsOpen ? <TermsText /> : null}
         </SettingsCard>
 
         <SettingsCard title="キーボードショートカット">
