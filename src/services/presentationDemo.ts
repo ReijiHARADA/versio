@@ -458,6 +458,8 @@ export function createPresentationCaptureSeed(): {
     ],
     workspaceNodes,
     memberships: [
+      // Scale bench: the clones also fill one workspace (`/project/demo-wearables`).
+      ...papers.slice(6).map((paper, i) => link("demo-wearables", paper.id, 10 + i)),
       link("demo-wearables", PRESENTATION_PRIMARY_PAPER_ID, 0),
       link("demo-wearables", "demo-interactive-jewellery", 1),
       link("demo-wearables", "demo-power-over-skin", 2),
