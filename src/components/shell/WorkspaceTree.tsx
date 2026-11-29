@@ -5,6 +5,7 @@ import {
   UploadIcon as Upload,
   FileAddIcon as FilePlus2,
   FileTextIcon as FileText,
+  MenuDotsIcon as MoreHorizontal,
   FolderIcon as Folder,
   FolderOpenIcon as FolderOpen,
   AddFolderIcon as FolderPlus,
@@ -100,6 +101,16 @@ export function WorkspaceTree({
   const memberships = useProjectStore((state) => state.memberships);
   const papers = useLibraryCache((state) => state.papers);
   const papersById = useMemo(() => new Map(papers.map((paper) => [paper.id, paper])), [papers]);
+  const linksByNode = useMemo(() => {
+    const byNode = new Map<string, WorkspacePaper[]>();
+    for (const link of memberships) {
+      const list = byNode.get(link.nodeId);
+      if (list) list.push(link);
+      else byNode.set(link.nodeId, [link]);
+    }
+    for (const list of byNode.values()) list.sort((a, b) => a.order - b.order);
+    return byNode;
+  }, [memberships]);
   const folderExport = useFolderExport();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
@@ -304,9 +315,7 @@ export function WorkspaceTree({
     const isOpen = !collapsed[node.id];
     const menuOpen = openMenuId === node.id;
     const target = drag.drop?.id === node.id ? drag.drop : null;
-    const links = memberships
-      .filter((link) => link.nodeId === node.id)
-      .sort((a, b) => a.order - b.order);
+    const links = linksByNode.get(node.id) ?? NO_LINKS;
     const hasNested = node.children.length > 0 || links.length > 0;
     const toggle = () =>
       setCollapsed((current) => ({ ...current, [node.id]: !current[node.id] }));
@@ -373,7 +382,7 @@ export function WorkspaceTree({
               style={{ "--tree-line-x": `${(depth + 1) * 16 - 7}px` } as React.CSSProperties}
             >
               {node.children.map((child) => renderNode(child, depth + 1))}
-              {links.map((link) => {
+              {links.slice(0, SIDEBAR_PAPER_LIMIT).map((link) => {
                 const paper = papersById.get(link.paperId);
                 return paper ? (
                   <PaperItem
@@ -384,6 +393,9 @@ export function WorkspaceTree({
                   />
                 ) : null;
               })}
+              {links.length > SIDEBAR_PAPER_LIMIT && (
+                <MorePapersItem nodeId={node.id} count={links.length - SIDEBAR_PAPER_LIMIT} depth={depth + 1} />
+              )}
             </div>
           </MotionDiv>
         )}</Presence>
@@ -428,6 +440,31 @@ export function WorkspaceTree({
         }}
       />
     </nav>
+  );
+}
+
+/**
+ * Papers listed under one folder; the rest open in the workspace screen. A
+ * folder with 10000 papers put ~90k elements in the sidebar.
+ */
+const SIDEBAR_PAPER_LIMIT = 50;
+const NO_LINKS: WorkspacePaper[] = [];
+
+function MorePapersItem({ nodeId, count, depth }: { nodeId: string; count: number; depth: number }) {
+  return (
+    <div>
+      <NavLink
+        to={`/project/${nodeId}`}
+        end
+        className={`${styles.item} ${styles.treePaper} ${styles.treeMore}`}
+        style={{ "--tree-indent": `${depth * 16}px` } as React.CSSProperties}
+      >
+        <span className={styles.icon}>
+          <MoreHorizontal size={14} />
+        </span>
+        <span className={styles.itemLabel}>ほか {count} 件</span>
+      </NavLink>
+    </div>
   );
 }
 

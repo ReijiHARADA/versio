@@ -44,6 +44,7 @@ export async function reconcileNativeSearchIndex(
         original: String(row.original ?? ""),
         translation: String(row.translation ?? ""),
         words: String(row.words ?? ""),
+        metaWords: "",
       });
       if (batch.length >= COPY_BATCH) {
         await native.putMany(batch);

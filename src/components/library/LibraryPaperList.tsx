@@ -17,6 +17,10 @@ type LibraryPaperListProps = {
   onDeleteRequest: ComponentProps<typeof PaperMenu>["onDeleteRequest"];
   jobs?: ImportJob[];
   recovery?: Omit<ComponentProps<typeof ImportJobCard>, "job" | "layout">;
+  /** Workspace screens: the node the cards are shown in (drag source). */
+  sourceNodeId?: string;
+  /** Card menu; the library menu when omitted. */
+  renderActions?: (paper: Paper) => ReactNode;
 };
 
 /**
@@ -42,6 +46,8 @@ export function LibraryPaperList({
   onDeleteRequest,
   jobs = NO_JOBS,
   recovery,
+  sourceNodeId,
+  renderActions,
 }: LibraryPaperListProps) {
   const renderItem = (item: Item) => (
     <LibraryItem
@@ -52,6 +58,8 @@ export function LibraryPaperList({
       onOpen={onOpen}
       onDeleteRequest={onDeleteRequest}
       recovery={recovery}
+      sourceNodeId={sourceNodeId}
+      renderActions={renderActions}
     />
   );
   const items = useMemo<Item[]>(
@@ -77,6 +85,8 @@ const LibraryItem = memo(function LibraryItem({
   onOpen,
   onDeleteRequest,
   recovery,
+  sourceNodeId,
+  renderActions,
 }: {
   item: Item;
   view: LibraryView;
@@ -84,6 +94,8 @@ const LibraryItem = memo(function LibraryItem({
   onOpen: (paper: Paper) => void;
   onDeleteRequest: LibraryPaperListProps["onDeleteRequest"];
   recovery: LibraryPaperListProps["recovery"];
+  sourceNodeId: LibraryPaperListProps["sourceNodeId"];
+  renderActions: LibraryPaperListProps["renderActions"];
 }) {
   if (item.kind === "job") return <ImportJobCard job={item.job} layout={view} {...recovery} />;
   const { paper } = item;
@@ -95,7 +107,10 @@ const LibraryItem = memo(function LibraryItem({
       onOpen={() => {
         if (!busy) onOpen(paper);
       }}
-      actions={<PaperMenu paper={paper} variant="library" onDeleteRequest={onDeleteRequest} />}
+      sourceNodeId={sourceNodeId}
+      actions={
+        renderActions ? renderActions(paper) : <PaperMenu paper={paper} variant="library" onDeleteRequest={onDeleteRequest} />
+      }
     />
   );
 });
@@ -138,6 +153,8 @@ function VirtualPaperList({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(list);
+    // Content above the list (workspace folders) moves it without resizing it.
+    if (list.parentElement) observer.observe(list.parentElement);
     return () => observer.disconnect();
   }, []);
 

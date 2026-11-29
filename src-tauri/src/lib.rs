@@ -11,6 +11,7 @@ mod paper_fs;
 mod plamo;
 mod search_index;
 mod source_pdf;
+mod translation_cache;
 mod updater;
 
 use tauri::Manager;
@@ -55,6 +56,7 @@ pub fn run() {
         .manage(plamo::PlamoState::default())
         .manage(opened_files::OpenedPdfQueue::default())
         .manage(search_index::SearchIndexState::default())
+        .manage(translation_cache::TranslationCacheState::default())
         // Restore window size/position only; other flags (visibility,
         // decorations) would fight the macOS chrome setup.
         .plugin(
@@ -123,6 +125,10 @@ pub fn run() {
             source_pdf::ui_e2e_enabled,
             source_pdf::ui_e2e_smoke_only,
             source_pdf::ui_e2e_fixture_path,
+            translation_cache::translation_cache_get,
+            translation_cache::translation_cache_put,
+            translation_cache::translation_cache_clear,
+            translation_cache::translation_cache_restore,
             search_index::search_index_put,
             search_index::search_index_put_many,
             search_index::search_index_set_meta,
@@ -135,6 +141,7 @@ pub fn run() {
             paper_fs::remove_app_file,
             paper_fs::rename_app_file,
             paper_fs::list_app_files,
+            paper_fs::list_paper_packages,
             paper_fs::save_export_file,
             paper_fs::save_markdown_export,
             paper_fs::save_verification_export,
