@@ -2005,7 +2005,8 @@ export function unsafeParagraphStructureReason(text: string): string | null {
   // translation.
   // Several superscript citations (`... cutoffs.13,14`, `... studies.10–15`) count the same way,
   // and so does a closing quotation mark or bracket after the full stop (`... resources [25].”`).
-  const terminalCitationSuffix = /[.!?。！？]\s*(?:\[\s*\d+(?:\s*[-–—,]\s*\d+)*\s*\]|\d{1,3}(?:\s*[-–—,]\s*\d{1,3})*)$/.test(t);
+  // (Superscripts set apart by a space alone, `… framework.46 61`, are the same citation run.)
+  const terminalCitationSuffix = /[.!?。！？]\s*(?:\[\s*\d+(?:\s*[-–—,]\s*\d+)*\s*\]|\d{1,3}(?:\s*[-–—,]\s*\d{1,3}|\s\d{1,3})*)$/.test(t);
   // A quotation followed by its speaker (`… expertise for it.” (Leader 11, Clinic 2)`) ends with the quote.
   const quoteAttribution = /[.!?。！？]?["”’]\s*\([^()]{2,80}\)$/.test(t);
   const noTerminal = !/[.!?。！？][”"’')\]]*$/.test(t) && !terminalCitationSuffix && !quoteAttribution;

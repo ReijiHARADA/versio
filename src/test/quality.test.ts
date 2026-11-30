@@ -2223,6 +2223,8 @@ describe("unsafeParagraphStructureReason sentence ends", () => {
   it("accepts a full stop before a closing quotation mark or several superscript citations", () => {
     expect(unsafeParagraphStructureReason("One participant said that programs should incorporate traditional healers as treatment resources [25].”")).toBeNull();
     expect(unsafeParagraphStructureReason("Pain was interpreted with the conventional cutoffs reported in the literature.13,14")).toBeNull();
+    expect(unsafeParagraphStructureReason("Others who do so could benefit from applying the NASSS framework, as is done in many reviews of the field: it describes:")).not.toBeNull();
+    expect(unsafeParagraphStructureReason("Others who do so could benefit from applying the NASSS framework in their own reviews of the field.46 61")).toBeNull();
     expect(unsafeParagraphStructureReason("Several studies confirmed the association in older adults.10–15")).toBeNull();
     expect(unsafeParagraphStructureReason("The results across different musical repertoires are detailed in")).toMatch(/末尾/);
   });
