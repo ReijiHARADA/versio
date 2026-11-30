@@ -37,4 +37,6 @@ export interface NoteProvider {
   /** `baseRevision` null means "create only if absent". */
   write(ref: string, markdown: string, baseRevision: string | null): Promise<NoteWriteResult>;
   create(title: string): Promise<NoteSummary>;
+  /** Present when `capabilities.rename`. Returns the note under its new id. */
+  rename?(ref: string, title: string): Promise<NoteSummary>;
 }

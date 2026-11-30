@@ -23,6 +23,14 @@ export function fileNameForTitle(title: string): string {
   return (base || "無題のノート") + EXT;
 }
 
+async function freeRef(fs: FileSystem, dir: string, title: string): Promise<string> {
+  const name = fileNameForTitle(title);
+  const stem = name.slice(0, -EXT.length);
+  let ref = dir + name;
+  for (let n = 2; await fs.exists(DIR + ref); n++) ref = `${dir}${stem} ${n}${EXT}`;
+  return ref;
+}
+
 export function createLocalNoteProvider(getFs: () => Promise<FileSystem>): NoteProvider {
   const path = (ref: string) => {
     if (!ref.endsWith(EXT) || ref.includes("..") || ref.startsWith("/")) throw new Error("無効なノートです");
@@ -59,12 +67,18 @@ export function createLocalNoteProvider(getFs: () => Promise<FileSystem>): NoteP
     },
     async create(title) {
       const fs = await getFs();
-      const name = fileNameForTitle(title);
-      const stem = name.slice(0, -EXT.length);
-      let ref = name;
-      for (let n = 2; await fs.exists(path(ref)); n++) ref = `${stem} ${n}${EXT}`;
+      const ref = await freeRef(fs, "", title);
       await fs.writeText(path(ref), "");
       return summary(ref);
+    },
+    async rename(ref, title) {
+      const fs = await getFs();
+      path(ref);
+      const dir = ref.includes("/") ? ref.slice(0, ref.lastIndexOf("/") + 1) : "";
+      if (dir + fileNameForTitle(title) === ref) return summary(ref);
+      const next = await freeRef(fs, dir, title);
+      await fs.rename(path(ref), path(next));
+      return summary(next);
     },
   };
 }

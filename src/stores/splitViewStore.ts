@@ -36,6 +36,8 @@ type SplitViewState = {
    *  left tab, or the split closes when none is left. */
   removeLeftTab: (tab: SplitTab) => void;
   setRatio: (ratio: number) => void;
+  /** Swaps a tab's key in place (a renamed note). */
+  replaceTab: (from: TabKey, to: TabKey) => void;
 };
 
 export const SPLIT_MIN_RATIO = 0.25;
@@ -76,6 +78,11 @@ export const useSplitView = create<SplitViewState>()(
           return next ? { tab: next, leftTabs } : { tab: null, leftTabs: [], focus: "right" as const };
         }),
       setRatio: (ratio) => set({ ratio: clampSplitRatio(ratio) }),
+      replaceTab: (from, to) =>
+        set((state) => ({
+          tab: state.tab === from ? to : state.tab,
+          leftTabs: state.leftTabs.map((key) => (key === from ? to : key)),
+        })),
     }),
     {
       name: "versio-split-view",

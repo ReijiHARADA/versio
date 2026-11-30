@@ -1,11 +1,16 @@
-import { useParams } from "react-router-dom";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { noteTab, tabForPath, tabPath } from "../../stores/paperTabsStore";
+import { resolveNote } from "../../services/notes/noteService";
 import { useNoteStore } from "../../stores/noteStore";
 import { useNoteDocument } from "./useNoteDocument";
 import styles from "./NoteScreen.module.css";
 
+// The editor (Tiptap / ProseMirror) loads with the first note opened, not with the app.
+const NoteRichEditor = lazy(() => import("./NoteRichEditor").then((m) => ({ default: m.NoteRichEditor })));
+
 /**
- * A note from the user's store, in a tab like a paper. The editor is plain Markdown text for now;
- * the rich editor replaces the textarea without changing how notes load and save.
+ * A note from the user's store, in a tab like a paper, edited as rich text and saved as Markdown.
  */
 export function NoteScreen({ noteId: paneId }: { noteId?: string } = {}) {
   const params = useParams<{ noteId: string }>();
@@ -16,12 +21,50 @@ export function NoteScreen({ noteId: paneId }: { noteId?: string } = {}) {
 
 function NoteEditor({ noteId }: { noteId: string }) {
   const title = useNoteStore((state) => state.notes.find((note) => note.id === noteId)?.title);
-  const { state, edit, keepMine, takeTheirs } = useNoteDocument(noteId);
+  const { state, edit, flush, keepMine, takeTheirs } = useNoteDocument(noteId);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
+  const cancelTitleRef = useRef(false);
+  const commitTitle = async () => {
+    const next = cancelTitleRef.current ? undefined : titleDraft?.trim();
+    cancelTitleRef.current = false;
+    setTitleDraft(null);
+    if (!next || next === title) return;
+    // Write pending edits under the old name before the file moves.
+    await flush();
+    const newId = await useNoteStore.getState().renameNote(noteId, next);
+    if (newId !== noteId && tabForPath(location.pathname) === noteTab(noteId)) navigate(tabPath(noteTab(newId)), { replace: true });
+  };
+  const capabilities = useMemo(() => {
+    try {
+      return resolveNote(noteId).provider.capabilities;
+    } catch {
+      return { rename: false, images: false, tables: false };
+    }
+  }, [noteId]);
 
   return (
     <div className={styles.container} data-testid="note-screen">
       <header className={styles.header}>
-        <h1 className={styles.title}>{title ?? "ノート"}</h1>
+        {capabilities.rename ? (
+          <input
+            className={`${styles.title} ${styles.titleInput}`}
+            value={titleDraft ?? title ?? ""}
+            aria-label="ノートの題名"
+            onChange={(event) => setTitleDraft(event.target.value)}
+            onBlur={() => void commitTitle()}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+              if (event.key === "Escape") {
+                cancelTitleRef.current = true;
+                event.currentTarget.blur();
+              }
+            }}
+          />
+        ) : (
+          <h1 className={styles.title}>{title ?? "ノート"}</h1>
+        )}
         {state.status === "ready" && (
           <span className={styles.status} aria-live="polite">
             {state.saving ? "保存中…" : state.saveError ? `保存できません: ${state.saveError}` : state.dirty ? "未保存" : "保存済み"}
@@ -43,14 +86,9 @@ function NoteEditor({ noteId }: { noteId: string }) {
       )}
       <div className={styles.body}>
         {state.status === "ready" ? (
-          <textarea
-            className={styles.editor}
-            value={state.text}
-            onChange={(event) => edit(event.target.value)}
-            placeholder="ここに書く（Markdown）"
-            aria-label="ノート本文"
-            spellCheck={false}
-          />
+          <Suspense fallback={null}>
+            <NoteRichEditor key={state.generation} markdown={state.loaded} capabilities={capabilities} onChange={edit} />
+          </Suspense>
         ) : (
           <p className={styles.message}>
             {state.status === "loading" ? "" : state.status === "missing" ? "このノートは見つかりません" : state.message}

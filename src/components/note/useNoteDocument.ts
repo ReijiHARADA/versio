@@ -8,7 +8,17 @@ export type NoteDocState =
   | { status: "loading" }
   | { status: "missing" }
   | { status: "error"; message: string }
-  | { status: "ready"; text: string; saving: boolean; dirty: boolean; conflict: NoteContent | null; saveError: string | null };
+  | {
+      status: "ready";
+      text: string;
+      /** Text the editor was last loaded with; a new value (load, "load theirs") remounts the editor. */
+      loaded: string;
+      generation: number;
+      saving: boolean;
+      dirty: boolean;
+      conflict: NoteContent | null;
+      saveError: string | null;
+    };
 
 /**
  * Loads a note and saves edits on a debounce. A save only lands while the note's revision is the
@@ -70,7 +80,7 @@ export function useNoteDocument(noteId: NoteId) {
         revisionRef.current = content.revision;
         textRef.current = content.markdown;
         conflictRef.current = null;
-        setState({ status: "ready", text: content.markdown, saving: false, dirty: false, conflict: null, saveError: null });
+        setState({ status: "ready", text: content.markdown, loaded: content.markdown, generation: 0, saving: false, dirty: false, conflict: null, saveError: null });
       } catch (error) {
         if (!cancelled) setState({ status: "error", message: error instanceof Error ? error.message : "ノートを開けません" });
       }
@@ -114,7 +124,16 @@ export function useNoteDocument(noteId: NoteId) {
     pendingRef.current = null;
     revisionRef.current = conflict.revision || null;
     textRef.current = conflict.markdown;
-    setState({ status: "ready", text: conflict.markdown, saving: false, dirty: false, conflict: null, saveError: null });
+    setState((s) => ({
+      status: "ready",
+      text: conflict.markdown,
+      loaded: conflict.markdown,
+      generation: s.status === "ready" ? s.generation + 1 : 0,
+      saving: false,
+      dirty: false,
+      conflict: null,
+      saveError: null,
+    }));
   }, []);
 
   return { state, edit, flush: save, keepMine, takeTheirs };
