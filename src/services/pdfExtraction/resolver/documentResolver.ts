@@ -779,6 +779,9 @@ export function isArticleHistoryChrome(text: string): boolean {
   // and its tail `doi: 10.3389/fpubh.2023.1162861 a meta-review …`.)
   // (The rail's bare `CITATION` label, set as its own line, is chrome as well.)
   if (/^CITATION(?:\s+\S|$)/.test(t) || /^doi:\s*10\.3389\/\S+\s+\S/.test(t)) return true;
+  // (And the bare `How to cite this article` label at the foot of page 1: read as a heading it opened a section that
+  // swallowed the rest of the paper.)
+  if (/^How to cite this article:?$/i.test(t)) return true;
   // (And the rail's licence: `… This is an open-access article distributed under the terms of the Creative Commons …`.)
   if (/\bopen[- ]access article distributed under the terms of the Creative Commons\b/i.test(t) && /reproduction in other forums is permitted/i.test(t)) return true;
   return new RegExp(`^${HISTORY_LABEL}$`).test(t) ||
