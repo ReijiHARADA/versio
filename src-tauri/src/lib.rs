@@ -7,6 +7,7 @@ mod legacy_data;
 mod macos_chrome;
 mod menu;
 mod note_vault;
+mod notion;
 mod ocr;
 mod opened_files;
 mod paper_fs;
@@ -117,6 +118,10 @@ pub fn run() {
             note_vault::note_vault_write,
             note_vault::note_vault_rename,
             note_vault::note_vault_exists,
+            notion::notion_status,
+            notion::notion_connect,
+            notion::notion_disconnect,
+            notion::notion_request,
             updater::install_update,
             plamo::plamo_model_status,
             plamo::download_plamo_model,

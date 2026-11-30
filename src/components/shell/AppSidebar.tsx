@@ -33,6 +33,7 @@ import {
 import { setTranslationUiDeferReason } from "../../utils/batchBlockUpdates";
 import { WorkspaceTree } from "./WorkspaceTree";
 import { useNoteStore } from "../../stores/noteStore";
+import { showToast } from "../../stores/toastStore";
 import { noteProviders } from "../../services/notes/noteService";
 import type { NoteSummary } from "../../services/notes/types";
 import { noteTab, tabForPath, tabPath } from "../../stores/paperTabsStore";
@@ -563,7 +564,13 @@ function NotesSection({ panePath }: { panePath: string }) {
   }, [loaded]);
   const paneTab = tabForPath(panePath);
   const onNewNote = async () => {
-    const note = await useNoteStore.getState().createNote();
+    let note;
+    try {
+      note = await useNoteStore.getState().createNote();
+    } catch (error) {
+      showToast({ kind: "error", message: error instanceof Error ? error.message : "ノートを作成できませんでした" });
+      return;
+    }
     const to = tabPath(noteTab(note.id));
     if (!openInFocusedSplitPane(to)) navigate(to);
   };
