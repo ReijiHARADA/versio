@@ -34,14 +34,14 @@ generated: 2026-11-16
 - 一般段落 30（英語、300〜1100 字、seed 7）
 - 引用の多い段落 10（seed 11）
 
-キーとタグだけを `translation-server/benchmarks/local-llm-2026-11/fixture-keys.json` に置いています。論文本文と訳文はリポジトリに入れていません。
+キーとタグだけを `benchmarks/translation/results/local-llm-2026-11/fixture-keys.json` に置いています。論文本文と訳文はリポジトリに入れていません。
 
 ## 評価指標（旧ゲートは使わない）
 
 旧 `quality.ts` のゲートは、MADLAD 特有の壊れ方に合わせて作った経験則の集まりです。正しく訳されたかどうかを直接測ってはいないため、今回は採用しませんでした。代わりに次の2つを使います。
 
 1. **MQM（人手評価基準のエラー注釈）**
-   - 判定方法: 全 system の訳文を段落ごとに A〜G の文字で匿名化し、順序をシャッフルしてから、評価者（Claude Sonnet サブエージェント）が [RUBRIC](/translation-server/scripts/local_llm_bench/RUBRIC.md) に従ってエラーを列挙します。
+   - 判定方法: 全 system の訳文を段落ごとに A〜G の文字で匿名化し、順序をシャッフルしてから、評価者（Claude Sonnet サブエージェント）が [RUBRIC](/benchmarks/translation/local_llm_bench/RUBRIC.md) に従ってエラーを列挙します。
    - 重み: minor 1、major 5、critical 10。結果は原文 100 語あたりで報告します。
 2. **決定的チェック**（`checks.py`）
    - 破綻: 空出力、日本語でない出力、前置き文、長さ比が 0.2〜1.0 の外。
@@ -95,7 +95,7 @@ generated: 2026-11-16
 
 ## 再現手順
 
-スクリプトは `translation-server/scripts/local_llm_bench/` にあります。
+スクリプトは `benchmarks/translation/local_llm_bench/` にあります。
 
 1. `all.sh`: モデルごとに 40 段落を翻訳
 2. `checks.py`: 決定的チェック
@@ -104,7 +104,7 @@ generated: 2026-11-16
 5. `score.py`: 匿名化を解除して集計
 6. `paper.sh`: 論文1本の所要時間を計測
 
-集計結果は `translation-server/benchmarks/local-llm-2026-11/` にあります。
+集計結果は `benchmarks/translation/results/local-llm-2026-11/` にあります。
 
 ## 追試: PLaMo 2B のリクエストオプション（2026-11-17）
 
@@ -122,4 +122,4 @@ generated: 2026-11-16
 - **用語集（`glossary`）:** MQM の減点は terminology が最大（例: RR→安静時心拍数、sensitive bits→感度の高い、neuroim-aging→神経加齢）。この3件に正しい訳語を `glossary` で渡すと、3件とも指定どおりに訳された。
   - 論文の用語集のうち、その段落に現れる語だけを、原文での表記のまま渡す（行末ハイフンで分かれた語も含む。`glossaryForText`）。
 
-再現: `translation-server/scripts/local_llm_bench/ctxrun.py plain|ctx <port>`。そのあと `pack.py` と同じ方式で3 system の判定パケットを作る。
+再現: `benchmarks/translation/local_llm_bench/ctxrun.py plain|ctx <port>`。そのあと `pack.py` と同じ方式で3 system の判定パケットを作る。

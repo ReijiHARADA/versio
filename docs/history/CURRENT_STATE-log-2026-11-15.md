@@ -689,7 +689,7 @@
 - JMIR preprint 表紙: 大画像の裏にある title/byline が embeddedFigureText で消失 → 11pt+ と大カバー画像を除外；Title-Case 話題行を author 誤認しない；display title 帯で全タイトル結合。Danish GP: タイトル全文＋著者5名
 - spot offset=60: noAbs≤2（dataset / VR perspective）；wide pending **200/200 clean**
 - spot offset=120 limit=80: **n=75 / noAuthors 0 / emptyCaption 0 / noTitle 0 / noAbs 1**（Twelve quick tips 教育記事）；odd []
-- 証拠ダンプ: `test-data/extraction-evidence/key-papers-2026-10-19.json`（5G / BMJ / JMIR / Frontiers radial）
+- 証拠ダンプ: `docs/history/evidence/extraction-evidence/key-papers-2026-10-19.json`（5G / BMJ / JMIR / Frontiers radial）
 - Reader 目視: `reader-bmj-sim-scramble-fix.png`（タイトル全文・著者5・列混線なし）/ `reader-frontiers-5g-title-fix.png`（LSTM 込みタイトル・著者2）/ `reader-jmir-danish-cover-fix.png`（再撮影）
 - JMIR metadata `Preprint - 10.2196/…` が native タイトルを上書き → preprint chrome を metadata 拒否；BMJ TOC の `For numbered affiliations see` / `Correspondence to` を demote。再撮影で JMIR タイトル全文を確認
 - wide pending **300: clean 299 / flagged 1**（MDPI `Academic Editors:` 誤タイトル）→ Academic Editors 拒否＋カンマ連題（`, and` / Review）を contamination から除外。AR/MR スコープレビューはタイトル全文復旧

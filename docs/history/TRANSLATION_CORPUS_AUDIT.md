@@ -1669,7 +1669,7 @@ model-only failure.
 
 ### Fixed-fixture model isolation (existing evidence)
 
-The local fixture report `translation-server/benchmarks/translation-fixture-diagnosis.json`
+The local fixture report `benchmarks/translation/results/translation-fixture-diagnosis.json`
 compares direct MADLAD, MicroBatchScheduler, no protection, production
 protection, atomic author-year citation protection, whole-sentence input, and
 safe two-chunk input in one deterministic process. Direct and micro-batch use
@@ -1800,7 +1800,7 @@ Server regression verification completed in the project virtualenv: 82 Python te
 
 The v69 fallback analysis artifact now contains all 14 ordinary fallback rows with source lengths, page spans, structural warnings, quality reasons, and A/D/E attribution. Seven are over 1000 characters; all are post-model decisions in the current report. This separates long-unit/model adequacy experiments from the D/E structure cases without changing acceptance behavior.
 
-The v69 direct fixture diagnosis also completed for the author-year citation sentence. A/B/D/E/F produced identical stable output under one process/model; the unprotected condition completed with citation transliteration; and the safe two-unit split preserved meaning. No hallucination or microbatch mapping error was observed. The remaining issue is terminology adequacy ("mobile domain" → "移動領域"), not citation segmentation. Detailed outputs remain in `translation-server/benchmarks/translation-fixture-diagnosis.json`.
+The v69 direct fixture diagnosis also completed for the author-year citation sentence. A/B/D/E/F produced identical stable output under one process/model; the unprotected condition completed with citation transliteration; and the safe two-unit split preserved meaning. No hallucination or microbatch mapping error was observed. The remaining issue is terminology adequacy ("mobile domain" → "移動領域"), not citation segmentation. Detailed outputs remain in `benchmarks/translation/results/translation-fixture-diagnosis.json`.
 
 The same A–G comparison was re-run under the current v67 engine (v78
 checkpoint). Every condition completed: A/B/D/E/F were output-identical,
@@ -1832,7 +1832,7 @@ Reading-order regression was also rerun: 27/27 tests passed, including the cross
 
 An A-cohort diagnostic was started for the cognitive-psychology representative paper (4 units, serial mode) but was stopped when PDF extraction exceeded the bounded run window. Server logs show mixed behavior: ordinary short units translate, while at least one unit is rejected as `implausibly_short` and retried with beam search. This is diagnostic evidence only; the partial run is not included in corpus metrics.
 
-The next A-cohort run is explicitly fixture-based: use the existing fixed sources in `translation-server/benchmarks/translation-unit-fallback-fixtures-v66.json` and compare whole-unit, safe-clause, and protection variants without PDF extraction. Persist raw model inputs/outputs/token counts and quality reasons in `translation-unit-diagnosis-v76.json`.
+The next A-cohort run is explicitly fixture-based: use the existing fixed sources in `benchmarks/translation/results/translation-unit-fallback-fixtures-v66.json` and compare whole-unit, safe-clause, and protection variants without PDF extraction. Persist raw model inputs/outputs/token counts and quality reasons in `translation-unit-diagnosis-v76.json`.
 
 Batch integrity was hardened: the TypeScript client now rejects a non-array or length-mismatched `/translate/batch` result instead of silently indexing unrelated output onto source blocks. `npx tsc --noEmit` passed.
 
@@ -1855,7 +1855,7 @@ An E-cohort runtime capture established that `power-over-skin` loses protected
 path appended missing values at the end, producing `RFTQP3M9009`. Production
 translation now uses strict restoration and falls back before malformed
 scientific text is returned. Evidence is stored in
-`translation-server/benchmarks/translation-scientific-placeholder-debug-v72.json`.
+`benchmarks/translation/results/translation-scientific-placeholder-debug-v72.json`.
 
 This is a safety correction, not a fallback-rate improvement; the <=5% target
 remains unmet. Python translation-server tests (88/88) and client Vitest tests
@@ -1890,7 +1890,7 @@ kept out of the denominator for this metric.
 
 The clean-source A-cohort fixture rerun (MPS, current model, bypassing PDF
 extraction) is recorded in
-`translation-server/benchmarks/translation-unit-diagnosis-v76.json`.
+`benchmarks/translation/results/translation-unit-diagnosis-v76.json`.
 Thermal-earring reproduces a degenerate short-unit failure through greedy,
 beam, and rescue attempts; the cognitive fixture completes after per-unit
 rescue with citation 24 retained; the linguistics fixture completes after an
@@ -1899,7 +1899,7 @@ separate residual A failures from PDF extraction while preserving the strict
 fallback safety boundary.
 
 The controlled OzCHI author-year comparison is stored in
-`translation-server/benchmarks/translation-unit-variants-v79.json`. Four
+`benchmarks/translation/results/translation-unit-variants-v79.json`. Four
 conditions (unprotected, current protection, atomic author-year protection,
 and current protected unit) all produce one semantic unit without semicolon
 splitting. Protection preserves the exact citation group; the unprotected
@@ -1973,7 +1973,7 @@ The resumability metadata was corrected so `audit-progress.json.lastBenchmarkVer
 
 ### Additional Apache candidate benchmark
 
-`Helsinki-NLP/opus-tatoeba-en-ja` (Apache-2.0) was evaluated locally on three fallback rows. It produced malformed spacing/punctuation, domain terminology corruption, and truncation, so it is not a safe cascade candidate. Raw output is `translation-server/benchmarks/model-cascade-opus-tatoeba-v1.json`; production remains unchanged.
+`Helsinki-NLP/opus-tatoeba-en-ja` (Apache-2.0) was evaluated locally on three fallback rows. It produced malformed spacing/punctuation, domain terminology corruption, and truncation, so it is not a safe cascade candidate. Raw output is `benchmarks/translation/results/model-cascade-opus-tatoeba-v1.json`; production remains unchanged.
 
 The three Opus-Tatoeba outputs were screened with the same conservative safety signals used for cascade triage. **1/3** met the mechanical invariant/length screen, but manual inspection is still required and the candidate remains excluded from automatic routing. It remains audit-only and is not eligible for automatic cascade routing.
 
@@ -4266,7 +4266,7 @@ The results do not support declaring the translation pipeline research-ready or 
 
 ### 2026-09-20 v16 follow-up update
 
-The same fresh v16 cohort remains the current baseline (36 papers / 432 stratified units; ordinary-body visible fallback 53/175 = 30.3%). Manual review is now 134/194 accepted outputs, with 52 severity>=2 (38.8% of this risk/section-stratified review subset; not a population estimate); 60 accepted rows remain. Five fallback rows were replayed through the current source server to recover current reasons and raw model output. A local CAT-Translate-1.4B pilot stopped after 7 of 9 purposive rows because it reproduced semantic drift and took 614 seconds; it is excluded as a current cascade candidate. No production change was made from these diagnostic-only results. Exact artifacts and next actions are in [CURRENT_STATE.md](../../CURRENT_STATE.md) and `test-data/real-papers/audit-progress.json`.
+The same fresh v16 cohort remains the current baseline (36 papers / 432 stratified units; ordinary-body visible fallback 53/175 = 30.3%). Manual review is now 134/194 accepted outputs, with 52 severity>=2 (38.8% of this risk/section-stratified review subset; not a population estimate); 60 accepted rows remain. Five fallback rows were replayed through the current source server to recover current reasons and raw model output. A local CAT-Translate-1.4B pilot stopped after 7 of 9 purposive rows because it reproduced semantic drift and took 614 seconds; it is excluded as a current cascade candidate. No production change was made from these diagnostic-only results. Exact artifacts and next actions are in [CURRENT_STATE.md](../CURRENT_STATE.md) and `docs/history/evidence/audit-progress.json`.
 
 ### 2026-09-20 v16 accepted-output manual review completion
 
@@ -4327,7 +4327,7 @@ After repair, extraction contains the complete 3,080-character page-3 paragraph 
 
 A fresh, single-paper v26 reader-path sample evaluated 12 section-stratified blocks: 9 accepted, 3 reader-visible fallbacks. All 9 accepted outputs were manually compared. Five were labeled severity >=2 (unsafe false accept **5/9 = 55.6%**); this purposive one-paper sample is descriptive only. Examples include an unrelated “experimental results” sentence inserted into the consumer-journey step list, a malformed definition contrast, and a table-like block containing separate advertising findings. Report and row-level review: `test-data/real-papers/reports/translation-audit-v26-marketing-stitch.json` and `semantic-review-v26-marketing-stitch.json`. This shows the target fragment fix removes one demonstrated hallucination while broader semantic false accepts remain severe. Ordinary-body fallback in this small sample was **3/12 = 25%**, far above the <=5% target; do not generalize from this one paper.
 
-Verification after changes: reading-order + cached real-paper baseline + quality tests **138/138 passed**; typecheck, lint, production frontend build, and `git diff --check` passed. The focused 3,080-character request took 54.3 seconds; this single request is not a throughput benchmark, so comparative latency impact is unresolved. The app-level fallback-rate effect of the syntax guard also needs a broader fresh benchmark. `CURRENT_STATE.md` and `test-data/real-papers/audit-progress.json` carry the continuation checkpoint. Next: test the column-wrap repair across held-out cached formats, audit fallback rows for false rejects, and expand manual review/corpus coverage. Neither extraction nor translation quality goals are complete.
+Verification after changes: reading-order + cached real-paper baseline + quality tests **138/138 passed**; typecheck, lint, production frontend build, and `git diff --check` passed. The focused 3,080-character request took 54.3 seconds; this single request is not a throughput benchmark, so comparative latency impact is unresolved. The app-level fallback-rate effect of the syntax guard also needs a broader fresh benchmark. `CURRENT_STATE.md` and `docs/history/evidence/audit-progress.json` carry the continuation checkpoint. Next: test the column-wrap repair across held-out cached formats, audit fallback rows for false rejects, and expand manual review/corpus coverage. Neither extraction nor translation quality goals are complete.
 
 ### 2026-09-20 held-out extraction regression checkpoint
 
@@ -4381,7 +4381,7 @@ No model switch or production gate change. Continue on verified Transformers 4.5
 - Corrected generic geometry grouping for PDFs where a narrow publication rail and body line share a baseline but body text is emitted as narrow native spans. Affiliation continuation now also requires a matching x band. The Frontiers real-paper regression verifies the complete abstract clauses (`memory encoding … motor-response cues`, `Thus, the direct link …`, and the ending sentence) are present together, while `This article was submitted to Cognition` stays out of body text. Reading-order tests: 69/69; cached real papers: 52/52; typecheck and lint pass.
 - Replayed the complete 2,103-character abstract through the active production endpoint after extraction repair: 531 input tokens, 719 output tokens, 33.4 s. The current quality gate accepts the output. Manual review found a severity-3 hallucination/omission: the source says participants performed a surprise recognition-memory test; the Japanese instead asserts that memory quantity for image recognition was high and adds further incoherent claims. This is a semantic false accept after valid 4.57.6 loading, not evidence of the 5.x tensor bug. The prior v73 row used damaged source and is explicitly superseded.
 - Audit sampling now admits ordinary paragraphs through 3,200 characters (the prior 1,800-character ceiling omitted this repaired abstract), and `--block-query` supports a reproducible targeted replay. A single `N = 142` sample-size token no longer removes an otherwise ordinary abstract from the ordinary-body denominator; statistical-results categorization requires actual test/estimate evidence.
-- Fresh single-row report: `test-data/real-papers/reports/translation-audit-v75-frontiers-source-repaired.json`; manual review: `test-data/real-papers/reports/semantic-review-v75-frontiers-source-repaired.json`. In this purposive one-row check, visible fallback is 0/1 but unsafe false accept is 1/1. Do not generalize from it. Progress and next actions are in `test-data/real-papers/audit-progress.json`.
+- Fresh single-row report: `test-data/real-papers/reports/translation-audit-v75-frontiers-source-repaired.json`; manual review: `test-data/real-papers/reports/semantic-review-v75-frontiers-source-repaired.json`. In this purposive one-row check, visible fallback is 0/1 but unsafe false accept is 1/1. Do not generalize from it. Progress and next actions are in `docs/history/evidence/audit-progress.json`.
 - Full extraction-corpus run: 106/107 passed; the sole failure remains the known PPG Earring captionless-grid continuation. Vitest also reports its existing worker `onTaskUpdate` timeout. Real-paper and unit reading-order suites pass independently. No `.app` build or production model change was made.
 - Next: keep verified 4.57.6 as baseline, manually review wider source-hash-held-out ordinary prose, compare candidate models on identical repaired source, investigate semantic relation/addition false accepts, and repair the PPG grid case without reducing paragraph/table precision. The <=5% ordinary-body fallback and near-zero unsafe false-accept goals remain unmet.
 ## 2026-09-21 — v3 epistemic guard and selective alternate-unit diagnostics

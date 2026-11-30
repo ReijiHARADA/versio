@@ -69,9 +69,9 @@ async function runGrobid(gold: FieldGold): Promise<FieldPrediction> {
   return predictionFromGrobid(gold.id, tei, Math.round(performance.now() - started), GROBID_VERSION);
 }
 
-const PROBE = path.join(root, "tools/doc-structure-probe/.build/release/doc-structure-probe");
+const PROBE = path.join(root, "scripts/doc-structure-probe/.build/release/doc-structure-probe");
 async function runApple(gold: FieldGold): Promise<FieldPrediction> {
-  if (!fs.existsSync(PROBE)) throw new Error("build the probe first: (cd tools/doc-structure-probe && swift build -c release)");
+  if (!fs.existsSync(PROBE)) throw new Error("build the probe first: (cd scripts/doc-structure-probe && swift build -c release)");
   const started = performance.now();
   const stdout = await new Promise<string>((resolve, reject) =>
     execFile(PROBE, [path.resolve(root, gold.pdfPath)], { maxBuffer: 64 * 1024 * 1024, timeout: 600_000 }, (error, out) => (error ? reject(error) : resolve(out))),

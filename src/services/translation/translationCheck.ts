@@ -1,7 +1,7 @@
 /**
  * Deterministic translation acceptance check (EN→JA).
  *
- * Port of translation-server/scripts/local_llm_bench/checks.py, the check used in
+ * Port of benchmarks/translation/local_llm_bench/checks.py, the check used in
  * docs/research/local-llm-translation-bench-2026-11.md. It replaces the legacy
  * quality.ts gates on the pipeline path: only verifiable failures are rejected.
  *

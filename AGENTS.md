@@ -6,10 +6,10 @@
 
 | 文書 | 更新するとき |
 | --- | --- |
-| [CURRENT_STATE.md](./CURRENT_STATE.md) | **user-visible な現在状態**が変わったとき（機能の追加・削除・制限の変化、検証状況の更新） |
-| [ROADMAP.md](./ROADMAP.md) | **プロダクト目標・優先度・スコープ**が変わったときだけ。通常の実装修正では触らない |
+| [CURRENT_STATE.md](./docs/CURRENT_STATE.md) | **user-visible な現在状態**が変わったとき（機能の追加・削除・制限の変化、検証状況の更新） |
+| [ROADMAP.md](./docs/ROADMAP.md) | **プロダクト目標・優先度・スコープ**が変わったときだけ。通常の実装修正では触らない |
 | [README.md](./README.md) | **製品の定義・対応環境・セットアップ・主要導線・ドキュメント入口**が変わったときだけ |
-| [QUICKSTART.md](./QUICKSTART.md) | 起動手順・トラブルシュートが変わったとき |
+| [QUICKSTART.md](./docs/QUICKSTART.md) | 起動手順・トラブルシュートが変わったとき |
 | 本ファイル (AGENTS.md) | エージェント向け制約・ビルド／OCR／翻訳／データルールが変わったとき |
 | [docs/handoffs/](./docs/handoffs/index.md) | セッションをまたぐ作業の**途中の状態**が変わったとき（下の「引き継ぎ」） |
 
@@ -29,7 +29,7 @@
 
 - Versio の基本動作確認は **Tauri macOS 実機を基準**にする。ブラウザ／Playwright確認は補助であり、取り込み・PDF抽出・翻訳・永続化・書き出し・macOS固有UIは最新の `.app` または `tauri:dev` で最終確認する。
 - UI を変えたら `npm run dev` または preview を上げ、`npm run verify:browser` で Library / 設定 / Reader を実ブラウザ確認する。確認には Playwright（`@playwright/test`）を使う。
-- 新しい UI は [UI_INTERACTION_PRINCIPLES.md](./UI_INTERACTION_PRINCIPLES.md) に従う。局所操作は Popover、一時的な大きい作業は Sheet / Overlay、論文全体の一覧は Inspector。本文操作で Notes を自動で開かない。別 route は Library / Reader / Workspace / Note / Settings だけ（Note は外部ノートを正本とするノート機能。設計は `docs/superpowers/specs/2026-11-30-notes-external-knowledge.md`、既存の注釈・Memo とは独立）。同一対象の場所・サイズ変化（図の拡大など）は Shared Element Transition でビューを切らない。
+- 新しい UI は [UI_INTERACTION_PRINCIPLES.md](./docs/UI_INTERACTION_PRINCIPLES.md) に従う。局所操作は Popover、一時的な大きい作業は Sheet / Overlay、論文全体の一覧は Inspector。本文操作で Notes を自動で開かない。別 route は Library / Reader / Workspace / Note / Settings だけ（Note は外部ノートを正本とするノート機能。設計は `docs/superpowers/specs/2026-11-30-notes-external-knowledge.md`、既存の注釈・Memo とは独立）。同一対象の場所・サイズ変化（図の拡大など）は Shared Element Transition でビューを切らない。
 - 角丸はクロソイド（`src/styles/squircle.module.css` の `surface` / `clip`、半径は `--sq-*`）。素の `border-radius: 8px` や `var(--radius-*)` は `src/styles/squircleGuard.test.ts` が落とす。円は `50%`。ピル（`999px`）は `composes: pill`（端が直線へ G2 で滑らかにつながる形）。円弧のままにする理由があればそのルール内に `/* squircle-exempt: 理由 */`。足りない半径は `scripts/generate-squircle-css.mjs` の `RADII` に足して再生成。SVG の角も `clothoidCorner()` で作る。
 - `src-tauri/` が Tauri v2 のシェル。`npm run tauri:dev` で開発。日常の `.app` 確認は `npm run tauri:build:fast`（`.app` のみ）。リリース確認は `npm run tauri:build:clean`（`.app` + `.dmg`）。`npm run tauri:build` は clean のエイリアス。
 - 生成物: `src-tauri/target/release/bundle/macos/Versio.app`
@@ -56,7 +56,7 @@
 - Production engine is **PLaMo 3 Translate 2B (GGUF Q4_K_M)** served by a bundled static `llama-server` sidecar (llama.cpp `b12110`, `src-tauri/src/plamo.rs`). Rust starts it lazily on `127.0.0.1:8766` (a free port if taken; readiness requires an authenticated `/v1/models` 200) with a per-launch `--api-key`, kills orphaned sidecar/curl via pid files in `<AppData>/models/`, `-np 8 -c 65536`, and stops it on window close. Frontend: `src/services/translation/plamoEngine.ts`.
 - The model is **downloaded on first use** to `<AppData>/models/` (pinned HF revision + SHA-256, resumable `.part`). Do not bundle it in the `.app`. Build the sidecar with `npm run build:llama-server` (also run by `tauri-build.sh`); `src-tauri/binaries/` is gitignored and must link only system libraries.
 - Translations are accepted by the deterministic check in `src/services/translation/translationCheck.ts` (breakdown + numbers/citations/URLs). Do not reintroduce `quality.ts` gates on the PLaMo path; those heuristics were tuned to MADLAD failures.
-- Engine choice and evidence: `docs/research/local-llm-translation-bench-2026-11.md` (blind MQM + fact checks + whole-paper timing). Re-run `translation-server/scripts/local_llm_bench/` before switching models.
+- Engine choice and evidence: `docs/research/local-llm-translation-bench-2026-11.md` (blind MQM + fact checks + whole-paper timing). Re-run `benchmarks/translation/local_llm_bench/` before switching models.
 - Sidecar log: `~/Library/Logs/com.harada.versio/plamo-server.log` (previous launch: `plamo-server.prev.log`). Check it first when a packaged `.app` cannot translate.
 - Frontend translation concurrency default is 8, matching the 8 server slots.
 
@@ -78,7 +78,7 @@
 
 - Paper body source of truth is the Paper Package at `<AppData>/papers/<paperId>/` (`source.pdf`, `paper.json`, `original.md`, `ja.md`, `translation.json`, `structure.json`, optional `layout.json.gz`, `assets/`). Do not store paper bodies only in IndexedDB or SQLite. Keep structured authors / affiliations / DOI in `paper.json`; do not mint `author-1` when ids already exist. Block APIs take `{ paperId, blockId }`. Re-extract must `reconcileBlockIds` then remap annotations / reading position.
 - During translation, persist only `ja.md` / `paper.json` / `structure.json` on a debounce. Never rewrite `source.pdf`, `assets/`, or `layout.json.gz` per block. Full atomic persist + validation stays on finalize. Do not change the translation engine, server slots, or concurrency 8 to “fix” Reader jank.
-- SQLite (`library.sqlite`, sql.js) holds the library index, workspace tree, annotations, reading positions, and glossaries. The desktop app keeps two growing stores in native SQLite files instead: the rebuildable full-text search index `search-index.sqlite` and the translation cache `translation-cache.sqlite` (the browser keeps both in sql.js). `benchmarks` keeps the newest 2000 rows. See `DATA_ARCHITECTURE.md`.
+- SQLite (`library.sqlite`, sql.js) holds the library index, workspace tree, annotations, reading positions, and glossaries. The desktop app keeps two growing stores in native SQLite files instead: the rebuildable full-text search index `search-index.sqlite` and the translation cache `translation-cache.sqlite` (the browser keeps both in sql.js). `benchmarks` keeps the newest 2000 rows. See [docs/DATA_ARCHITECTURE.md](./docs/DATA_ARCHITECTURE.md).
 - Zustand `useAppStore` is UI only (current paper, display settings, expanded originals). `useLibraryCache` / `useProjectStore` are in-memory query caches. Do not treat them as the document authority; persist through Paper Package / SQLite first.
 - Original PDFs stay in the package as `source.pdf`. First import persist includes `sourcePdf` in the atomic Paper Package write. Do not pre-write `source.pdf` and then replace the package directory.
 - SQLite schema is versioned. Add a numbered migration when changing tables. `translation_cache` PK is `(text_hash, model, model_version, source_language, target_language)`. `papers.source_file_hash` is UNIQUE. Close/exit must `flushDocumentPersist` + `db.persist()`; do not drop pending timers without writing.
@@ -87,6 +87,7 @@
 - Assign papers to any WorkspaceNode by dragging a library paper row onto the sidebar item. Drag onto Inbox to remove all workspace memberships. Do not use HTML5 drag-and-drop for this: WKWebView often starts a drag but never fires `drop`. Use pointer tracking and `elementFromPoint`.
 - Import a PDF by dropping it onto the app window. Use Tauri `onDragDropEvent` in the desktop app (HTML5 `drop` does not receive files in WKWebView). Browser `npm run dev` can keep HTML5 file drop. A drop on `/project/:id` attaches the paper to that project. macOS "Open With" / `open -a Versio.app a.pdf b.pdf` also imports (PDF file association with `LSHandlerRank` Alternate, never Default): Rust queues `RunEvent::Opened` paths and the frontend drains them with `take_opened_pdfs` on mount and on `opened-pdfs`. Use this for scripted test imports; do not add a URL scheme that accepts arbitrary paths. Do not navigate to `/import` as the main path; start `startBackgroundImport` and stay on Library. Show readiness (`preparing` / `readable` / `translating` / `needs_attention`) on cards, not raw processing stages. `⌘K` is library search, `⌘F` is in-paper search; focusing library search must not leave Reader.
 - Workspace delete lives in the sidebar node's three-dot menu; do not show a duplicate trash icon in the workspace screen header. Deleting a node removes its subtree memberships only; paper records stay, and unassigned papers reappear in Inbox. The “論文を追加” button sits in the header next to the title on a WorkspaceNode, All Papers, and Inbox.
+- Test data layout: `test-fixtures/` is committed (synthetic PDFs, catalogs, gold JSON); `test-data/` is gitignored as a whole and local only (real papers, gold sets, audits, script reports). Old committed reports live in `docs/history/evidence/`.
 - Reading-order regression fixtures: `test-fixtures/` (synthetic PDFs only). Real papers from the jewelry-first-computing index live in gitignored `test-data/real-papers/` (`npm run fetch:real-papers`). Do not copy those PDFs into the repo or edit jewelry-first-computing.
 - Real-paper extraction tests (`src/test/pdfExtraction`, `extractionIntegrityRegression`) skip without the gitignored PDFs, so CI never runs them. Before merging an extraction change, run `npx vitest run src/test/pdfExtraction` in a worktree whose test data is linked (`test-data/extraction-audit/tools/mkwt.sh`, which links `real-papers`, `field-gold`, `paragraph-gold`, and `pending-pdfs`). A dev A/B alone let 10 of them break unnoticed in 2026-11.
 - Broad extraction-eval OA PDFs live in gitignored `test-fixtures/real-papers/pending-pdfs/` (local only). Commit `pending-oa-candidates.json` + `scripts/fetch-oa-europepmc.mjs`; re-download with `node scripts/fetch-oa-europepmc.mjs --limit=40` (Europe PMC `isOpenAccess=Y` + CC license only). Do not commit PDF binaries.

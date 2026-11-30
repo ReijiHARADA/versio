@@ -41,18 +41,18 @@ but the model emits neither placeholder. The legacy restore path appended both
 missing values at the end, yielding `RFTQP3M9009`. The production path now uses
 strict restoration and rejects a dropped placeholder before that malformed text
 can be returned. The raw evidence is preserved in
-`translation-server/benchmarks/translation-scientific-placeholder-debug-v72.json`.
+`benchmarks/translation/results/translation-scientific-placeholder-debug-v72.json`.
 
 A cached free alternative (`Helsinki-NLP/opus-mt-en-jap`) was evaluated on the
 seven current source-fallback rows. Every output was truncated or nonsensical,
 so it is not safe as a cascade candidate; the raw comparison is saved in
-`translation-server/benchmarks/model-cascade-opus-v72.json`.
+`benchmarks/translation/results/model-cascade-opus-v72.json`.
 
 The cached free `facebook/m2m100_1.2B` model was also run over the same seven
 rows. It produced longer text than opus-mt but still had semantic drift,
 technical-term corruption, repetition, and generation-cap truncation. It is
 not safe as an automatic cascade without a semantic validator; results are in
-`translation-server/benchmarks/model-cascade-m2m100-1.2b-v72.json`.
+`benchmarks/translation/results/model-cascade-m2m100-1.2b-v72.json`.
 
 The cognitive fixture is the complementary failure: whole and semantic inputs
 both pass the current gate (180 input / 230 output tokens), but both omit the

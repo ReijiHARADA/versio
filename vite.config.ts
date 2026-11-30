@@ -34,7 +34,7 @@ export default defineConfig({
   },
   server: {
     watch: {
-      ignored: ["**/src-tauri/target/**", "**/translation-server/**"],
+      ignored: ["**/src-tauri/target/**", "**/benchmarks/**"],
     },
     proxy: {
       "/api/madlad": {
