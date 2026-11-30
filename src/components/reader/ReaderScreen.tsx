@@ -52,6 +52,9 @@ import { useReaderReadingPosition } from "./hooks/useReaderReadingPosition";
 import styles from "./ReaderScreen.module.css";
 import { Presence, MotionAside, MOTION_EXIT_PANE_MS } from "../ui/Presence";
 import motion from "../../styles/motion.module.css";
+import { useCitationDragSource, type CitationGrab } from "./selection/useCitationDragSource";
+import { correspondingOriginal, type NoteCitation } from "../../services/notes/citation";
+import { useReaderJump } from "../../stores/readerJumpStore";
 
 const EMPTY_BLOCKS: PaperBlock[] = [];
 const EMPTY_SECTIONS: Section[] = [];
@@ -182,6 +185,61 @@ export function ReaderScreen({ paperId: paneId, onClosePane }: ReaderScreenProps
       setTranslationUiScrollPaused(false);
     };
   }, [isLoading]);
+
+  // Selected text or a figure dragged out of the paper becomes a citation in a note.
+  const toCitation = useCallback(
+    (grab: CitationGrab): NoteCitation | null => {
+      if (!paper) return null;
+      const block = storeBlocks.find((b) => b.id === grab.blockId);
+      if (!block) return null;
+      const caption = block.translated?.trim() || block.original?.trim() || "";
+      const text = grab.kind === "text" ? grab.text : caption || (block.type === "table" ? "表" : "図");
+      const fromTranslation = grab.kind === "text" ? grab.fromTranslation : Boolean(block.translated?.trim());
+      return {
+        paperId: paper.id,
+        blockId: block.id,
+        kind: grab.kind,
+        text,
+        original:
+          fromTranslation && block.original
+            ? grab.kind === "text" && block.translated
+              ? correspondingOriginal(block.translated, block.original, grab.text)
+              : block.original
+            : null,
+        page: block.pageStart || null,
+        title: paper.titleOriginal ?? paper.titleTranslated ?? "",
+        authors: paper.authors ?? [],
+        year: paper.year ?? null,
+        doi: paper.doi ?? null,
+      };
+    },
+    [paper, storeBlocks]
+  );
+  useCitationDragSource(contentRef, toCitation, !isLoading);
+
+  // A citation link in a note asked to show a block of this paper.
+  const jump = useReaderJump((state) => (state.jump?.paperId === paperId ? state.jump : null));
+  useEffect(() => {
+    if (!jump || isLoading) return;
+    let cancelled = false;
+    void (async () => {
+      await paperContentRef.current?.ensureBlockMounted(jump.blockId);
+      // After the reading position restore, which would scroll away again.
+      await new Promise((resolve) => window.setTimeout(resolve, 350));
+      if (cancelled) return;
+      useReaderJump.getState().clearJump(jump.nonce);
+      const element = document.getElementById(`block-${jump.blockId}`);
+      if (!element) return;
+      element.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const tint = getComputedStyle(document.documentElement).getPropertyValue("--color-accent-light").trim();
+        element.animate([{ backgroundColor: tint }, { backgroundColor: "transparent" }], { duration: 1800, easing: "ease-out" });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [jump, isLoading]);
 
   const { result: selectionResult, dismiss: dismissSelection } = useTextSelection(
     contentRef,

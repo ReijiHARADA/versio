@@ -4,6 +4,8 @@ import { Placeholder } from "@tiptap/extensions";
 import { noteExtensions } from "../../services/notes/markdown/extensions";
 import { NoteMarkdown } from "../../services/notes/markdown/noteMarkdown";
 import type { NoteCapabilities } from "../../services/notes/types";
+import { citationContent } from "../../services/notes/citation";
+import { registerCitationDropTarget } from "./citationDrag";
 import styles from "./NoteRichEditor.module.css";
 
 let shared: NoteMarkdown | null = null;
@@ -13,8 +15,10 @@ type Props = {
   markdown: string;
   capabilities: NoteCapabilities;
   onChange: (markdown: string) => void;
-  /** Called with the editor once it exists (drops from papers insert through it). */
+  /** Called with the editor once it exists. */
   onReady?: (editor: Editor | null) => void;
+  /** A link in the note was clicked (⌘-click for web links, any click for `versio://` links). */
+  onOpenLink?: (href: string) => void;
 };
 
 /**
@@ -22,16 +26,32 @@ type Props = {
  * (`# `, `- `, `> `, `**bold**`, `[ ] `, ``` ``` ```) come from the extensions. Mounted once per
  * loaded version of the note: a reload remounts it instead of patching content under the cursor.
  */
-export function NoteRichEditor({ markdown, capabilities, onChange, onReady }: Props) {
+export function NoteRichEditor({ markdown, capabilities, onChange, onReady, onOpenLink }: Props) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onOpenLinkRef = useRef(onOpenLink);
+  onOpenLinkRef.current = onOpenLink;
+  const rootRef = useRef<HTMLDivElement>(null);
+  /** Where a citation dragged over the note would land (y inside the root). */
+  const [dropY, setDropY] = useState<number | null>(null);
   const initial = useMemo(() => noteMarkdown().parse(markdown), [markdown]);
   const editor = useEditor({
     extensions: [...noteExtensions(), Placeholder.configure({ placeholder: "ここに書く（# 見出し、- 箇条書き、> 引用、[ ] チェック）" })],
     content: initial,
     immediatelyRender: true,
     shouldRerenderOnTransaction: false,
-    editorProps: { attributes: { class: styles.prose, "aria-label": "ノート本文", spellcheck: "false" } },
+    editorProps: {
+      attributes: { class: styles.prose, "aria-label": "ノート本文", spellcheck: "false" },
+      handleClick: (_view, _pos, event) => {
+        const anchor = (event.target as HTMLElement | null)?.closest?.("a[href]");
+        const href = anchor?.getAttribute("href");
+        if (!href) return false;
+        if (!href.startsWith("versio://") && !(event.metaKey || event.ctrlKey)) return false;
+        event.preventDefault();
+        onOpenLinkRef.current?.(href);
+        return true;
+      },
+    },
     onUpdate: ({ editor: e }) => onChangeRef.current(noteMarkdown().serialize(e.getJSON())),
   });
 
@@ -40,8 +60,42 @@ export function NoteRichEditor({ markdown, capabilities, onChange, onReady }: Pr
     return () => onReady?.(null);
   }, [editor, onReady]);
 
+  // Citations dragged from a paper land between top-level blocks, before or after the one under the pointer.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const landing = (y: number): { pos: number; y: number } => {
+      const { doc } = editor.state;
+      const rootTop = root.getBoundingClientRect().top;
+      let last = { pos: 0, y: 0 };
+      for (let i = 0, pos = 0; i < doc.childCount; pos += doc.child(i).nodeSize, i++) {
+        const dom = editor.view.nodeDOM(pos);
+        if (!(dom instanceof HTMLElement)) continue;
+        const rect = dom.getBoundingClientRect();
+        if (y < rect.top + rect.height / 2) return { pos, y: rect.top - rootTop };
+        last = { pos: pos + doc.child(i).nodeSize, y: rect.bottom - rootTop };
+      }
+      return last;
+    };
+    return registerCitationDropTarget({
+      element: root,
+      preview: (_x, y) => setDropY(landing(y).y),
+      clear: () => setDropY(null),
+      drop: (citation, _x, y) => {
+        setDropY(null);
+        const { pos } = landing(y);
+        editor
+          .chain()
+          .insertContentAt(pos, [citationContent(citation), { type: "paragraph" }])
+          .focus()
+          .run();
+      },
+    });
+  }, [editor]);
+
   return (
-    <div className={styles.root}>
+    <div ref={rootRef} className={styles.root} data-note-drop-target="">
+      {dropY != null && <div className={styles.dropLine} style={{ top: dropY }} aria-hidden />}
       <Toolbar editor={editor} capabilities={capabilities} />
       <EditorContent editor={editor} className={styles.content} />
     </div>

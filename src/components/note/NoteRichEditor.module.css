@@ -1,4 +1,5 @@
 .root {
+  position: relative;
   max-width: 720px;
   margin: 0 auto;
   min-height: 100%;
@@ -195,5 +196,16 @@
   color: var(--color-text-tertiary);
   float: left;
   height: 0;
+  pointer-events: none;
+}
+
+/* Where a citation dragged from a paper will be inserted. */
+.dropLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  transform: translateY(-50%);
+  background: var(--color-accent);
   pointer-events: none;
 }

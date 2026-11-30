@@ -1,0 +1,36 @@
+/* Follows the pointer while a passage or figure is dragged from a paper to a note. */
+.ghost {
+  composes: surface from "../../styles/squircle.module.css";
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-drag-ghost);
+  max-width: 280px;
+  padding: var(--spacing-xs) var(--spacing-sm);
+  --sq-bg: var(--color-surface-control);
+  border: 1px solid transparent;
+  --sq-line: var(--color-separator-subtle);
+  --sq-bw: 1px;
+  border-radius: var(--sq-radius-md);
+  --sq-fill: var(--sq-fill-md);
+  --sq-ring: var(--sq-ring-md);
+  box-shadow: 0 8px 24px var(--color-shadow);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+  pointer-events: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ghostHint {
+  display: block;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-tiny);
+}
+
+.ghostReady .ghostHint {
+  color: var(--color-accent);
+}
