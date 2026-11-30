@@ -600,12 +600,6 @@
   max-width: none;
 }
 
-/* Coloured selected row: invert the count to a white disc so it reads on the fill. */
-.item.active[data-tone] .badge {
-  background: var(--color-selection-fg);
-  color: var(--color-selection-bg);
-}
-
 /* Favorites / Trash: same neutral pill as other rows; only the icon keeps its colour. */
 .item.active.toneFavorite .iconSlot {
   color: var(--color-favorite);
@@ -615,19 +609,7 @@
   color: var(--color-danger);
 }
 
-/* Coloured folder: the pill takes the folder's label colour (dark text on the light yellow). */
-.item.active[data-tone] {
-  --sq-bg: var(--item-tone);
-  color: var(--color-selection-fg);
-}
-
-.item.active[data-tone="yellow"] {
-  color: var(--color-selection-favorite-fg);
-}
-
-.item.active[data-tone] .icon {
-  color: inherit !important;
-}
+/* Coloured folder: same neutral pill as other rows; only the icon keeps its label colour. */
 
 .scroll {
   flex: 1;
