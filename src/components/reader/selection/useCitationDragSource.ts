@@ -23,7 +23,21 @@ function pointInSelection(x: number, y: number): Range | null {
   return null;
 }
 
-function grabAt(target: EventTarget | null, x: number, y: number): CitationGrab | null {
+/** The memo draft that replaced the native selection (selecting text opens the memo composer). */
+export type CitationDraft = { blockId: string; text: string };
+
+function grabAt(
+  target: EventTarget | null,
+  x: number,
+  y: number,
+  draft: CitationDraft | null
+): CitationGrab | null {
+  const element = target instanceof Element ? target : null;
+  if (draft && element?.closest("[data-draft-highlight]") && blockIdOf(element) === draft.blockId) {
+    const text = draft.text.trim();
+    // The memo composer only opens for selections in the translation.
+    if (text) return { kind: "text", blockId: draft.blockId, text, fromTranslation: true };
+  }
   const range = pointInSelection(x, y);
   if (range) {
     const blockId = blockIdOf(range.startContainer);
@@ -34,36 +48,41 @@ function grabAt(target: EventTarget | null, x: number, y: number): CitationGrab 
     );
     return { kind: "text", blockId, text, fromTranslation: role?.getAttribute("data-text-role") === "translation" };
   }
-  const figure = target instanceof Element ? target.closest("figure") : null;
+  const figure = element?.closest("figure") ?? null;
   const blockId = figure ? blockIdOf(figure) : null;
   return blockId ? { kind: "figure", blockId } : null;
 }
 
 /**
  * Lets the user drag selected text or a figure / table out of the Reader into an open note.
- * Pressing inside the selection (or on a figure) and moving past the threshold starts the drag;
+ * Pressing inside the selection, on the memo draft highlight, or on a figure and moving past the
+ * threshold starts the drag;
  * a plain click keeps its usual meaning.
  */
 export function useCitationDragSource(
   contentRef: RefObject<HTMLElement | null>,
   toCitation: (grab: CitationGrab) => NoteCitation | null,
-  enabled: boolean
+  enabled: boolean,
+  draft: CitationDraft | null = null
 ): void {
   const toCitationRef = useRef(toCitation);
   toCitationRef.current = toCitation;
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
 
   useEffect(() => {
     const root = contentRef.current;
     if (!root || !enabled) return;
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0 || event.pointerType === "touch") return;
-      const grab = grabAt(event.target, event.clientX, event.clientY);
+      const grab = grabAt(event.target, event.clientX, event.clientY, draftRef.current);
       if (!grab) return;
       const start = { x: event.clientX, y: event.clientY };
       const blockNative = (e: DragEvent) => e.preventDefault();
       const cleanup = () => {
         window.removeEventListener("pointermove", onMove, true);
         window.removeEventListener("pointerup", cleanup, true);
+        window.removeEventListener("pointercancel", cleanup, true);
         root.removeEventListener("dragstart", blockNative, true);
       };
       const onMove = (e: PointerEvent) => {
@@ -74,6 +93,7 @@ export function useCitationDragSource(
       };
       window.addEventListener("pointermove", onMove, true);
       window.addEventListener("pointerup", cleanup, true);
+      window.addEventListener("pointercancel", cleanup, true);
       // The browser would start its own drag of the selection / image; the pointer drag replaces it.
       root.addEventListener("dragstart", blockNative, true);
     };

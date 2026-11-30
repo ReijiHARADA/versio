@@ -37,6 +37,9 @@ export function Figure({ block, metadata }: FigureProps) {
               alt={caption}
               className={`${styles.image} ${styles.imageClickable}`}
               loading="lazy"
+              // The Reader's pointer drag carries the figure into a note; a native image drag would
+              // swallow the pointer moves in WKWebView.
+              draggable={false}
               role="button"
               tabIndex={0}
               title="クリックで拡大表示"

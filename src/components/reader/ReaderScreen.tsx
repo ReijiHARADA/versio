@@ -215,7 +215,6 @@ export function ReaderScreen({ paperId: paneId, onClosePane }: ReaderScreenProps
     },
     [paper, storeBlocks]
   );
-  useCitationDragSource(contentRef, toCitation, !isLoading);
 
   // A citation link in a note asked to show a block of this paper.
   const jump = useReaderJump((state) => (state.jump?.paperId === paperId ? state.jump : null));
@@ -302,6 +301,16 @@ export function ReaderScreen({ paperId: paneId, onClosePane }: ReaderScreenProps
     dismissSelection,
     annotationWorkspaceNodeId,
   });
+  // Selecting translated text opens the memo composer, which swaps the selection for a draft
+  // highlight; that highlight stays draggable into a note.
+  useCitationDragSource(
+    contentRef,
+    toCitation,
+    !isLoading,
+    memoSurface?.mode === "compose"
+      ? { blockId: memoSurface.selection.blockId, text: memoSurface.selection.selectedText }
+      : null
+  );
 
   const {
     showExport,
