@@ -1,6 +1,11 @@
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { noteTab, tabForPath, tabPath } from "../../stores/paperTabsStore";
+import { noteTab, paperTab, tabForPath, tabPath } from "../../stores/paperTabsStore";
+import { useSplitView } from "../../stores/splitViewStore";
+import { useReaderJump } from "../../stores/readerJumpStore";
+import { parseCitationLink } from "../../services/notes/citation";
+import { openExternalUrl } from "../../services/openExternalUrl";
+import { useInSplitPane } from "../shell/splitPaneContext";
 import { resolveNote } from "../../services/notes/noteService";
 import { useNoteStore } from "../../stores/noteStore";
 import { useNoteDocument } from "./useNoteDocument";
@@ -24,6 +29,16 @@ function NoteEditor({ noteId }: { noteId: string }) {
   const { state, edit, flush, keepMine, takeTheirs } = useNoteDocument(noteId);
   const location = useLocation();
   const navigate = useNavigate();
+  const inLeftPane = useInSplitPane();
+  // A citation link opens the paper beside the note and scrolls to the cited block.
+  const openLink = (href: string) => {
+    const target = parseCitationLink(href);
+    if (!target) return void openExternalUrl(href);
+    if (target.blockId) useReaderJump.getState().requestJump(target.paperId, target.blockId);
+    const tab = paperTab(target.paperId);
+    if (inLeftPane) navigate(tabPath(tab));
+    else useSplitView.getState().openSplit(tab);
+  };
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const cancelTitleRef = useRef(false);
   const commitTitle = async () => {
@@ -87,7 +102,7 @@ function NoteEditor({ noteId }: { noteId: string }) {
       <div className={styles.body}>
         {state.status === "ready" ? (
           <Suspense fallback={null}>
-            <NoteRichEditor key={state.generation} markdown={state.loaded} capabilities={capabilities} onChange={edit} />
+            <NoteRichEditor key={state.generation} markdown={state.loaded} capabilities={capabilities} onChange={edit} onOpenLink={openLink} />
           </Suspense>
         ) : (
           <p className={styles.message}>

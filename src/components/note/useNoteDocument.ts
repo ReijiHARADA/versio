@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onNotesChanged, registerNoteFlusher, resolveNote } from "../../services/notes/noteService";
+import { invalidateNoteBacklinks } from "../../services/notes/noteBacklinks";
 import type { NoteContent, NoteId } from "../../services/notes/types";
 
 export const NOTE_SAVE_DELAY_MS = 800;
@@ -49,6 +50,7 @@ export function useNoteDocument(noteId: NoteId) {
         const result = await provider.write(ref, text, revisionRef.current);
         if (result.ok) {
           revisionRef.current = result.revision;
+          invalidateNoteBacklinks(noteId);
           setState((s) => (s.status === "ready" ? { ...s, saving: false, dirty: pendingRef.current != null, saveError: null } : s));
         } else {
           // Keep the unsaved text in the editor; the user picks a side.

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Paper, PaperBlock, Section } from "../../../types/paper";
+import { PaperNotesSection } from "./PaperNotesSection";
 import { getPaperWithPackageMetadata } from "../../../services/database";
 import { openExternalUrl } from "../../../services/openExternalUrl";
 import { copyBibTeX } from "../../../services/bibliography/copyBibTeX";
@@ -153,6 +154,8 @@ export function PaperInfoPanel({ paper, blocks, sections, workspaceNames, annota
           </Row>
         </dl>
       </Section>
+
+      <PaperNotesSection paperId={p.id} />
 
       <Presence>{editing && <PaperMetadataSheet paper={paper} onClose={() => setEditing(false)} />}</Presence>
     </div>

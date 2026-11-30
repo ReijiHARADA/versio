@@ -106,7 +106,7 @@ const SourceAttrs = Extension.create({
  */
 export function noteExtensions(): AnyExtension[] {
   return [
-    StarterKit.configure({ link: { openOnClick: false, autolink: true } }),
+    StarterKit.configure({ link: { openOnClick: false, autolink: true, protocols: ["versio"] } }),
     TaskList,
     TaskItem.configure({ nested: true }),
     TableKit.configure({ table: { resizable: false } }),
