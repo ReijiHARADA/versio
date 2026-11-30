@@ -1,0 +1,199 @@
+.root {
+  max-width: 720px;
+  margin: 0 auto;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2xs);
+  padding: var(--spacing-xs) 0;
+  margin-bottom: var(--spacing-sm);
+  border-bottom: 1px solid var(--color-separator-subtle);
+}
+
+.tool {
+  composes: surface from "../../styles/squircle.module.css";
+  position: relative;
+  isolation: isolate;
+  --sq-bg: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--sq-radius-sm);
+  --sq-fill: var(--sq-fill-sm);
+  --sq-ring: var(--sq-ring-sm);
+  min-width: 28px;
+  height: 28px;
+  padding: 0 var(--spacing-xs);
+  font: inherit;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.tool:hover {
+  --sq-bg: var(--color-surface-hover);
+}
+
+.toolOn {
+  --sq-bg: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.linkInput {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  border: none;
+  border-bottom: 1px solid var(--color-separator-subtle);
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-small);
+}
+
+.content {
+  flex: 1;
+}
+
+.prose {
+  min-height: 60vh;
+  outline: none;
+  color: var(--color-text);
+  font-size: var(--content-font-size, var(--font-size-body));
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.prose > * + * {
+  margin-top: 0.6em;
+}
+
+.prose p,
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4,
+.prose ul,
+.prose ol,
+.prose blockquote,
+.prose pre,
+.prose table {
+  margin-bottom: 0;
+}
+
+.prose h1 {
+  font-size: 1.5em; /* font-size-literal-ok: scales with the reading size */
+  line-height: 1.35;
+}
+
+.prose h2 {
+  font-size: 1.3em; /* font-size-literal-ok: scales with the reading size */
+  line-height: 1.4;
+  margin-top: 1.2em;
+}
+
+.prose h3 {
+  font-size: 1.12em; /* font-size-literal-ok: scales with the reading size */
+  margin-top: 1em;
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 1.4em;
+}
+
+.prose ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.2em;
+}
+
+.prose ul[data-type="taskList"] li {
+  display: flex;
+  gap: var(--spacing-sm);
+  align-items: baseline;
+}
+
+.prose ul[data-type="taskList"] li > div {
+  flex: 1;
+}
+
+.prose blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 1em;
+  border-left: 3px solid var(--color-separator-subtle);
+  color: var(--color-text-secondary);
+}
+
+.prose a {
+  color: var(--color-accent);
+}
+
+.prose code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.9em;
+}
+
+/* Square on purpose: `composes` (the clothoid surface) only works on a bare class, not `pre`. */
+.prose pre {
+  background: var(--color-surface-grouped);
+  padding: var(--spacing-sm) var(--spacing-md);
+  overflow-x: auto;
+  font-size: var(--font-size-small);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+/* Source the editor keeps verbatim (front matter, callouts, HTML, math). */
+.prose pre[data-raw-block] {
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.prose [data-raw-inline] {
+  color: var(--color-accent);
+}
+
+.prose img {
+  max-width: 100%;
+}
+
+.prose table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--font-size-small);
+}
+
+.prose th,
+.prose td {
+  border: 1px solid var(--color-separator-subtle);
+  padding: var(--spacing-xs) var(--spacing-sm);
+  vertical-align: top;
+}
+
+.prose th {
+  background: var(--color-surface-grouped);
+  font-weight: 600;
+}
+
+.prose :global(.selectedCell) {
+  background: var(--color-accent-light);
+}
+
+.prose :global(.ProseMirror-selectednode) {
+  outline: 2px solid var(--color-accent);
+}
+
+.prose p:global(.is-editor-empty):first-child::before {
+  content: attr(data-placeholder);
+  color: var(--color-text-tertiary);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}

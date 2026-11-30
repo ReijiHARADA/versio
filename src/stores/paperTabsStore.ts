@@ -22,6 +22,8 @@ type PaperTabsState = {
   /** Removes the tab and returns the tab to show instead (right neighbour, else left), or null. */
   closeTab: (key: TabKey) => TabKey | null;
   moveTab: (key: TabKey, toIndex: number) => void;
+  /** Swaps a tab's key in place (a renamed note). */
+  replaceTab: (from: TabKey, to: TabKey) => void;
   /** Keeps only tabs whose paper / folder still exists. */
   retainTabs: (keep: (key: TabKey) => boolean) => void;
 };
@@ -54,6 +56,8 @@ export const usePaperTabs = create<PaperTabsState>()(
           tabs.splice(Math.max(0, Math.min(toIndex, tabs.length)), 0, key);
           return tabs.every((id, i) => id === state.tabs[i]) ? state : { tabs };
         }),
+      replaceTab: (from, to) =>
+        set((state) => (state.tabs.includes(from) ? { tabs: state.tabs.map((key) => (key === from ? to : key)) } : state)),
       retainTabs: (keep) =>
         set((state) => {
           const tabs = state.tabs.filter(keep);

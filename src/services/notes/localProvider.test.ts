@@ -49,3 +49,19 @@ describe("local note provider", () => {
     expect(titleFromRef("sub/メモ.md")).toBe("メモ");
   });
 });
+
+describe("local note rename", () => {
+  it("renames the file, avoiding names in use", async () => {
+    const fs = createMemoryFileSystem();
+    const provider = createLocalNoteProvider(async () => fs);
+    await provider.create("既存");
+    const note = await provider.create("無題");
+    const ref = note.id.slice("local:".length);
+    await provider.write(ref, "本文", (await provider.read(ref))!.revision);
+    const renamed = await provider.rename!(ref, "既存");
+    expect(renamed).toEqual({ id: "local:既存 2.md", title: "既存 2" });
+    expect(await fs.readText("notes/既存 2.md")).toBe("本文");
+    expect(await fs.exists(`notes/${ref}`)).toBe(false);
+    expect(await provider.rename!("既存 2.md", "既存 2")).toEqual(renamed);
+  });
+});

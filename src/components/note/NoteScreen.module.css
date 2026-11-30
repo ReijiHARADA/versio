@@ -26,6 +26,15 @@
   white-space: nowrap;
 }
 
+.titleInput {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  padding: 0;
+}
+
 .status {
   margin-left: auto;
   flex-shrink: 0;
@@ -56,22 +65,6 @@
   min-height: 0;
   overflow: auto;
   padding: var(--spacing-sm) var(--window-margin) var(--spacing-2xl);
-}
-
-.editor {
-  display: block;
-  width: 100%;
-  max-width: 720px;
-  min-height: 100%;
-  margin: 0 auto;
-  resize: none;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--font-size-body);
-  line-height: 1.8;
 }
 
 .message {

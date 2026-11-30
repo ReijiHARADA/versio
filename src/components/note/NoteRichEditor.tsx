@@ -1,0 +1,141 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import { Placeholder } from "@tiptap/extensions";
+import { noteExtensions } from "../../services/notes/markdown/extensions";
+import { NoteMarkdown } from "../../services/notes/markdown/noteMarkdown";
+import type { NoteCapabilities } from "../../services/notes/types";
+import styles from "./NoteRichEditor.module.css";
+
+let shared: NoteMarkdown | null = null;
+const noteMarkdown = () => (shared ??= new NoteMarkdown());
+
+type Props = {
+  markdown: string;
+  capabilities: NoteCapabilities;
+  onChange: (markdown: string) => void;
+  /** Called with the editor once it exists (drops from papers insert through it). */
+  onReady?: (editor: Editor | null) => void;
+};
+
+/**
+ * WYSIWYG Markdown editor (Tiptap / ProseMirror). Undo/redo, IME and Markdown shortcuts
+ * (`# `, `- `, `> `, `**bold**`, `[ ] `, ``` ``` ```) come from the extensions. Mounted once per
+ * loaded version of the note: a reload remounts it instead of patching content under the cursor.
+ */
+export function NoteRichEditor({ markdown, capabilities, onChange, onReady }: Props) {
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const initial = useMemo(() => noteMarkdown().parse(markdown), [markdown]);
+  const editor = useEditor({
+    extensions: [...noteExtensions(), Placeholder.configure({ placeholder: "ここに書く（# 見出し、- 箇条書き、> 引用、[ ] チェック）" })],
+    content: initial,
+    immediatelyRender: true,
+    shouldRerenderOnTransaction: false,
+    editorProps: { attributes: { class: styles.prose, "aria-label": "ノート本文", spellcheck: "false" } },
+    onUpdate: ({ editor: e }) => onChangeRef.current(noteMarkdown().serialize(e.getJSON())),
+  });
+
+  useEffect(() => {
+    onReady?.(editor);
+    return () => onReady?.(null);
+  }, [editor, onReady]);
+
+  return (
+    <div className={styles.root}>
+      <Toolbar editor={editor} capabilities={capabilities} />
+      <EditorContent editor={editor} className={styles.content} />
+    </div>
+  );
+}
+
+function Toolbar({ editor, capabilities }: { editor: Editor; capabilities: NoteCapabilities }) {
+  const active = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      h2: e.isActive("heading", { level: 2 }),
+      h3: e.isActive("heading", { level: 3 }),
+      bold: e.isActive("bold"),
+      italic: e.isActive("italic"),
+      bullet: e.isActive("bulletList"),
+      ordered: e.isActive("orderedList"),
+      task: e.isActive("taskList"),
+      quote: e.isActive("blockquote"),
+      link: e.isActive("link"),
+      table: e.isActive("table"),
+    }),
+  });
+  const chain = () => editor.chain().focus();
+  /** URL being typed for the selection's link (null: toolbar shows the buttons). */
+  const [linkDraft, setLinkDraft] = useState<string | null>(null);
+  const setLink = () => setLinkDraft((editor.getAttributes("link").href as string | undefined) ?? "https://");
+  const applyLink = (href: string) => {
+    setLinkDraft(null);
+    if (href.trim() === "") chain().extendMarkRange("link").unsetLink().run();
+    else chain().extendMarkRange("link").setLink({ href: href.trim() }).run();
+  };
+  if (linkDraft != null) {
+    return (
+      <div className={styles.toolbar} role="toolbar" aria-label="リンク">
+        <input
+          className={styles.linkInput}
+          autoFocus
+          value={linkDraft}
+          aria-label="リンク先の URL"
+          onChange={(event) => setLinkDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) applyLink(linkDraft);
+            if (event.key === "Escape") {
+              setLinkDraft(null);
+              editor.commands.focus();
+            }
+          }}
+        />
+        <button type="button" className={styles.tool} onClick={() => applyLink(linkDraft)}>
+          設定
+        </button>
+        <button type="button" className={styles.tool} onClick={() => applyLink("")}>
+          解除
+        </button>
+      </div>
+    );
+  }
+  const items: { key: string; label: string; title: string; on: boolean; run: () => void; hidden?: boolean }[] = [
+    { key: "h2", label: "H2", title: "見出し 2（## ）", on: active.h2, run: () => chain().toggleHeading({ level: 2 }).run() },
+    { key: "h3", label: "H3", title: "見出し 3（### ）", on: active.h3, run: () => chain().toggleHeading({ level: 3 }).run() },
+    { key: "bold", label: "B", title: "太字（⌘B）", on: active.bold, run: () => chain().toggleBold().run() },
+    { key: "italic", label: "I", title: "斜体（⌘I）", on: active.italic, run: () => chain().toggleItalic().run() },
+    { key: "bullet", label: "•", title: "箇条書き（- ）", on: active.bullet, run: () => chain().toggleBulletList().run() },
+    { key: "ordered", label: "1.", title: "番号付きリスト（1. ）", on: active.ordered, run: () => chain().toggleOrderedList().run() },
+    { key: "task", label: "☑", title: "チェックリスト（[ ] ）", on: active.task, run: () => chain().toggleTaskList().run() },
+    { key: "quote", label: "❝", title: "引用（> ）", on: active.quote, run: () => chain().toggleBlockquote().run() },
+    { key: "link", label: "🔗", title: "リンク", on: active.link, run: setLink },
+    {
+      key: "table",
+      label: "表",
+      title: "表を挿入",
+      on: active.table,
+      hidden: !capabilities.tables,
+      run: () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+    },
+  ];
+  return (
+    <div className={styles.toolbar} role="toolbar" aria-label="書式">
+      {items
+        .filter((item) => !item.hidden)
+        .map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            className={`${styles.tool} ${item.on ? styles.toolOn : ""}`}
+            title={item.title}
+            aria-label={item.title}
+            aria-pressed={item.on}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={item.run}
+          >
+            {item.label}
+          </button>
+        ))}
+    </div>
+  );
+}
