@@ -49,3 +49,33 @@ export function formatBytes(bytes: number): string {
   }
   return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
+
+/**
+ * Erase all papers, settings and app state, then relaunch. The desktop app
+ * keeps the downloaded translation model; the wipe itself runs at next launch
+ * (`src-tauri/src/app_reset.rs`).
+ */
+export async function resetAppData(): Promise<void> {
+  if (isTauriApp()) {
+    await invoke<void>("reset_app_data");
+    return;
+  }
+  try {
+    localStorage.clear();
+    sessionStorage.clear();
+  } catch {
+    /* storage may be unavailable */
+  }
+  const dbs = (await indexedDB.databases?.()) ?? [];
+  await Promise.all(
+    dbs.map(
+      (db) =>
+        new Promise<void>((resolve) => {
+          if (!db.name) return resolve();
+          const req = indexedDB.deleteDatabase(db.name);
+          req.onsuccess = req.onerror = req.onblocked = () => resolve();
+        })
+    )
+  );
+  window.location.reload();
+}

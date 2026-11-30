@@ -1,4 +1,5 @@
 mod app_info;
+mod app_reset;
 mod bibliography;
 #[cfg(target_os = "macos")]
 mod legacy_data;
@@ -52,6 +53,8 @@ fn sync_window_chrome_theme(app: tauri::AppHandle, theme: String) -> Result<(), 
 pub fn run() {
     #[cfg(target_os = "macos")]
     legacy_data::migrate();
+    let context = tauri::generate_context!();
+    app_reset::apply_pending(&context.config().identifier);
     tauri::Builder::default()
         .manage(plamo::PlamoState::default())
         .manage(opened_files::OpenedPdfQueue::default())
@@ -102,6 +105,7 @@ pub fn run() {
             app_info::app_storage_usage,
             app_info::reveal_app_data_dir,
             app_info::reveal_translation_log,
+            app_reset::reset_app_data,
             updater::install_update,
             plamo::plamo_model_status,
             plamo::download_plamo_model,
@@ -150,7 +154,7 @@ pub fn run() {
             paper_fs::export_app_directory,
             paper_fs::import_directory_to_app,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
             // Finder "Open With" / `open -a Versio file.pdf` (also on cold launch).
