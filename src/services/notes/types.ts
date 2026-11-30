@@ -39,4 +39,6 @@ export interface NoteProvider {
   create(title: string): Promise<NoteSummary>;
   /** Present when `capabilities.rename`. Returns the note under its new id. */
   rename?(ref: string, title: string): Promise<NoteSummary>;
+  /** Moves the note to its store's trash (recoverable there). */
+  remove?(ref: string): Promise<void>;
 }

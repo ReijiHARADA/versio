@@ -1,8 +1,10 @@
+/* Plain paper like the Reader: no grain or dot grid behind writing. */
 .container {
   flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background-color: var(--color-bg);
 }
 
 /* Matches the Library / Workspace header. */

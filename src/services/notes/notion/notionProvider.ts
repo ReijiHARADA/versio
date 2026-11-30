@@ -161,6 +161,10 @@ export function createNotionNoteProvider(api: NotionApi, options: { parentPageId
       });
       return summary(page);
     },
+    async remove(ref) {
+      // Notion keeps archived pages in its trash for 30 days.
+      await call(api, "PATCH", `/v1/pages/${ref}`, { archived: true });
+    },
     async rename(ref, title) {
       const page = await call<NotionPage>(api, "GET", `/v1/pages/${ref}`);
       const updated = await call<NotionPage>(api, "PATCH", `/v1/pages/${ref}`, {

@@ -118,6 +118,7 @@ pub fn run() {
             note_vault::note_vault_write,
             note_vault::note_vault_rename,
             note_vault::note_vault_exists,
+            note_vault::note_vault_trash,
             notion::notion_status,
             notion::notion_connect,
             notion::notion_disconnect,

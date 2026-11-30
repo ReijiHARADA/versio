@@ -152,6 +152,14 @@ export function blockToChunk(block: NotionBlock): Chunk {
           .map((line) => `> ${line}`)
           .join("\n")
       );
+    case "callout": {
+      // Edits send only the text, so the page keeps the callout's icon and colour.
+      const body = richTextToMarkdown(rich)
+        .split("\n")
+        .map((line) => (line.trim() ? `> ${line}` : ">"))
+        .join("\n");
+      return make(rich.length ? `> [!note]\n${body}` : "> [!note]");
+    }
     case "code": {
       const language = String(data.language ?? "plain text");
       const body = plain(rich);
@@ -228,8 +236,15 @@ export function chunkToBlock(md: string): { type: string; [key: string]: unknown
       const children = nested ? markdownToChunks(nested.replace(/^ {2,4}/gm, "")).map((c) => chunkToBlock(c.md)) : [];
       return { type, [type]: { ...rich(text), ...(children.length ? { children } : {}) } };
     }
-    case "blockquote":
-      return { type: "quote", quote: rich((token as Tokens.Blockquote).text.replace(/\n/g, "  \n")) };
+    case "blockquote": {
+      const text = (token as Tokens.Blockquote).text;
+      const callout = /^\[![\w-]+\][+-]?[ \t]*(.*)(?:\n([\s\S]*))?$/.exec(text);
+      if (callout) {
+        const body = [callout[1], callout[2] ?? ""].filter((part) => part.trim()).join("\n");
+        return { type: "callout", callout: rich(body.replace(/\n/g, "  \n")) };
+      }
+      return { type: "quote", quote: rich(text.replace(/\n/g, "  \n")) };
+    }
     case "code": {
       const code = token as Tokens.Code;
       return { type: "code", code: { rich_text: textItems(code.text, {}), language: code.lang || "plain text" } };

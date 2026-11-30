@@ -6,6 +6,8 @@ import { NoteMarkdown } from "../../services/notes/markdown/noteMarkdown";
 import type { NoteCapabilities } from "../../services/notes/types";
 import { citationContent } from "../../services/notes/citation";
 import { registerCitationDropTarget } from "./citationDrag";
+import { createPortal } from "react-dom";
+import { slashCommands, useSlashMenu } from "./slashCommands";
 import styles from "./NoteRichEditor.module.css";
 
 let shared: NoteMarkdown | null = null;
@@ -36,7 +38,11 @@ export function NoteRichEditor({ markdown, capabilities, onChange, onReady, onOp
   const [dropY, setDropY] = useState<number | null>(null);
   const initial = useMemo(() => noteMarkdown().parse(markdown), [markdown]);
   const editor = useEditor({
-    extensions: [...noteExtensions(), Placeholder.configure({ placeholder: "ここに書く（# 見出し、- 箇条書き、> 引用、[ ] チェック）" })],
+    extensions: [
+      ...noteExtensions(),
+      slashCommands({ tables: capabilities.tables }),
+      Placeholder.configure({ placeholder: "「/」でブロックを追加（見出し・リスト・コールアウト・区切り線…）" }),
+    ],
     content: initial,
     immediatelyRender: true,
     shouldRerenderOnTransaction: false,
@@ -98,6 +104,7 @@ export function NoteRichEditor({ markdown, capabilities, onChange, onReady, onOp
       {dropY != null && <div className={styles.dropLine} style={{ top: dropY }} aria-hidden />}
       <Toolbar editor={editor} capabilities={capabilities} />
       <EditorContent editor={editor} className={styles.content} />
+      <SlashMenu />
     </div>
   );
 }
@@ -114,6 +121,7 @@ function Toolbar({ editor, capabilities }: { editor: Editor; capabilities: NoteC
       ordered: e.isActive("orderedList"),
       task: e.isActive("taskList"),
       quote: e.isActive("blockquote"),
+      callout: e.isActive("callout"),
       link: e.isActive("link"),
       table: e.isActive("table"),
     }),
@@ -162,6 +170,8 @@ function Toolbar({ editor, capabilities }: { editor: Editor; capabilities: NoteC
     { key: "ordered", label: "1.", title: "番号付きリスト（1. ）", on: active.ordered, run: () => chain().toggleOrderedList().run() },
     { key: "task", label: "☑", title: "チェックリスト（[ ] ）", on: active.task, run: () => chain().toggleTaskList().run() },
     { key: "quote", label: "❝", title: "引用（> ）", on: active.quote, run: () => chain().toggleBlockquote().run() },
+    { key: "callout", label: "💡", title: "コールアウト（/callout）", on: active.callout, run: () => chain().toggleCallout("note").run() },
+    { key: "divider", label: "—", title: "区切り線（---）", on: false, run: () => chain().setHorizontalRule().run() },
     { key: "link", label: "🔗", title: "リンク", on: active.link, run: setLink },
     {
       key: "table",
@@ -191,5 +201,37 @@ function Toolbar({ editor, capabilities }: { editor: Editor; capabilities: NoteC
           </button>
         ))}
     </div>
+  );
+}
+
+/** The "/" block menu, beside the caret. */
+function SlashMenu() {
+  const { open, items, index, rect, choose } = useSlashMenu();
+  if (!open || !rect || items.length === 0) return null;
+  const below = rect.bottom + 280 < window.innerHeight;
+  return createPortal(
+    <div
+      className={styles.slashMenu}
+      role="listbox"
+      aria-label="ブロックを追加"
+      style={below ? { left: rect.left, top: rect.bottom + 6 } : { left: rect.left, bottom: window.innerHeight - rect.top + 6 }}
+      onMouseDown={(event) => event.preventDefault()}
+    >
+      {items.map((item, i) => (
+        <button
+          key={item.id}
+          type="button"
+          role="option"
+          aria-selected={i === index}
+          className={`${styles.slashItem} ${i === index ? styles.slashItemOn : ""}`}
+          onMouseEnter={() => useSlashMenu.setState({ index: i })}
+          onClick={() => choose?.(item)}
+        >
+          <span>{item.label}</span>
+          {item.hint && <span className={styles.slashHint}>{item.hint}</span>}
+        </button>
+      ))}
+    </div>,
+    document.body
   );
 }

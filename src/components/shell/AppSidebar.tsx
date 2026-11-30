@@ -9,7 +9,6 @@ import {
   AltArrowRightIcon as ChevronRight,
   InboxIcon as Inbox,
   LibraryIcon as Library,
-  NotebookMinimalisticIcon as Notebook,
   PanelLeftCloseIcon as PanelLeftClose,
   PanelLeftOpenIcon as PanelLeftOpen,
   AddIcon as Plus,
@@ -32,11 +31,7 @@ import {
 } from "../../stores/paperDragStore";
 import { setTranslationUiDeferReason } from "../../utils/batchBlockUpdates";
 import { WorkspaceTree } from "./WorkspaceTree";
-import { useNoteStore } from "../../stores/noteStore";
-import { showToast } from "../../stores/toastStore";
-import { noteProviders } from "../../services/notes/noteService";
-import type { NoteSummary } from "../../services/notes/types";
-import { noteTab, tabForPath, tabPath } from "../../stores/paperTabsStore";
+import { NotesSection } from "./NotesSection";
 import { useLibraryCache } from "../../stores/libraryCache";
 import { openInFocusedSplitPane, splitTabPath, useSplitView } from "../../stores/splitViewStore";
 import { SearchExpansionButton } from "./SearchExpansionButton";
@@ -536,70 +531,6 @@ function LibItem({
       <span className={styles.itemLabel}>{label}</span>
       {badge !== undefined && <span className={styles.badge}>{badge}</span>}
     </NavLink>
-  );
-}
-
-/** Notes by store; a store label shows only when notes come from more than one. */
-function groupNotes(notes: NoteSummary[]): { providerId: string; label: string | null; notes: NoteSummary[] }[] {
-  const groups = new Map<string, NoteSummary[]>();
-  for (const note of notes) {
-    const providerId = note.id.slice(0, note.id.indexOf(":"));
-    groups.set(providerId, [...(groups.get(providerId) ?? []), note]);
-  }
-  const labels = new Map(noteProviders().map((provider) => [provider.id, provider.label]));
-  return [...groups].map(([providerId, list]) => ({
-    providerId,
-    label: groups.size > 1 ? (labels.get(providerId) ?? null) : null,
-    notes: list,
-  }));
-}
-
-/** Notes from the connected stores (app-local Markdown for now). Opening one works like a paper tab. */
-function NotesSection({ panePath }: { panePath: string }) {
-  const notes = useNoteStore((state) => state.notes);
-  const loaded = useNoteStore((state) => state.loaded);
-  const navigate = useNavigate();
-  useEffect(() => {
-    if (!loaded) void useNoteStore.getState().refresh();
-  }, [loaded]);
-  const paneTab = tabForPath(panePath);
-  const onNewNote = async () => {
-    let note;
-    try {
-      note = await useNoteStore.getState().createNote();
-    } catch (error) {
-      showToast({ kind: "error", message: error instanceof Error ? error.message : "ノートを作成できませんでした" });
-      return;
-    }
-    const to = tabPath(noteTab(note.id));
-    if (!openInFocusedSplitPane(to)) navigate(to);
-  };
-  return (
-    <section className={styles.section} data-testid="sidebar-notes">
-      <h2 className={styles.sectionTitle}>
-        <span className={styles.label}>ノート</span>
-        <button type="button" className={styles.sectionAdd} onClick={() => void onNewNote()} title="新規ノート" aria-label="新規ノート">
-          <Plus size={14} />
-        </button>
-      </h2>
-      {groupNotes(notes).map((group) => (
-        <nav key={group.providerId} className={styles.nav} aria-label={group.label ?? undefined}>
-          {group.label && <div className={styles.noteGroupLabel}>{group.label}</div>}
-          {group.notes.map((note) => {
-            const to = tabPath(noteTab(note.id));
-            return (
-              <LibItem
-                key={note.id}
-                to={to}
-                panePath={paneTab === noteTab(note.id) ? to : panePath}
-                icon={<Notebook size={16} />}
-                label={note.title}
-              />
-            );
-          })}
-        </nav>
-      ))}
-    </section>
   );
 }
 
