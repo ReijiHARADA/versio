@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoteEditorialChromeHeadings, isArticleHistoryChrome, isPageCounter, isNumberedLineInSentence, isProseRowAsHeading } from "../../services/pdfExtraction/resolver/documentResolver";
+import { demoteEditorialChromeHeadings, isArticleHistoryChrome, isBackMatterDeclaration, isPageCounter, isNumberedLineInSentence, isProseRowAsHeading } from "../../services/pdfExtraction/resolver/documentResolver";
 import type { CanonicalNode } from "../../services/pdfExtraction/canonical/types";
 
 function heading(text: string, page = 2): CanonicalNode {
@@ -383,12 +383,28 @@ describe("isNumberedLineInSentence", () => {
   });
 });
 
+describe("isBackMatterDeclaration", () => {
+  it("reads a run-in back-matter label with its sentences", () => {
+    expect(isBackMatterDeclaration("Competing interests The authors declare that they have no known competing financial interests or personal relationships.")).toBe(true);
+    expect(isBackMatterDeclaration("Author contributionsNourhan Helmy (N.H.) contributed to investigation, methodology, and writing of the original draft.")).toBe(true);
+    expect(isBackMatterDeclaration("Funding: None.")).toBe(false);
+    expect(isBackMatterDeclaration("Fundings were distributed among the partners of the consortium in equal shares across the years.")).toBe(false);
+    expect(isBackMatterDeclaration("1 Department of Psychology, University of Vienna, Vienna, Austria; and the Funding agency of the state.")).toBe(false);
+  });
+});
+
 describe("isPageCounter", () => {
   it("flags the page's own number over the total", () => {
     expect(isPageCounter("7 / 30", 7)).toBe(true);
     expect(isPageCounter("7/30", 7)).toBe(true);
     expect(isPageCounter("3 / 30", 7)).toBe(false);
     expect(isPageCounter("7 / 5", 7)).toBe(false);
+    expect(isPageCounter("Sensors 2025, 25, 2213 7 of 21", 7)).toBe(true);
+    expect(isPageCounter("Du et al. BMC Digital Health (2024) 2:50 Page 11 of 11", 11)).toBe(true);
+    expect(isPageCounter("2024 Sallam et al. Cureus 16(3): e57176. DOI 10.7759/cureus.57176 5 of 40", 5)).toBe(true);
+    expect(isPageCounter("15 of 40", 15)).toBe(true);
+    expect(isPageCounter("Sensors 2025, 25, 2213 8 of 21", 7)).toBe(false);
+    expect(isPageCounter("Most participants were in the control group, 7 of 21", 7)).toBe(false);
   });
 });
 

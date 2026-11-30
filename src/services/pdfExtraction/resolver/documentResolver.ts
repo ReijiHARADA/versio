@@ -1,3 +1,4 @@
+import { isBackMatterDeclaration } from "../backMatter";
 import type { LayoutBlock, PageColumnLayout } from "../../pdfLayout";
 import { joinHyphenated, looksLikeAuthorList, looksLikeMathOrDataFragment } from "../../pdfLayout";
 import { scoreLayoutBlock } from "../../extractionConfidence";
@@ -790,9 +791,18 @@ export function isArticleHistoryChrome(text: string): boolean {
 }
 
 /** `7 / 30`: the page's own number over the page total. */
+export { isBackMatterDeclaration };
+
 export function isPageCounter(text: string, page: number): boolean {
-  const m = /^(\d{1,4})\s*\/\s*(\d{1,4})$/.exec(text.trim());
-  return Boolean(m) && Number(m![1]) === page && Number(m![2]) >= page;
+  const t = text.trim();
+  const m = /^(\d{1,4})\s*\/\s*(\d{1,4})$/.exec(t);
+  if (m) return Number(m[1]) === page && Number(m[2]) >= page;
+  // So is a running line that ends in it (`Sensors 2025, 25, 2213 7 of 21`, `… (2024) 2:50 Page 11 of 11`,
+  // `2024 Sallam et al. Cureus 16(3): e57176. DOI 10.7759/cureus.57176 5 of 40`): short, no sentence in it.
+  const of = /(?:^|\s)(?:Page\s+)?(\d{1,4})\s+of\s+(\d{1,4})$/i.exec(t);
+  if (!of || Number(of[1]) !== page || Number(of[2]) < page) return false;
+  const head = t.slice(0, of.index).trim();
+  return head.length <= 140 && head.split(/\s+/).filter(Boolean).length <= 16 && !/\b(?:the|was|were|is|are|of|in|and)\b/.test(head);
 }
 
 /** Frontiers-style editorial chrome and abstract lead-ins that layout promotes to heading. */
@@ -4726,6 +4736,22 @@ export function resolveCanonicalDocument(input: {
       page: node.pageStart,
       bbox: node.boundingBoxes[0],
       reason: "page counter of the page and the page total",
+    }],
+  });
+  // A back-matter declaration set under its run-in label (`Competing interests The authors declare …`, `Funding This
+  // project was funded by …`, `Data availability Data are available upon …`) is the paper's own text, not a footnote.
+  const lastPage = Math.max(1, ...nodes.map((node) => node.pageEnd));
+  nodes = nodes.map((node) => node.role !== "footnote" || !isBackMatterDeclaration(node.text ?? "") ||
+    node.pageStart <= 2 || node.pageStart < lastPage * 0.5 ? node : {
+    ...node,
+    role: "paragraph" as const,
+    evidence: [...node.evidence, {
+      source: "generic-heuristic" as const,
+      label: "back-matter-declaration",
+      confidence: 0.8,
+      page: node.pageStart,
+      bbox: node.boundingBoxes[0],
+      reason: "back-matter declaration under its run-in label",
     }],
   });
   // Several promotion paths can make a display-math or chart fragment a heading
