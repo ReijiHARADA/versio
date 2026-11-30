@@ -517,7 +517,7 @@ export function reconcileTranslationWarnings(blocks: PaperBlock[]): PaperBlock[]
       for (const b of blocks.slice(Math.max(0, index - 6), index).reverse()) {
         if (b.sectionId !== sectionId || Math.abs(b.pageStart - block.pageStart) > 1) return false;
         if (b.type === "equation" || isDisplayFragment(b)) return true;
-        if (b.type === "figure" || b.type === "table" || b.type === "caption" || isEquationDebris(b) || displayPiece(b)) continue;
+        if (b.type === "figure" || b.type === "table" || isEquationDebris(b) || displayPiece(b)) continue;
         // (The short heading opened a section of its own: the display sits at the end of the one before.)
         if (b.type === "heading" && words(b.original ?? "") <= 4) {
           sectionId = blocks[blocks.indexOf(b) - 1]?.sectionId;
