@@ -39,8 +39,27 @@ fn entry() -> Result<keyring::Entry, String> {
     keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT).map_err(|e| e.to_string())
 }
 
+/// The token read from the Keychain this launch (outer None: not read yet). Reading once matters:
+/// macOS asks for Keychain access on each read until the user picks "Always Allow", and a rebuilt
+/// ad-hoc signed app counts as a new app, so per-request reads stacked one dialog per request.
+static TOKEN: Mutex<Option<Option<String>>> = Mutex::new(None);
+
 fn stored_token() -> Option<String> {
-    entry().ok()?.get_password().ok().filter(|t| !t.is_empty())
+    // Held across the read so concurrent requests wait for the one dialog instead of opening more.
+    let mut cached = TOKEN.lock().unwrap_or_else(|e| e.into_inner());
+    if cached.is_none() {
+        match entry().ok()?.get_password() {
+            Ok(token) => *cached = Some(Some(token).filter(|t| !t.is_empty())),
+            Err(keyring::Error::NoEntry) => *cached = Some(None),
+            // Denied or failed: not cached, so a later request can ask again.
+            Err(_) => return None,
+        }
+    }
+    cached.clone().flatten()
+}
+
+fn remember_token(token: Option<String>) {
+    *TOKEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(token);
 }
 
 /// Only these endpoints: search, pages, blocks and their children, and the bot user.
@@ -246,6 +265,7 @@ pub async fn notion_connect(token: String) -> Result<NotionStatus, String> {
         entry()?
             .set_password(&token)
             .map_err(|e| format!("キーチェーンに保存できませんでした: {e}"))?;
+        remember_token(Some(token.clone()));
         Ok(NotionStatus {
             connected: true,
             name: bot_name(&res.body),
@@ -257,6 +277,7 @@ pub async fn notion_connect(token: String) -> Result<NotionStatus, String> {
 
 #[tauri::command]
 pub fn notion_disconnect() -> Result<(), String> {
+    remember_token(None);
     match entry()?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(e) => Err(e.to_string()),
