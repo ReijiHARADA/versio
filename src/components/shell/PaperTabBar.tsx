@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   FileTextIcon as FileText,
@@ -114,15 +114,24 @@ export function PaperTabBar() {
       setSplitCardRight(null);
       return;
     }
-    const measure = () => {
+    let last: [number, number | null] | null = null;
+    const measure = (sync: boolean) => {
       const barLeft = bar.getBoundingClientRect().left;
       const x = Math.round(card.getBoundingClientRect().left - barLeft);
-      setMainCardX((prev) => (prev === x ? prev : x));
       const right = leftCard ? Math.round(leftCard.getBoundingClientRect().right - barLeft) : null;
-      setSplitCardRight((prev) => (prev === right ? prev : right));
+      if (last && last[0] === x && last[1] === right) return;
+      last = [x, right];
+      const apply = () => {
+        setMainCardX(x);
+        setSplitCardRight(right);
+      };
+      // ResizeObserver runs before paint: commit now so the tabs move in the same frame as the cards
+      // (a plain setState lands a frame late and the right tab drifts off the card while resizing).
+      if (sync) flushSync(apply);
+      else apply();
     };
-    measure();
-    const observer = new ResizeObserver(measure);
+    measure(false);
+    const observer = new ResizeObserver(() => measure(true));
     observer.observe(card);
     if (leftCard) observer.observe(leftCard);
     observer.observe(bar);
