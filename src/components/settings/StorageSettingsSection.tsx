@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Presence } from "../ui/Presence";
+import { DestructiveConfirmModal } from "./DestructiveConfirmModal";
 import {
   getLibraryBackupMeta,
   runLibraryBackup,
@@ -241,38 +243,14 @@ export function StorageSettingsSection({
               >
                 {backupBusy ? "バックアップ中..." : "バックアップを作成"}
               </button>
-              {!confirmRestore ? (
-                <button
-                  type="button"
-                  className={styles.button}
-                  disabled={backupBusy || restoreBusy || busy}
-                  onClick={() => setConfirmRestore(true)}
-                >
-                  復元
-                </button>
-              ) : (
-                <>
-                  <p className={styles.confirmText}>
-                    現在のライブラリは安全コピーのあと、選択したバックアップで置き換えられます。よろしいですか？
-                  </p>
-                  <button
-                    type="button"
-                    className={styles.dangerButton}
-                    disabled={backupBusy || restoreBusy}
-                    onClick={() => void handleRestore()}
-                  >
-                    {restoreBusy ? "復元中..." : "復元する"}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.ghostButton}
-                    disabled={restoreBusy}
-                    onClick={() => setConfirmRestore(false)}
-                  >
-                    キャンセル
-                  </button>
-                </>
-              )}
+              <button
+                type="button"
+                className={styles.button}
+                disabled={backupBusy || restoreBusy || busy}
+                onClick={() => setConfirmRestore(true)}
+              >
+                復元
+              </button>
             </div>
           </SettingsRow>
           {backupMessage ? <p className={styles.statusText}>{backupMessage}</p> : null}
@@ -353,42 +331,44 @@ export function StorageSettingsSection({
             align="start"
           >
             <div className={styles.actionRow}>
-              {!confirmReset ? (
-                <button
-                  type="button"
-                  className={styles.dangerButton}
-                  disabled={busy || backupBusy || restoreBusy}
-                  onClick={() => setConfirmReset(true)}
-                >
-                  初期化…
-                </button>
-              ) : (
-                <>
-                  <p className={styles.confirmText}>
-                    ライブラリと設定をすべて削除します。この操作は取り消せません。よろしいですか？
-                  </p>
-                  <button
-                    type="button"
-                    className={styles.dangerButton}
-                    disabled={resetBusy}
-                    onClick={() => void handleReset()}
-                  >
-                    {resetBusy ? "初期化中..." : "すべて削除して再起動"}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.ghostButton}
-                    disabled={resetBusy}
-                    onClick={() => setConfirmReset(false)}
-                  >
-                    キャンセル
-                  </button>
-                </>
-              )}
+              <button
+                type="button"
+                className={styles.dangerButton}
+                disabled={busy || backupBusy || restoreBusy}
+                onClick={() => setConfirmReset(true)}
+              >
+                初期化…
+              </button>
             </div>
           </SettingsRow>
         </SettingsCard>
       </div>
+      <Presence>
+        {confirmRestore && (
+          <DestructiveConfirmModal
+            title="バックアップから復元しますか？"
+            message="現在のライブラリは安全コピーを作ったうえで、選択したバックアップに置き換えられます。"
+            confirmLabel="復元する"
+            busyLabel="復元中..."
+            busy={restoreBusy}
+            onConfirm={() => void handleRestore()}
+            onCancel={() => setConfirmRestore(false)}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {confirmReset && (
+          <DestructiveConfirmModal
+            title="アプリを初期化しますか？"
+            message="すべての論文・翻訳・メモ・ワークスペース・設定を削除して再起動します。この操作は取り消せません。"
+            confirmLabel="すべて削除して再起動"
+            busyLabel="初期化中..."
+            busy={resetBusy}
+            onConfirm={() => void handleReset()}
+            onCancel={() => setConfirmReset(false)}
+          />
+        )}
+      </Presence>
     </div>
   );
 }
