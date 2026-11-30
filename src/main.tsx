@@ -4,6 +4,7 @@ import "./polyfills/pdfjsCompat";
 import "./styles/variables.css";
 import "./styles/squircle.css";
 import App from "./App";
+import { isBenignWindowError } from "./utils/benignWindowError";
 
 function showBootError(error: unknown) {
   const message = error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error);
@@ -17,6 +18,7 @@ function showBootError(error: unknown) {
 }
 
 window.addEventListener("error", (event) => {
+  if (isBenignWindowError(event.message)) return;
   showBootError(event.error ?? event.message);
 });
 window.addEventListener("unhandledrejection", (event) => {
