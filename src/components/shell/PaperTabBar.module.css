@@ -302,18 +302,29 @@
   background: var(--color-bg-tertiary);
 }
 
-/* Many tabs (Chrome-style): a narrow inactive tab drops its close button, even on hover, and then
-   its title, down to the icon; only the active tab can be closed by its ×. */
+/* Many tabs (Chrome-style): a narrow inactive tab drops its close button, even on hover; only the
+   active tab can be closed by its ×. Tabs of one kind share one icon, so the title is what tells
+   them apart (split view squeezes the left card's tabs hard): a narrow tab drops its icon first and
+   keeps its title, and falls back to the icon only when not even one character fits. */
 @container tab (max-width: 96px) {
   .tab:not(.active, .inSplit) .close {
     display: none;
   }
 }
 
-@container tab (max-width: 56px) {
+@container tab (max-width: 72px) {
+  .tab:not(.active, .inSplit, .pinned) .icon {
+    display: none;
+  }
+}
+
+@container tab (max-width: 34px) {
   .tab:not(.active, .inSplit) .title,
   .tab:not(.active, .inSplit) .status {
     display: none;
+  }
+  .tab:not(.active, .inSplit) .icon {
+    display: block;
   }
 }
 
