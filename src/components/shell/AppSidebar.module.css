@@ -494,8 +494,8 @@
 }
 
 .item.active {
-  --sq-bg: var(--color-selection-bg);
-  color: var(--color-selection-fg);
+  --sq-bg: var(--color-sidebar-selection-bg);
+  color: var(--color-sidebar-selection-fg);
   font-weight: 500;
 }
 
@@ -600,8 +600,8 @@
   max-width: none;
 }
 
-/* Selected row: invert the count to a white disc so it reads on the accent fill. */
-.item.active .badge {
+/* Coloured selected row: invert the count to a white disc so it reads on the fill. */
+.item.active:is(.toneFavorite, .toneDanger, [data-tone]) .badge {
   background: var(--color-selection-fg);
   color: var(--color-selection-bg);
 }
