@@ -6874,6 +6874,37 @@ export function stripMarginLineNumbers(pages: ExtractedPage[]): ExtractedPage[] 
   });
 }
 
+const LIGATURE_GLYPH = /[\uE000-\uF8FFÿ]/u;
+const LIGATURE_WORD = /[\p{L}\uE000-\uF8FFÿ]*[\uE000-\uF8FFÿ][\p{L}\uE000-\uF8FFÿ]*/gu;
+
+/**
+ * Some fonts map their ligature glyphs to a private-use code point or to `ÿ` (`di\uE013erent`, `coeÿcients`), so the
+ * words lose their `ff` / `fi` / `ffi`. Put back the ligature that makes a word the paper prints elsewhere, and `ffi`
+ * for a `ÿ` inside a word when no such word is found.
+ */
+export function repairLigatureGlyphs(pages: ExtractedPage[]): ExtractedPage[] {
+  if (!pages.some((page) => page.textItems.some((item) => LIGATURE_GLYPH.test(item.text)))) return pages;
+  const known = new Set<string>();
+  for (const page of pages) for (const item of page.textItems) {
+    for (const word of item.text.toLowerCase().match(/\p{L}{3,}/gu) ?? []) known.add(word);
+  }
+  const fix = (word: string): string => {
+    const pieces = word.split(/([\uE000-\uF8FFÿ])/u);
+    const glyphs = pieces.filter((_, i) => i % 2 === 1);
+    if (glyphs.length !== 1 || !pieces[2]) return word;
+    for (const ligature of ["ffi", "ffl", "ff", "fi", "fl"]) {
+      const candidate = `${pieces[0]}${ligature}${pieces[2]}`;
+      // (Five letters at least: a private-use math symbol next to a letter is no `fix`.)
+      if (candidate.length >= 5 && known.has(candidate.toLowerCase())) return candidate;
+    }
+    return glyphs[0] === "ÿ" && /\p{L}$/u.test(pieces[0]) && /^\p{L}/u.test(pieces[2]) ? `${pieces[0]}ffi${pieces[2]}` : word;
+  };
+  return pages.map((page) => ({
+    ...page,
+    textItems: page.textItems.map((item) => LIGATURE_GLYPH.test(item.text) ? { ...item, text: item.text.replace(LIGATURE_WORD, fix) } : item),
+  }));
+}
+
 export function reconstructDocument(inputPages: ExtractedPage[]): {
   layouts: PageColumnLayout[];
   lines: LayoutLine[];
@@ -6881,10 +6912,10 @@ export function reconstructDocument(inputPages: ExtractedPage[]): {
   baseFontSize: number;
 } {
   // A font's glyph sample (`1234567890():,;`), printed tiny or off the page, is never text.
-  const pages = stripMarginLineNumbers(inputPages).map((page) => ({
+  const pages = repairLigatureGlyphs(stripMarginLineNumbers(inputPages).map((page) => ({
     ...page,
     textItems: page.textItems.filter((item) => !/^(?:1234567890|0123456789)\S*$/.test(item.text.trim())),
-  }));
+  })));
   const patterns = detectHeaderFooterPatterns(pages);
   const layouts = pages.map(detectPageColumns);
   const docLayout = dominantColumnLayout(layouts);
