@@ -389,6 +389,12 @@ describe("isPageCounter", () => {
     expect(isPageCounter("7/30", 7)).toBe(true);
     expect(isPageCounter("3 / 30", 7)).toBe(false);
     expect(isPageCounter("7 / 5", 7)).toBe(false);
+    expect(isPageCounter("Sensors 2025, 25, 2213 7 of 21", 7)).toBe(true);
+    expect(isPageCounter("Du et al. BMC Digital Health (2024) 2:50 Page 11 of 11", 11)).toBe(true);
+    expect(isPageCounter("2024 Sallam et al. Cureus 16(3): e57176. DOI 10.7759/cureus.57176 5 of 40", 5)).toBe(true);
+    expect(isPageCounter("15 of 40", 15)).toBe(true);
+    expect(isPageCounter("Sensors 2025, 25, 2213 8 of 21", 7)).toBe(false);
+    expect(isPageCounter("Most participants were in the control group, 7 of 21", 7)).toBe(false);
   });
 });
 
