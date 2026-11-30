@@ -753,6 +753,38 @@ export const isProseRowAsHeading = (text: string) =>
     /\b(?:Writing\s*[–—-]\s*(?:review|original)|Data curation|Formal analysis|Conceptualization|Funding acquisition|Project administration|Methodology|Visualization|Supervision)\b/.test(text) ||
   /^\d+(?:\.\d+)*\s*\((?:[^()]*\bet al\.|[^()]*\b(?:19|20)\d{2}\b)/.test(text);
 
+// A wrapped line that opens on a number (`14 (70%) reported positive feelings about viewing their data and 7`,
+// `84 iMOCE combines the advantages of …`, a preprint's line number) right after a paragraph cut mid-sentence goes on
+// with that sentence; `5.1 Positioning within yoga mental health literature` after a truncated paragraph stays a title.
+export function isNumberedLineInSentence(node: CanonicalNode, previous: CanonicalNode | undefined, next: CanonicalNode | undefined): boolean {
+  const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  const text = node.text?.trim() ?? "";
+  const m = /^\d+(?:\.\d+)*\s+(.+)$/.exec(text);
+  const before = previous?.text?.trim() ?? "";
+  if (!m || previous?.role !== "paragraph" || previous.pageEnd !== node.pageStart || wordCount(before) < 6 ||
+    !/(?:\p{Ll}{2,}|,)$/u.test(before)) return false;
+  const rest = m[1];
+  return /^(?:\p{Ll}|\()/u.test(rest) || /,\s+(?:and|but|or|whereas|which|while)\b/.test(rest) || /\bwhereas$/.test(rest) ||
+    (next?.role === "paragraph" && /^\p{Ll}/u.test(next.text?.trim() ?? ""));
+}
+
+// The first-page sidebar's article history (`RECEIVED` / `10 February 2023` / `ACCEPTED` / `23 May 2023`,
+// `12 May 2026 REVISED 10 August 2026`, `Revised: 19 October 2025`) is page chrome: read as paragraphs it cut the
+// abstract beside it.
+const HISTORY_DATE = String.raw`\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}`;
+const HISTORY_LABEL = String.raw`(?:RECEIVED|ACCEPTED|PUBLISHED|REVISED)`;
+export function isArticleHistoryChrome(text: string): boolean {
+  const t = text.trim();
+  // (So is the sidebar's own citation of the article: `CITATION Limbu YB and Gautam RK (2023) The determinants …`
+  // and its tail `doi: 10.3389/fpubh.2023.1162861 a meta-review …`.)
+  if (/^CITATION\s+\S/.test(t) || /^doi:\s*10\.3389\/\S+\s+\S/.test(t)) return true;
+  // (And the rail's licence: `… This is an open-access article distributed under the terms of the Creative Commons …`.)
+  if (/\bopen[- ]access article distributed under the terms of the Creative Commons\b/i.test(t) && /reproduction in other forums is permitted/i.test(t)) return true;
+  return new RegExp(`^${HISTORY_LABEL}$`).test(t) ||
+    new RegExp(`^(?:${HISTORY_LABEL}\\s+)?${HISTORY_DATE}(?:\\s+${HISTORY_LABEL}\\s+${HISTORY_DATE})*$`).test(t) ||
+    new RegExp(`^(?:Received|Revised|Accepted|Published(?: online)?):\\s*${HISTORY_DATE}$`).test(t);
+}
+
 /** Frontiers-style editorial chrome and abstract lead-ins that layout promotes to heading. */
 export function demoteEditorialChromeHeadings(nodes: CanonicalNode[]): CanonicalNode[] {
   const titleText = nodes.find((n) => n.role === "title")?.text?.trim().toLowerCase() ?? "";
@@ -4658,6 +4690,19 @@ export function resolveCanonicalDocument(input: {
   }
 
   nodes = demoteEditorialChromeHeadings(nodes);
+  nodes = nodes.map((node) => node.pageStart !== 1 || !isArticleHistoryChrome(node.text ?? "") ||
+    !["paragraph", "other", "heading", "affiliation", "author", "abstract"].includes(node.role) ? node : {
+    ...node,
+    role: "header" as const,
+    evidence: [...node.evidence, {
+      source: "generic-heuristic" as const,
+      label: "article-history-chrome",
+      confidence: 0.85,
+      page: node.pageStart,
+      bbox: node.boundingBoxes[0],
+      reason: "article history label or date of the first-page sidebar",
+    }],
+  });
   // Several promotion paths can make a display-math or chart fragment a heading
   // (`1 u(s, x, l)`, `S∈[Y ]\\k |S|`); none of them is a section title.
   // A line ending in a comma or a dash (`MG: Formal analysis, Methodology, Writing –`) is a wrapped row, not a title.
@@ -4687,7 +4732,7 @@ export function resolveCanonicalDocument(input: {
   };
   nodes = nodes.map((node, index) => node.role !== "heading" ||
     !(/[,–—]\s*$/.test(node.text ?? "") || continuesInLowercase(node, nodes[index + 1]) || isProseRowAsHeading(node.text?.trim() ?? "") ||
-      opensUnclosedQuote(node, nodes[index + 1], nodes[index - 1])) ? node : {
+      opensUnclosedQuote(node, nodes[index + 1], nodes[index - 1]) || isNumberedLineInSentence(node, nodes[index - 1], nodes[index + 1])) ? node : {
     ...node,
     role: nodes[index + 1]?.role === "footnote" && !/[,–—]\s*$/.test(node.text ?? "") ? "footnote" as const : "paragraph" as const,
     confidence: Math.min(node.confidence, 0.55),

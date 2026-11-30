@@ -317,7 +317,9 @@ export function detectPageColumns(page: ExtractedPage): PageColumnLayout {
     // also prints `Citation:` but its masthead rail (`Edited by:`) is read by the author projection.
     const plosRail = /\bcitation\s*:/i.test(pageText) && /\beditor\s*:/i.test(pageText);
     // `Edited by` / `Reviewed by` labels head the same kind of left rail beside title, byline and abstract.
-    const reviewRail = /\bedited by\b/i.test(pageText) && /\breviewed by\b/i.test(pageText);
+    // (A Frontiers editorial or correction heads it `EDITED AND REVIEWED BY` / `APPROVED BY` beside `CORRESPONDENCE`.)
+    const reviewRail = (/\bedited by\b/i.test(pageText) && /\breviewed by\b/i.test(pageText)) ||
+      (/\b(?:EDITED AND REVIEWED|APPROVED) BY\b/.test(pageText) && /\bCORRESPONDENCE\b/.test(pageText));
     // The rail's back-matter notes (`Funding:`, `Competing interests:`) can run on beside page 2's body.
     const continuedRail = page.pageNumber === 2 && /\b(?:competing interests|funding|data availability)\b[^:]{0,20}:/i.test(pageText);
     if (page.pageNumber === 1 ? !/article\s+history|keywords\s*:/i.test(pageText) && !plosRail && !reviewRail : !continuedRail) return null;
@@ -1101,8 +1103,14 @@ function clusterItemsIntoLines(
     if (rightMatch) return "right";
     return null;
   };
-  const bodyItems = items.filter((i) => i.fontSize >= fontBase * 0.82);
-  const superItems = items.filter((i) => i.fontSize < fontBase * 0.82);
+  // A short raised item set smaller than the text it touches (`λ` + `2` of `λ²(1)` in a column of small table type, where
+  // the median size is the superscript's own) is a superscript too: on its own it became a line of its own and was lost.
+  // (Only digits right after a one-letter symbol: table cells keep their markers, bylines their affiliation numbers.)
+  const localSuper = new Set(items.filter((i) => /^\d{1,2}$/.test(i.text.trim()) && items.some((o) => o !== i &&
+    o.fontSize * 0.82 > i.fontSize && o.y - i.y > 0.5 && o.y - i.y < o.fontSize * 0.6 &&
+    Math.abs(o.x + o.width - i.x) <= 3 && /(?:^|[\s(])\p{L}$/u.test(o.text.trim()))));
+  const bodyItems = items.filter((i) => i.fontSize >= fontBase * 0.82 && !localSuper.has(i));
+  const superItems = items.filter((i) => i.fontSize < fontBase * 0.82 || localSuper.has(i));
   const primary = bodyItems.length > 0 ? bodyItems : items;
 
   const sorted = [...primary].sort((a, b) => a.y - b.y || a.x - b.x);

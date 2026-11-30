@@ -204,6 +204,15 @@ export function stitchParagraphContinuations(blocks: PaperBlock[], sections: Arr
           target = j + 1;
           break;
         }
+        // A parenthesis left open (`… (U(Ncontrols = 20, Npatients = 10) =` | `34.00, z = 2.904, p = 0.003). When …`,
+        // `… (936 utterances;` | `M1 = 94, …, M5 = 372), which`) closes in the line typed as an equation: it is the
+        // sentence's own text.
+        if (!listItem && j === i + 1 && candidate.type === "equation" && candidateText.length <= 240 &&
+          parenBalance(currentText) > 0 && parenBalance(candidateText) < 0 && /\b\p{Ll}{3,}\b/u.test(candidateText) &&
+          !/(?:^|\s)\(\s*\d{1,3}[a-z]?\s*\)\s*$/.test(candidateText)) {
+          target = j;
+          break;
+        }
         // A sentence cut where it runs into a line of statistics typed as an equation (`… with similar levels observed in`
         // | `the IG (M = 11.8, SD = 1.` | `No baseline differences …`): the line and the paragraph after it are its rest.
         if (!listItem && j === i + 1 && candidate.type === "equation" && isHardOpen(currentText) &&
@@ -392,10 +401,45 @@ export function stitchParagraphContinuations(blocks: PaperBlock[], sections: Arr
       if (formula >= 0) out.splice(formula, 1);
     }
   }
+  joinAbstractAcrossPages(out, sections, eligible);
   out.forEach((block, index) => {
     block.order = index;
   });
   return out;
+}
+
+/**
+ * An abstract that runs from the foot of page 1 onto page 2 (past the first page's notes: funding, competing
+ * interests, the licence) is one paragraph even where the page break falls after a full stop
+ * (`… negative moment amplification.` | notes | `The proposed method allows …`). A structured abstract's next part
+ * (`Methods: …`) starts on its own.
+ */
+function joinAbstractAcrossPages(out: PaperBlock[], sections: Array<Pick<Section, "id" | "normalizedKind">>, eligible: (b: PaperBlock) => boolean): void {
+  const abstractSections = new Set(sections.filter((s) => s.normalizedKind === "abstract").map((s) => s.id));
+  const label = /^(?:[A-Z][A-Za-z]+(?:\s+[a-z]+){0,3}|[A-Z]{2,}(?:\s+[A-Z]{2,}){0,3}):\s/;
+  for (let i = 0; i < out.length; i += 1) {
+    const current = out[i];
+    if (!eligible(current) || !abstractSections.has(current.sectionId ?? "") || current.pageEnd > 2) continue;
+    const currentText = current.original?.trim() ?? "";
+    if (words(currentText) < 20 || /:$/.test(currentText)) continue;
+    let j = i + 1;
+    while (j < out.length && j <= i + 8 && out[j].sectionId === current.sectionId &&
+      (out[j].type === "footnote" || (out[j].type === "equation" && (out[j].original ?? "").length <= 80) ||
+        (out[j].type === "paragraph" && words(out[j].original ?? "") < 4))) j += 1;
+    const next = out[j];
+    if (!next || !eligible(next) || next.sectionId !== current.sectionId || next.pageStart !== current.pageEnd + 1) continue;
+    const nextText = next.original?.trim() ?? "";
+    // (Nor a running head or foot: `J Med Internet Res 2026;28:e84349;`, `RECEIVED 12 May 2026`.)
+    if (words(nextText) < 6 || label.test(nextText) || LIST_START.test(nextText) || /\b(?:19|20)\d{2};\s*\d+/.test(nextText) ||
+      /\b(?:RECEIVED|ACCEPTED|PUBLISHED|REVISED)\b/.test(nextText)) continue;
+    // The rest is the abstract's last piece: a heading or another section follows it (an introduction that lost its
+    // heading would run on in the same section).
+    const after = out.slice(j + 1).find((b) => b.type !== "footnote" && b.type !== "figure" && b.type !== "table");
+    if (after && after.type !== "heading" && after.sectionId === current.sectionId) continue;
+    out[i] = appendContinuation(current, next);
+    out.splice(j, 1);
+    i -= 1;
+  }
 }
 
 /**
@@ -465,13 +509,32 @@ export function reconcileTranslationWarnings(blocks: PaperBlock[]): PaperBlock[]
       const t = (b.original ?? "").trim();
       return words(t) <= 3 || (t.match(/\p{L}/gu)?.length ?? 0) < t.replace(/\s/g, "").length * 0.5;
     };
+    // A `where …` clause also follows its display past the floats set between them (`(19)` + table + figure + `where the
+    // decay coefficient γ ∈ (0, 1).`), past a piece of the display read as a short heading, and after a lead-in that ends in
+    // a colon when the display itself was not extracted as text.
+    const whereAfterDisplay = () => {
+      let sectionId = block.sectionId;
+      for (const b of blocks.slice(Math.max(0, index - 6), index).reverse()) {
+        if (b.sectionId !== sectionId || Math.abs(b.pageStart - block.pageStart) > 1) return false;
+        if (b.type === "equation" || isDisplayFragment(b)) return true;
+        if (b.type === "figure" || b.type === "table" || isEquationDebris(b) || displayPiece(b)) continue;
+        // (The short heading opened a section of its own: the display sits at the end of the one before.)
+        if (b.type === "heading" && words(b.original ?? "") <= 4) {
+          sectionId = blocks[blocks.indexOf(b) - 1]?.sectionId;
+          continue;
+        }
+        return b.type === "paragraph" && /:\s*$/.test((b.original ?? "").trim());
+      }
+      return false;
+    };
     const nextText = blocks.slice(index + 1).find((b) => b.type === "paragraph" && !isEquationDebris(b) && !displayPiece(b))?.original?.trim() ?? "";
     // `… was used:` then `where β is …`: the display between them was not extracted as text (an image);
     // a heading straight after the colon is a list or display that was read as one.
     const introduced = /:\s*$/.test(text) && (block.metadata.listRole === "intro" || adjacentDisplay(blocks.slice(index + 1, index + 6), block, true) ||
       !/^\p{Ll}/u.test(nextText) || /^(?:where|here)\b/.test(nextText) || LIST_START.test(nextText) || blocks[index + 1]?.type === "heading");
     // `where θ denotes …` / `and measures …` right after a display equation continues the sentence the equation is part of.
-    const afterEquation = /^\p{Ll}/u.test(text) && adjacentDisplay(blocks.slice(Math.max(0, index - 3), index).reverse(), block, false);
+    const afterEquation = /^\p{Ll}/u.test(text) && (adjacentDisplay(blocks.slice(Math.max(0, index - 3), index).reverse(), block, false) ||
+      /^where\b/.test(text) && whereAfterDisplay());
     // `… is defined as` / `… is given by` / `… the matrix,` straight before a display equation introduces it like a colon.
     const introducesDisplay = /(?:\b(?:as|by|follows|is|are|be)|[,;])\s*$/.test(text) &&
       (adjacentDisplay(blocks.slice(index + 1, index + 3), block, false) || (/\b(?:as|follows)\s*$/.test(text) && LIST_START.test(nextText))) ||
@@ -549,4 +612,9 @@ export function rejoinLegendTails(blocks: PaperBlock[]): PaperBlock[] {
     i -= 1;
   }
   return out;
+}
+
+/** Opening minus closing round brackets. */
+function parenBalance(text: string): number {
+  return (text.match(/\(/g)?.length ?? 0) - (text.match(/\)/g)?.length ?? 0);
 }

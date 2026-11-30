@@ -332,6 +332,17 @@ describe("reconcileTranslationWarnings around display equations", () => {
     expect(orphan[1].metadata.translationInputWarning).toMatch(/先頭/);
   });
 
+  it("accepts a where-clause past floats, a display piece read as a heading, or a colon lead-in", () => {
+    const warn = { translationInputWarning: "段落の先頭が前段から続いている可能性があります" };
+    const where = block("w", "paragraph", "where γ denotes the decay coefficient of the envelope.", 1, warn);
+    const floats = reconcileTranslationWarnings([block("eq", "equation", "E = max(x, γ E) (19)"), block("t", "table", "TABLE 2 Settings"), block("f", "figure", "FIGURE 4"), where]);
+    expect(floats[3].metadata.translationInputWarning).toBeUndefined();
+    const colon = reconcileTranslationWarnings([block("p", "paragraph", "The inequality index was calculated as:"), where]);
+    expect(colon[1].metadata.translationInputWarning).toBeUndefined();
+    const prose = reconcileTranslationWarnings([block("p", "paragraph", "A complete sentence before the cut."), block("t", "table", "TABLE 2 Settings"), where]);
+    expect(prose[2].metadata.translationInputWarning).toMatch(/先頭/);
+  });
+
   it("treats an equation left as a short paragraph as the display", () => {
     const where = block("w", "paragraph", "where TP denotes the number of answers correctly marked as relevant.", 1, { translationInputWarning: "段落の先頭が前段から続いている可能性があります" });
     expect(reconcileTranslationWarnings([block("eq", "paragraph", "TP + FP (1)"), where])[1].metadata.translationInputWarning).toBeUndefined();
@@ -432,5 +443,36 @@ describe("stitchParagraphContinuations past full-page figures", () => {
     expect(stitchParagraphContinuations([a, b], sections).map((x) => x.id)).toEqual(["a"]);
     const item = block("c", "paragraph", "2. The Quick Propagation algorithm enhances training speed.", 14);
     expect(stitchParagraphContinuations([a, item], sections).map((x) => x.id)).toEqual(["a", "c"]);
+  });
+});
+
+describe("abstracts across the first page break", () => {
+  const sections = [{ id: "s-body", normalizedKind: "abstract" as const }];
+  const long = "SHAP analysis reveals that while axle load has a large effect, temperature and speed also change the moment, and the model controls negative moment amplification.";
+  it("joins the abstract past the first page's notes", () => {
+    const out = stitchParagraphContinuations([
+      block("a", "paragraph", long, 1),
+      block("f", "footnote", "Competing interests: The authors declare that no competing interests exist.", 2),
+      block("b", "paragraph", "The proposed method allows for rapid estimation of the bending moment in bridges.", 2),
+    ], sections);
+    expect(out.filter((b) => b.type === "paragraph")).toHaveLength(1);
+  });
+  it("keeps a structured abstract's next part apart", () => {
+    const out = stitchParagraphContinuations([
+      block("a", "paragraph", long, 1),
+      block("b", "paragraph", "Methods: We collected bending moments from 12 bridges over two years.", 2),
+    ], sections);
+    expect(out.filter((b) => b.type === "paragraph")).toHaveLength(2);
+  });
+});
+
+describe("statistics lines that close an open parenthesis", () => {
+  it("joins the line typed as an equation and the rest of the sentence", () => {
+    const out = stitchParagraphContinuations([
+      block("a", "paragraph", "The average reaching time was significantly higher in patients than in controls (U(Ncontrols = 20, Npatients = 10) =", 6),
+      block("e", "equation", "34.00, z = 2.904, p = 0.003). When the average reaching", 6),
+      block("b", "paragraph", "time was broken down by hand visibility, the average differed.", 6),
+    ], [{ id: "s-body", normalizedKind: "results" as const }]);
+    expect(out[0].original).toContain("(U(Ncontrols = 20, Npatients = 10) = 34.00, z = 2.904, p = 0.003). When the average reaching time was broken down");
   });
 });

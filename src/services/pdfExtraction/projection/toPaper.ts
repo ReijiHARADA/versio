@@ -8,6 +8,7 @@ import type {
   TableMetadata,
   EquationMetadata,
 } from "../../../types/paper";
+import { repairSpacedUrls } from "./urlRepair";
 import { fingerprintText, stableBlockId, uniqueId } from "../../../data/package/ids";
 import {
   displayHeadingText,
@@ -5177,7 +5178,12 @@ import { finalizePaperProjection as finalizePaperProjectionImpl, hasGluedBylineI
 
 export { finalizePaperProjection } from "./finalizePaperProjection";
 
-export function projectCanonicalToPaper(input: ProjectCanonicalToPaperInput): PaperProjection {
+export function projectCanonicalToPaper(rawInput: ProjectCanonicalToPaperInput): PaperProjection {
+  // URLs split by letter-spacing (`https:/ /doi.org/10.10 16/…`) are rejoined before any text check reads them.
+  const input = { ...rawInput, canonical: { ...rawInput.canonical, nodes: rawInput.canonical.nodes.map((node) => {
+    const text = node.text && repairSpacedUrls(node.text);
+    return text === node.text ? node : { ...node, text };
+  }) } };
   const frontMatter = projectFrontMatter(input);
   const body = projectBody(input);
   return finalizePaperProjectionImpl(input, frontMatter, body, {

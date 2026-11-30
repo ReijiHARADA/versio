@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoteEditorialChromeHeadings, isProseRowAsHeading } from "../../services/pdfExtraction/resolver/documentResolver";
+import { demoteEditorialChromeHeadings, isArticleHistoryChrome, isNumberedLineInSentence, isProseRowAsHeading } from "../../services/pdfExtraction/resolver/documentResolver";
 import type { CanonicalNode } from "../../services/pdfExtraction/canonical/types";
 
 function heading(text: string, page = 2): CanonicalNode {
@@ -367,5 +367,30 @@ describe("isProseRowAsHeading", () => {
     expect(isProseRowAsHeading("2.6 Data curation")).toBe(false);
     expect(isProseRowAsHeading("Methods: Visualization of the data")).toBe(false);
     expect(isProseRowAsHeading("3.1 (Sub)sampling strategy")).toBe(false);
+  });
+});
+
+describe("isNumberedLineInSentence", () => {
+  const node = (role: CanonicalNode["role"], text: string): CanonicalNode => ({ ...heading(text, 4), role });
+  const open = node("paragraph", "Participants were offered real-time access to their data,");
+  it("demotes a number-led line that goes on with an unfinished paragraph", () => {
+    expect(isNumberedLineInSentence(node("heading", "14 (70%) reported positive feelings about viewing their data and 7"), open, node("paragraph", "(35%) reported feeling"))).toBe(true);
+    expect(isNumberedLineInSentence(node("heading", "84 iMOCE combines the advantages of high parallelism"), open, undefined)).toBe(true);
+  });
+  it("keeps a title after a truncated paragraph or a finished one", () => {
+    expect(isNumberedLineInSentence(node("heading", "5.1 Positioning within yoga mental health literature"), node("paragraph", "were collected from interviews and participant feedback"), node("paragraph", "Rather than asserting"))).toBe(false);
+    expect(isNumberedLineInSentence(node("heading", "2 (11.8%) reported thyroid medication"), node("paragraph", "The sample was described in full detail above."), undefined)).toBe(false);
+  });
+});
+
+describe("isArticleHistoryChrome", () => {
+  it("flags the sidebar's history labels and dates", () => {
+    for (const t of ["CITATION Limbu YB and Gautam RK (2023) The determinants of vaccination intention.", "doi: 10.3389/fpubh.2023.1162861 a meta-review", "© 2026 Melogno. This is an open-access article distributed under the terms of the Creative Commons Attribution License (CC BY). The use, distribution or reproduction in other forums is permitted.", "RECEIVED", "ACCEPTED", "10 February 2023", "12 May 2026 REVISED 10 August 2026", "Revised: 19 October 2025", "PUBLISHED 02 March 2026"]) {
+      expect(isArticleHistoryChrome(t)).toBe(true);
+    }
+  });
+  it("keeps prose that mentions a date", () => {
+    expect(isArticleHistoryChrome("Data were received on 10 February 2023 from the registry.")).toBe(false);
+    expect(isArticleHistoryChrome("Keywords")).toBe(false);
   });
 });
