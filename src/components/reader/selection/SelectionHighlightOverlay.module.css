@@ -1,0 +1,20 @@
+/* Behind the text: the reader's .content is an isolated stacking context. */
+.layer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Matches .draftMark in Paragraph.module.css (1px side padding, 3px corners). */
+.box {
+  /* squircle-exempt: mirrors the inline .draftMark, which cannot be a squircle */
+  position: absolute;
+  margin-left: -1px; /* spacing-literal-ok: matches .draftMark padding */
+  padding: 0 1px; /* spacing-literal-ok: matches .draftMark padding */
+  box-sizing: content-box;
+  background-color: var(--color-accent-light);
+  border-radius: 3px;
+}

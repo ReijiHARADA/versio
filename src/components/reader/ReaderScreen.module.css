@@ -170,6 +170,17 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--spacing-2xl) var(--window-margin);
+  position: relative;
+  isolation: isolate;
+}
+
+/* SelectionHighlightOverlay paints the selection like the memo draft highlight. */
+.content ::selection {
+  background-color: transparent;
+}
+
+.content :is(textarea, input, [contenteditable="true"], [contenteditable="true"] *)::selection {
+  background-color: var(--color-accent-light);
 }
 
 .rightPane {
