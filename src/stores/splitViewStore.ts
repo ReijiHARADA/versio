@@ -101,17 +101,20 @@ export const useSplitView = create<SplitViewState>()(
 );
 
 /**
- * Routes a sidebar destination into the left pane when the split is open and the left pane has focus.
+ * Routes a sidebar destination into the left pane while split. Library pages (すべての論文 / インボックス /
+ * お気に入り / ゴミ箱) always go left and take focus; folders and papers go left only when the left pane has focus.
  * Returns true when handled (the caller skips its own navigation). Settings and other routes stay on the right.
  */
 export function openInFocusedSplitPane(path: string): boolean {
   const state = useSplitView.getState();
-  if (!state.tab || state.focus !== "left") return false;
+  if (!state.tab) return false;
   const page = pageTabForPath(path);
   if (page) {
     state.showPage(page);
+    state.setFocus("left");
     return true;
   }
+  if (state.focus !== "left") return false;
   const tab = tabForPath(path);
   if (!tab) return false;
   state.openSplit(tab);
