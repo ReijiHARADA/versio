@@ -5174,6 +5174,20 @@ function markTablePageText(blocks: LayoutBlock[], lines: LayoutLine[], documentF
     const bodySize = long.filter((line) => Math.abs(line.fontSize - bodyFont) <= 0.6).length;
     if (bodySize >= long.length * 0.3) tablePages.delete(page);
   }
+  // A long table set in very small type can run over several pages with its caption only at one end (`TABLE 2: …`
+  // on page 21 below the rows of pages 6–20). The pages next to a caption's page whose text is all in that small type
+  // belong to the table as well.
+  const smallTypePage = (page: number) => {
+    const pageLines = lines.filter((line) => line.page === page && line.text.trim().length > 3);
+    const chars = pageLines.reduce((sum, line) => sum + line.text.length, 0);
+    const small = pageLines.filter((line) => line.fontSize <= bodyFont * 0.75).reduce((sum, line) => sum + line.text.length, 0);
+    return chars >= 600 && small >= chars * 0.85;
+  };
+  for (const captionPage of new Set(blocks.filter((block) => block.role === "table_caption").map((block) => block.pageStart))) {
+    for (const step of [-1, 1]) {
+      for (let page = captionPage + step; smallTypePage(page) && !tablePages.has(page); page += step) tablePages.add(page);
+    }
+  }
   if (!tablePages.size) return blocks;
   return blocks.map((block) =>
     block.role === "paragraph" &&

@@ -26,4 +26,23 @@ describe("table pages in a table-heavy review", () => {
     expect(onTablePages.length).toBeGreaterThan(0);
     expect(onTablePages.every((block) => block.role !== "paragraph")).toBe(true);
   });
+
+  it("takes the small-type pages that run up to a caption set only at the table's end", () => {
+    const pages = [];
+    for (let page = 1; page <= 3; page += 1) {
+      const items = Array.from({ length: 50 }, (_, i) => item(sentence(page * 100 + i, 14), page, 72 + i * 13, 9));
+      pages.push({ pageNumber: page, width: 612, height: 792, textItems: items });
+    }
+    for (let page = 4; page <= 7; page += 1) {
+      const items = [];
+      for (let i = 0; i < 70; i += 1) items.push(item(sentence(page * 100 + i + 50, 12), page, 70 + i * 10, 5));
+      if (page === 7) items.push(item("TABLE 2: Characteristics of the included studies", page, 780, 9, 72, 260));
+      pages.push({ pageNumber: page, width: 612, height: 792, textItems: items });
+    }
+    const blocks = reconstructDocument(pages).blocks;
+    const rows = blocks.filter((block) => block.pageStart >= 4 && block.role !== "table_caption");
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.filter((block) => block.role === "paragraph")).toEqual([]);
+    expect(blocks.some((block) => block.pageStart <= 3 && block.role === "paragraph")).toBe(true);
+  });
 });
