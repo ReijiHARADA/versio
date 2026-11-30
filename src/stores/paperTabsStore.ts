@@ -5,10 +5,15 @@ import { useSplitView } from "./splitViewStore";
 /**
  * Open tabs above the main card (UI state only, like a browser's tab strip).
  * A tab is a paper (`paper:<id>`, route `/reader/:paperId`) or a workspace folder
- * (`folder:<id>`, route `/project/:projectId`). The route stays the authority for which
+ * (`folder:<id>`, route `/project/:projectId`) or a note (`note:<noteId>`, route `/note/:noteId`). The route stays the authority for which
  * tab is active; any other route shows the strip with no tab selected.
  */
-export type TabKey = `paper:${string}` | `folder:${string}`;
+export type TabKey = `paper:${string}` | `folder:${string}` | `note:${string}`;
+export type TabKind = "paper" | "folder" | "note";
+
+const ROUTE_OF: Record<TabKind, string> = { paper: "reader", folder: "project", note: "note" };
+const KIND_OF: Record<string, TabKind> = { reader: "paper", project: "folder", note: "note" };
+const TAB_ROUTE_RE = /^\/(reader|project|note)\/([^/?#]+)/;
 
 type PaperTabsState = {
   tabs: TabKey[];
@@ -73,24 +78,24 @@ export function migratePaperTabs(persisted: unknown, version: number): { tabs: T
 
 export const paperTab = (paperId: string): TabKey => `paper:${paperId}`;
 export const folderTab = (nodeId: string): TabKey => `folder:${nodeId}`;
+export const noteTab = (noteId: string): TabKey => `note:${noteId}`;
 
-export function parseTab(key: TabKey): { kind: "paper" | "folder"; id: string } {
+export function parseTab(key: TabKey): { kind: TabKind; id: string } {
   const at = key.indexOf(":");
-  return { kind: key.slice(0, at) as "paper" | "folder", id: key.slice(at + 1) };
+  return { kind: key.slice(0, at) as TabKind, id: key.slice(at + 1) };
 }
 
 /** Route of a tab. */
 export function tabPath(key: TabKey): string {
   const { kind, id } = parseTab(key);
-  return `${kind === "paper" ? "/reader" : "/project"}/${encodeURIComponent(id)}`;
+  return `/${ROUTE_OF[kind]}/${encodeURIComponent(id)}`;
 }
 
-/** Tab of a `/reader/:paperId` or `/project/:projectId` pathname, else null. */
+/** Tab of a `/reader/:paperId`, `/project/:projectId` or `/note/:noteId` pathname, else null. */
 export function tabForPath(pathname: string): TabKey | null {
-  const match = /^\/(reader|project)\/([^/?#]+)/.exec(pathname);
+  const match = TAB_ROUTE_RE.exec(pathname);
   if (!match) return null;
-  const id = decodeURIComponent(match[2]);
-  return match[1] === "reader" ? paperTab(id) : folderTab(id);
+  return `${KIND_OF[match[1]]}:${decodeURIComponent(match[2])}` as TabKey;
 }
 
 /** Paper id of a `/reader/:paperId` pathname, else null. */

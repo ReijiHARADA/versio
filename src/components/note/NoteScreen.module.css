@@ -1,0 +1,81 @@
+.container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Matches the Library / Workspace header. */
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  min-height: var(--header-height);
+  padding: 0 var(--window-margin);
+  flex-shrink: 0;
+}
+
+.title {
+  font-size: var(--font-size-subtitle);
+  font-weight: 600;
+  color: var(--color-text);
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+}
+
+.conflict {
+  margin: 0 var(--window-margin) var(--spacing-sm);
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.conflict button {
+  font: inherit;
+  color: var(--color-accent);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--spacing-sm) var(--window-margin) var(--spacing-2xl);
+}
+
+.editor {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  min-height: 100%;
+  margin: 0 auto;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-body);
+  line-height: 1.8;
+}
+
+.message {
+  margin: auto;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+}

@@ -9,6 +9,7 @@ import {
   AltArrowRightIcon as ChevronRight,
   InboxIcon as Inbox,
   LibraryIcon as Library,
+  NotebookMinimalisticIcon as Notebook,
   PanelLeftCloseIcon as PanelLeftClose,
   PanelLeftOpenIcon as PanelLeftOpen,
   AddIcon as Plus,
@@ -31,6 +32,8 @@ import {
 } from "../../stores/paperDragStore";
 import { setTranslationUiDeferReason } from "../../utils/batchBlockUpdates";
 import { WorkspaceTree } from "./WorkspaceTree";
+import { useNoteStore } from "../../stores/noteStore";
+import { noteTab, tabForPath, tabPath } from "../../stores/paperTabsStore";
 import { useLibraryCache } from "../../stores/libraryCache";
 import { openInFocusedSplitPane, splitTabPath, useSplitView } from "../../stores/splitViewStore";
 import { SearchExpansionButton } from "./SearchExpansionButton";
@@ -402,6 +405,8 @@ export function AppSidebar({
               </nav>
             </section>
 
+            <NotesSection panePath={panePath} />
+
             {allTags.length > 0 ? (
               <section className={styles.section}>
                 <h2 className={styles.sectionTitle}>
@@ -528,6 +533,46 @@ function LibItem({
       <span className={styles.itemLabel}>{label}</span>
       {badge !== undefined && <span className={styles.badge}>{badge}</span>}
     </NavLink>
+  );
+}
+
+/** Notes from the connected stores (app-local Markdown for now). Opening one works like a paper tab. */
+function NotesSection({ panePath }: { panePath: string }) {
+  const notes = useNoteStore((state) => state.notes);
+  const loaded = useNoteStore((state) => state.loaded);
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!loaded) void useNoteStore.getState().refresh();
+  }, [loaded]);
+  const paneTab = tabForPath(panePath);
+  const onNewNote = async () => {
+    const note = await useNoteStore.getState().createNote();
+    const to = tabPath(noteTab(note.id));
+    if (!openInFocusedSplitPane(to)) navigate(to);
+  };
+  return (
+    <section className={styles.section} data-testid="sidebar-notes">
+      <h2 className={styles.sectionTitle}>
+        <span className={styles.label}>ノート</span>
+        <button type="button" className={styles.sectionAdd} onClick={() => void onNewNote()} title="新規ノート" aria-label="新規ノート">
+          <Plus size={14} />
+        </button>
+      </h2>
+      <nav className={styles.nav}>
+        {notes.map((note) => {
+          const to = tabPath(noteTab(note.id));
+          return (
+            <LibItem
+              key={note.id}
+              to={to}
+              panePath={paneTab === noteTab(note.id) ? to : panePath}
+              icon={<Notebook size={16} />}
+              label={note.title}
+            />
+          );
+        })}
+      </nav>
+    </section>
   );
 }
 

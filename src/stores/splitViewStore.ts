@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { TabKey } from "./paperTabsStore";
+import { tabForPath, tabPath, type TabKey } from "./paperTabsStore";
 
 /**
  * Split view (UI state only): a second paper, folder or pinned page shown on the left of the main card, beside the
@@ -105,16 +105,13 @@ export function openInFocusedSplitPane(path: string): boolean {
     state.showPage(page);
     return true;
   }
-  const match = /^\/(reader|project)\/([^/?#]+)/.exec(path);
-  if (!match) return false;
-  const id = decodeURIComponent(match[2]);
-  state.openSplit(match[1] === "reader" ? `paper:${id}` : `folder:${id}`);
+  const tab = tabForPath(path);
+  if (!tab) return false;
+  state.openSplit(tab);
   return true;
 }
 
 /** Path shown in the left pane, for sidebar highlighting. */
 export function splitTabPath(tab: SplitTab): string {
-  if (isPageTab(tab)) return pagePath(tab);
-  const at = tab.indexOf(":");
-  return `${tab.slice(0, at) === "paper" ? "/reader" : "/project"}/${tab.slice(at + 1)}`;
+  return isPageTab(tab) ? pagePath(tab) : tabPath(tab);
 }

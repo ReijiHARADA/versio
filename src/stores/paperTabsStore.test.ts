@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { folderTab, migratePaperTabs, paperTab, readerPaperId, tabForPath, tabPath, usePaperTabs } from "./paperTabsStore";
+import { folderTab, migratePaperTabs, noteTab, paperTab, parseTab, readerPaperId, tabForPath, tabPath, usePaperTabs } from "./paperTabsStore";
 
 const state = () => usePaperTabs.getState();
 const [a, b, c] = [paperTab("a"), paperTab("b"), folderTab("c")];
@@ -46,5 +46,12 @@ describe("paperTabsStore", () => {
 
   it("migrates v1 bare paper ids", () => {
     expect(migratePaperTabs({ tabs: ["x", 3, "y"] }, 1)).toEqual({ tabs: ["paper:x", "paper:y"] });
+  });
+
+  it("routes note tabs to /note/:noteId and back", () => {
+    const tab = noteTab("local:研究/メモ.md");
+    expect(tabPath(tab)).toBe(`/note/${encodeURIComponent("local:研究/メモ.md")}`);
+    expect(tabForPath(tabPath(tab))).toBe(tab);
+    expect(parseTab(tab)).toEqual({ kind: "note", id: "local:研究/メモ.md" });
   });
 });
