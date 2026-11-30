@@ -789,6 +789,17 @@ export function isArticleHistoryChrome(text: string): boolean {
     new RegExp(`^(?:Received|Revised|Accepted|Published(?: online)?):\\s*${HISTORY_DATE}$`).test(t);
 }
 
+/** `Competing interests The authors declare …`: a back-matter declaration with its run-in label and a sentence or more. */
+export function isBackMatterDeclaration(text: string): boolean {
+  const t = text.trim();
+  const m = /^(?:Funding|Financial support|Competing interests?|Conflicts? of interests?|Declaration of (?:competing )?interests?|Data availability(?: statement)?|Availability of data and materials|Authors?[’']?\s*contributions?(?: statement)?|Ethics approval(?: and consent to participate)?|Ethical approval|Consent for publication|Consent to participate)[:.]?\s*/i.exec(t);
+  if (!m) return false;
+  // (Glued to the label, `Author contributionsNourhan …`, the text starts in a capital.)
+  if (/^\p{L}/u.test(t.slice(m[0].length)) && !/\s|[:.]$/.test(m[0]) && !/^\p{Lu}/u.test(t.slice(m[0].length))) return false;
+  const rest = t.slice(m[0].length);
+  return rest.split(/\s+/).filter(Boolean).length >= 10 && /[.!?]/.test(rest);
+}
+
 /** `7 / 30`: the page's own number over the page total. */
 export function isPageCounter(text: string, page: number): boolean {
   const t = text.trim();
@@ -4733,6 +4744,22 @@ export function resolveCanonicalDocument(input: {
       page: node.pageStart,
       bbox: node.boundingBoxes[0],
       reason: "page counter of the page and the page total",
+    }],
+  });
+  // A back-matter declaration set under its run-in label (`Competing interests The authors declare …`, `Funding This
+  // project was funded by …`, `Data availability Data are available upon …`) is the paper's own text, not a footnote.
+  const lastPage = Math.max(1, ...nodes.map((node) => node.pageEnd));
+  nodes = nodes.map((node) => node.role !== "footnote" || !isBackMatterDeclaration(node.text ?? "") ||
+    node.pageStart <= 2 || node.pageStart < lastPage * 0.5 ? node : {
+    ...node,
+    role: "paragraph" as const,
+    evidence: [...node.evidence, {
+      source: "generic-heuristic" as const,
+      label: "back-matter-declaration",
+      confidence: 0.8,
+      page: node.pageStart,
+      bbox: node.boundingBoxes[0],
+      reason: "back-matter declaration under its run-in label",
     }],
   });
   // Several promotion paths can make a display-math or chart fragment a heading

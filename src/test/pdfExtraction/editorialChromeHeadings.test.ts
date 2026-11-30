@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoteEditorialChromeHeadings, isArticleHistoryChrome, isPageCounter, isNumberedLineInSentence, isProseRowAsHeading } from "../../services/pdfExtraction/resolver/documentResolver";
+import { demoteEditorialChromeHeadings, isArticleHistoryChrome, isBackMatterDeclaration, isPageCounter, isNumberedLineInSentence, isProseRowAsHeading } from "../../services/pdfExtraction/resolver/documentResolver";
 import type { CanonicalNode } from "../../services/pdfExtraction/canonical/types";
 
 function heading(text: string, page = 2): CanonicalNode {
@@ -380,6 +380,16 @@ describe("isNumberedLineInSentence", () => {
   it("keeps a title after a truncated paragraph or a finished one", () => {
     expect(isNumberedLineInSentence(node("heading", "5.1 Positioning within yoga mental health literature"), node("paragraph", "were collected from interviews and participant feedback"), node("paragraph", "Rather than asserting"))).toBe(false);
     expect(isNumberedLineInSentence(node("heading", "2 (11.8%) reported thyroid medication"), node("paragraph", "The sample was described in full detail above."), undefined)).toBe(false);
+  });
+});
+
+describe("isBackMatterDeclaration", () => {
+  it("reads a run-in back-matter label with its sentences", () => {
+    expect(isBackMatterDeclaration("Competing interests The authors declare that they have no known competing financial interests or personal relationships.")).toBe(true);
+    expect(isBackMatterDeclaration("Author contributionsNourhan Helmy (N.H.) contributed to investigation, methodology, and writing of the original draft.")).toBe(true);
+    expect(isBackMatterDeclaration("Funding: None.")).toBe(false);
+    expect(isBackMatterDeclaration("Fundings were distributed among the partners of the consortium in equal shares across the years.")).toBe(false);
+    expect(isBackMatterDeclaration("1 Department of Psychology, University of Vienna, Vienna, Austria; and the Funding agency of the state.")).toBe(false);
   });
 });
 
