@@ -9,6 +9,7 @@ import { registerCitationDropTarget } from "./citationDrag";
 import { createPortal } from "react-dom";
 import { slashCommands, useSlashMenu } from "./slashCommands";
 import styles from "./NoteRichEditor.module.css";
+import { isImeComposing } from "../../utils/ime";
 
 let shared: NoteMarkdown | null = null;
 const noteMarkdown = () => (shared ??= new NoteMarkdown());
@@ -56,6 +57,11 @@ export function NoteRichEditor({ markdown, capabilities, onChange, onReady, onOp
     shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: { class: styles.prose, "aria-label": "ノート本文", spellcheck: "false" },
+      handleDOMEvents: {
+        // WebKit sends the Enter that confirms an IME candidate after compositionend, so
+        // ProseMirror no longer sees a composition and splits the block. Skip that keydown.
+        keydown: (_view, event) => isImeComposing(event),
+      },
       handleClick: (_view, _pos, event) => {
         const anchor = (event.target as HTMLElement | null)?.closest?.("a[href]");
         const href = anchor?.getAttribute("href");
@@ -166,7 +172,7 @@ function Toolbar({ editor, capabilities }: { editor: Editor; capabilities: NoteC
           aria-label="リンク先の URL"
           onChange={(event) => setLinkDraft(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) applyLink(linkDraft);
+            if (event.key === "Enter" && !isImeComposing(event)) applyLink(linkDraft);
             if (event.key === "Escape") {
               setLinkDraft(null);
               editor.commands.focus();

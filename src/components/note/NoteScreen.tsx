@@ -13,6 +13,7 @@ import { resolveNote } from "../../services/notes/noteService";
 import { useNoteStore } from "../../stores/noteStore";
 import { useNoteDocument } from "./useNoteDocument";
 import styles from "./NoteScreen.module.css";
+import { isImeComposing } from "../../utils/ime";
 
 // The editor (Tiptap / ProseMirror) loads with the first note opened, not with the app.
 const NoteRichEditor = lazy(() => import("./NoteRichEditor").then((m) => ({ default: m.NoteRichEditor })));
@@ -93,7 +94,7 @@ function NoteEditor({ noteId }: { noteId: string }) {
             onChange={(event) => setTitleDraft(event.target.value)}
             onBlur={() => void commitTitle()}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+              if (event.key === "Enter" && !isImeComposing(event)) event.currentTarget.blur();
               if (event.key === "Escape") {
                 cancelTitleRef.current = true;
                 event.currentTarget.blur();

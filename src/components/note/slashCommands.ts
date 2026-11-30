@@ -1,3 +1,4 @@
+import { isImeComposing } from "../../utils/ime";
 import { Extension, type Editor, type Range } from "@tiptap/core";
 import Suggestion from "@tiptap/suggestion";
 import { PluginKey } from "@tiptap/pm/state";
@@ -87,7 +88,7 @@ export function slashCommands(opts: { tables: boolean }) {
                 useSlashMenu.setState({ index: (state.index + step + state.items.length) % state.items.length });
                 return true;
               }
-              if (event.key === "Enter" && !event.isComposing) {
+              if (event.key === "Enter" && !isImeComposing(event)) {
                 const item = state.items[state.index];
                 if (item) state.choose?.(item);
                 return true;
