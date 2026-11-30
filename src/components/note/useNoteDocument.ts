@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { registerNoteFlusher, resolveNote } from "../../services/notes/noteService";
+import { onNotesChanged, registerNoteFlusher, resolveNote } from "../../services/notes/noteService";
 import type { NoteContent, NoteId } from "../../services/notes/types";
 
 export const NOTE_SAVE_DELAY_MS = 800;
@@ -92,6 +92,44 @@ export function useNoteDocument(noteId: NoteId) {
   }, [noteId, save]);
 
   useEffect(() => registerNoteFlusher(save), [save]);
+
+  // Changed outside Versio: reload when there are no unsaved edits, else show the conflict now
+  // (our own writes come back with the revision we already hold and are ignored).
+  useEffect(
+    () =>
+      onNotesChanged((ids) => {
+        if (!ids.has(noteId)) return;
+        void (async () => {
+          await savingRef.current;
+          try {
+            const { provider, ref } = resolveNote(noteId);
+            const content = await provider.read(ref);
+            if (content?.revision === revisionRef.current) return;
+            const theirs = content ?? { markdown: "", revision: "" };
+            if (pendingRef.current == null && !conflictRef.current) {
+              if (!content) {
+                // Deleted elsewhere: keep the text on screen and offer to recreate it.
+                conflictRef.current = theirs;
+                return setState((s) => (s.status === "ready" ? { ...s, conflict: theirs } : s));
+              }
+              revisionRef.current = content.revision;
+              textRef.current = content.markdown;
+              setState((s) =>
+                s.status === "ready"
+                  ? { ...s, text: content.markdown, loaded: content.markdown, generation: s.generation + 1, dirty: false }
+                  : s
+              );
+            } else {
+              conflictRef.current = theirs;
+              setState((s) => (s.status === "ready" ? { ...s, conflict: theirs } : s));
+            }
+          } catch {
+            // The next save reports it.
+          }
+        })();
+      }),
+    [noteId]
+  );
 
   const edit = useCallback(
     (text: string) => {

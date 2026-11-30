@@ -6,6 +6,7 @@ mod legacy_data;
 #[cfg(target_os = "macos")]
 mod macos_chrome;
 mod menu;
+mod note_vault;
 mod ocr;
 mod opened_files;
 mod paper_fs;
@@ -60,6 +61,7 @@ pub fn run() {
         .manage(opened_files::OpenedPdfQueue::default())
         .manage(search_index::SearchIndexState::default())
         .manage(translation_cache::TranslationCacheState::default())
+        .manage(note_vault::NoteVaultState::default())
         // Restore window size/position only; other flags (visibility,
         // decorations) would fight the macOS chrome setup.
         .plugin(
@@ -84,6 +86,7 @@ pub fn run() {
             };
             app.handle()
                 .plugin(tauri_plugin_log::Builder::default().level(level).build())?;
+            note_vault::watch_all(app.handle());
 
             #[cfg(target_os = "macos")]
             {
@@ -106,6 +109,14 @@ pub fn run() {
             app_info::reveal_app_data_dir,
             app_info::reveal_translation_log,
             app_reset::reset_app_data,
+            note_vault::note_vault_list,
+            note_vault::note_vault_add,
+            note_vault::note_vault_remove,
+            note_vault::note_vault_list_notes,
+            note_vault::note_vault_read,
+            note_vault::note_vault_write,
+            note_vault::note_vault_rename,
+            note_vault::note_vault_exists,
             updater::install_update,
             plamo::plamo_model_status,
             plamo::download_plamo_model,

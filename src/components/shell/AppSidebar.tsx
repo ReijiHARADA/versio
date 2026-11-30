@@ -33,6 +33,8 @@ import {
 import { setTranslationUiDeferReason } from "../../utils/batchBlockUpdates";
 import { WorkspaceTree } from "./WorkspaceTree";
 import { useNoteStore } from "../../stores/noteStore";
+import { noteProviders } from "../../services/notes/noteService";
+import type { NoteSummary } from "../../services/notes/types";
 import { noteTab, tabForPath, tabPath } from "../../stores/paperTabsStore";
 import { useLibraryCache } from "../../stores/libraryCache";
 import { openInFocusedSplitPane, splitTabPath, useSplitView } from "../../stores/splitViewStore";
@@ -536,6 +538,21 @@ function LibItem({
   );
 }
 
+/** Notes by store; a store label shows only when notes come from more than one. */
+function groupNotes(notes: NoteSummary[]): { providerId: string; label: string | null; notes: NoteSummary[] }[] {
+  const groups = new Map<string, NoteSummary[]>();
+  for (const note of notes) {
+    const providerId = note.id.slice(0, note.id.indexOf(":"));
+    groups.set(providerId, [...(groups.get(providerId) ?? []), note]);
+  }
+  const labels = new Map(noteProviders().map((provider) => [provider.id, provider.label]));
+  return [...groups].map(([providerId, list]) => ({
+    providerId,
+    label: groups.size > 1 ? (labels.get(providerId) ?? null) : null,
+    notes: list,
+  }));
+}
+
 /** Notes from the connected stores (app-local Markdown for now). Opening one works like a paper tab. */
 function NotesSection({ panePath }: { panePath: string }) {
   const notes = useNoteStore((state) => state.notes);
@@ -558,20 +575,23 @@ function NotesSection({ panePath }: { panePath: string }) {
           <Plus size={14} />
         </button>
       </h2>
-      <nav className={styles.nav}>
-        {notes.map((note) => {
-          const to = tabPath(noteTab(note.id));
-          return (
-            <LibItem
-              key={note.id}
-              to={to}
-              panePath={paneTab === noteTab(note.id) ? to : panePath}
-              icon={<Notebook size={16} />}
-              label={note.title}
-            />
-          );
-        })}
-      </nav>
+      {groupNotes(notes).map((group) => (
+        <nav key={group.providerId} className={styles.nav} aria-label={group.label ?? undefined}>
+          {group.label && <div className={styles.noteGroupLabel}>{group.label}</div>}
+          {group.notes.map((note) => {
+            const to = tabPath(noteTab(note.id));
+            return (
+              <LibItem
+                key={note.id}
+                to={to}
+                panePath={paneTab === noteTab(note.id) ? to : panePath}
+                icon={<Notebook size={16} />}
+                label={note.title}
+              />
+            );
+          })}
+        </nav>
+      ))}
     </section>
   );
 }
