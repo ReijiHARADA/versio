@@ -162,7 +162,9 @@ export function MemoPopover({
               onChange={(event) => onNoteChange(event.target.value)}
               onKeyDown={(event) => {
                 if (isImeComposing(event)) return;
-                if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+                // Enter saves; Shift+Enter inserts a newline. The Enter that confirms an IME
+                // candidate is skipped above.
+                if (event.key === "Enter" && !event.shiftKey && !event.altKey) {
                   event.preventDefault();
                   onSave();
                 }
@@ -195,7 +197,7 @@ export function MemoPopover({
               </>
             ) : (
               <>
-                <span className={styles.meta} aria-hidden="true">⌘↩ で保存</span>
+                <span className={styles.meta} aria-hidden="true">↩ で保存・⇧↩ で改行</span>
                 <button
                   type="button"
                   className={styles.ghost}
