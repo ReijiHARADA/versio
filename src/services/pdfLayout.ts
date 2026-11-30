@@ -3753,7 +3753,11 @@ function groupLinesIntoBlocks(
         while (k < lines.length && k <= sourceIndex + 2 && lines[k].page === line.page &&
           lines[k].column === line.column && sameFace(faceOf(lines[k]), face)) k += 1;
         const body = lines[k];
+        // (The heading line before it ran out to the column's edge: a short title such as `3.1 Preliminaries` ended
+        // there, and the bold run-in label below it, `Abstract Meaning Representation (AMR):`, is the paragraph's.)
+        const previous = current[current.length - 1];
         return body?.page === line.page && body.column === line.column &&
+          previous.x + previous.width >= body.x + body.width - baseFont * 4 &&
           Math.abs(body.fontSize - line.fontSize) < 0.3 &&
           [...faceOf(body)].every((name) => !face.has(name));
       })();

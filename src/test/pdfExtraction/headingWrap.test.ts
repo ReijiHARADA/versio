@@ -32,13 +32,19 @@ describe("wrapped section headings", () => {
   it("keeps a body-size numbered heading's wrapped lines in its own face", () => {
     const face = (text: string, y: number, width = 220): ExtractedTextItem => ({ ...line(text, y, 9, width), fontName: "g_d0_f5" });
     const blocks = blocksFor([
-      face("4.1.2.1 Mismatch between existing brain-computer", 200),
-      face("interface books and the demands of the brain-computer", 211),
+      face("4.1.2.1 Mismatch between existing brain-computer", 200, 450),
+      face("interface books and the demands of the brain-computer", 211, 460),
       face("interface curriculum", 222, 90),
     ], 235);
     expect(blocks.find((block) => block.role === "heading")?.text).toBe(
       "4.1.2.1 Mismatch between existing brain-computer interface books and the demands of the brain-computer interface curriculum",
     );
     expect(blocks.find((block) => block.role === "paragraph")?.text.startsWith("the model was trained")).toBe(true);
+  });
+
+  it("leaves a bold run-in label under a short body-size heading to the paragraph", () => {
+    const face = (text: string, y: number, width: number): ExtractedTextItem => ({ ...line(text, y, 9, width), fontName: "g_d0_f5" });
+    const blocks = blocksFor([face("3.1 Preliminaries", 200, 80), face("Abstract Meaning Representation (AMR):", 211, 170)], 222);
+    expect(blocks.find((block) => block.role === "heading")?.text).toBe("3.1 Preliminaries");
   });
 });
