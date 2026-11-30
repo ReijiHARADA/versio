@@ -6866,7 +6866,9 @@ export function stripMarginLineNumbers(pages: ExtractedPage[]): ExtractedPage[] 
   // counting column still marks them when most pages carry one somewhere in a margin.
   const longColumn = (column: ExtractedPage["textItems"]) => column.length >= 15;
   const numberedPages = perPage.filter((columns) => [...columns.values()].some(longColumn)).length;
-  const drifting = numberedPages >= Math.max(3, pages.length * 0.5);
+  // (A submitted manuscript numbers its text pages but not the figure and table pages appended after them: a long
+  // counting column on a third of the pages is enough.)
+  const drifting = numberedPages >= Math.max(3, pages.length * 0.3);
   return pages.map((page, index) => {
     const drop = new Set([...perPage[index]].filter(([key, column]) => recurring(key) || (drifting && longColumn(column)))
       .flatMap(([, column]) => column));

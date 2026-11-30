@@ -41,4 +41,18 @@ describe("stripMarginLineNumbers", () => {
     const out = stripMarginLineNumbers(pages);
     expect(out.every((p) => p.textItems.every((t) => t.text.startsWith("line")))).toBe(true);
   });
+
+  it("drops long line-number columns when only the text pages carry them", () => {
+    const numbered = [0, 1, 2, 3].map((index) => {
+      const items: ExtractedTextItem[] = [];
+      for (let i = 0; i < 20; i += 1) {
+        const n = String(index * 20 + i + 1);
+        items.push(item(n, 40 - n.length * 5, 100 + i * 20, n.length * 5), item(`line ${i} of the running text`, 94, 100 + i * 20, 420));
+      }
+      return page(items, index + 1);
+    });
+    const figures = [5, 6, 7, 8, 9, 10].map((n) => page([item("Figure panel label", 94, 100, 200)], n));
+    const out = stripMarginLineNumbers([...numbered, ...figures]);
+    expect(out[0].textItems.every((t) => t.text.startsWith("line"))).toBe(true);
+  });
 });
