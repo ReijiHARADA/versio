@@ -109,7 +109,7 @@
 .highlight {
   composes: surface from "../../styles/squircle.module.css";
   position: relative;
-  --sq-bg: var(--color-selection-fg)59d;
+  --sq-bg: var(--color-highlight);
   padding: 0 1px; /* spacing-literal-ok: 1px hugs highlighted text */
   --sq-fill: var(--sq-fill-2);
   border-radius: var(--sq-radius-2);
@@ -117,7 +117,7 @@
 
 [data-theme="dark"] .highlight {
   --sq-bg: var(--color-highlight-dark);
-  color: var(--color-selection-fg)59d;
+  color: var(--color-highlight);
 }
 
 .stepButton {

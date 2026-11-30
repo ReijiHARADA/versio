@@ -193,7 +193,7 @@
 /* Highlight */
 .highlight {
   /* squircle-exempt: inline mark wraps across lines; a squircle pseudo-element would paint the whole bounding box */
-  background-color: var(--color-selection-fg)59d;
+  background-color: var(--color-highlight);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   border-radius: 3px;
@@ -209,18 +209,18 @@
 
 [data-theme="dark"] .highlight {
   background-color: var(--color-highlight-dark);
-  color: var(--color-selection-fg)59d;
+  color: var(--color-highlight);
 }
 
 [data-theme="dark"] .highlight[data-search-current] {
   background-color: #e65100; /* color-literal-ok: annotation marker fill */
-  color: var(--color-selection-fg)8e1;
+  color: #fff8e1; /* color-literal-ok: current search hit text on dark fill */
   box-shadow: 0 0 0 2px var(--color-highlight-border);
 }
 
 .annotationMark {
   /* squircle-exempt: inline mark wraps across lines; a squircle pseudo-element would paint the whole bounding box */
-  background-color: var(--color-selection-fg)59d;
+  background-color: var(--color-highlight);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   border-radius: 3px;
@@ -233,9 +233,10 @@
   background-color: #ffe066; /* color-literal-ok: annotation highlight */
 }
 
+/* The selection the memo is being written for: looks like the text selection it replaced. */
 .draftMark {
   /* squircle-exempt: inline mark wraps across lines; a squircle pseudo-element would paint the whole bounding box */
-  background-color: var(--color-selection-fg)59d;
+  background-color: var(--color-accent-light);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   border-radius: 3px;
@@ -244,7 +245,7 @@
 
 [data-theme="dark"] .annotationMark {
   background-color: var(--color-highlight-dark);
-  color: var(--color-selection-fg)59d;
+  color: var(--color-highlight);
 }
 
 [data-theme="dark"] .annotationMark:hover,
@@ -253,8 +254,7 @@
 }
 
 [data-theme="dark"] .draftMark {
-  background-color: var(--color-highlight-dark);
-  color: var(--color-selection-fg)59d;
+  background-color: var(--color-accent-light);
 }
 
 .citation {
