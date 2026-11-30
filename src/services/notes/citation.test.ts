@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { citationContent, citationLink, citedPaperIds, inTextCitation, parseCitationLink, type NoteCitation } from "./citation";
+import { citationBlocks, citationContent, citationLink, citedPaperIds, inTextCitation, parseCitationLink, type NoteCitation } from "./citation";
 import { NoteMarkdown } from "./markdown/noteMarkdown";
 
 const base: NoteCitation = {
@@ -42,6 +42,24 @@ describe("note citations", () => {
     const md = new NoteMarkdown().serialize({ type: "doc", content: [citationContent({ ...base, text: base.original!, doi: null, page: null })] });
     expect(md).not.toContain("原文");
     expect(md).toContain("> — Vaswani et al. (2017) [Versio で開く]");
+  });
+});
+
+describe("figure citations", () => {
+  const figure: NoteCitation = { ...base, kind: "figure", text: "図 1: 構造", original: null, image: "assets/fig1.png" };
+
+  it("put the saved image above the quote, as a Markdown image Obsidian reads", () => {
+    const md = new NoteMarkdown().serialize({ type: "doc", content: citationBlocks(figure, { imageSrc: "attachments/Vaswani%20et%20al.%20(2017)%20図1.png" }) });
+    expect(md.split("\n")[0]).toBe("![図 1: 構造](attachments/Vaswani%20et%20al.%20(2017)%20図1.png)");
+    expect(md).toContain("> 図 1: 構造");
+    expect(new NoteMarkdown().parse(md).content?.[0]).toMatchObject({ type: "image", attrs: { src: "attachments/Vaswani%20et%20al.%20(2017)%20図1.png" } });
+  });
+
+  it("write a table without an image as a Markdown table when the store has tables", () => {
+    const table: NoteCitation = { ...figure, image: null, tableRows: [["Model", "BLEU"], ["Base", "27.3"], ["Big"]] };
+    const md = new NoteMarkdown().serialize({ type: "doc", content: citationBlocks(table, { tables: true }) });
+    expect(md).toMatch(/^\| Model\s*\| BLEU\s*\|\n\|[-| ]+\|\n\| Base\s*\| 27\.3\s*\|\n\| Big\s*\|\s*\|/);
+    expect(citationBlocks(table, { tables: false }).map((b) => b.type)).toEqual(["blockquote"]);
   });
 });
 

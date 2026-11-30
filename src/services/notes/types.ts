@@ -39,6 +39,13 @@ export interface NoteProvider {
   create(title: string): Promise<NoteSummary>;
   /** Present when `capabilities.rename`. Returns the note under its new id. */
   rename?(ref: string, title: string): Promise<NoteSummary>;
+  /**
+   * Present when `capabilities.images`. Stores image bytes for the note and returns the `src` to
+   * write in its Markdown (relative to the note, or a store-specific reference).
+   */
+  saveImage?(ref: string, fileName: string, bytes: Uint8Array): Promise<string>;
+  /** Bytes behind an image `src` in the note, for stores whose images the webview cannot load directly. */
+  readImage?(ref: string, src: string): Promise<Uint8Array | null>;
   /** Moves the note to its store's trash (recoverable there). */
   remove?(ref: string): Promise<void>;
 }

@@ -14,6 +14,10 @@ export type NoteCitation = {
   /** Source-language text of the block when `text` is a translation of it. */
   original: string | null;
   page: number | null;
+  /** The figure / table image inside the paper package (`assets/…`), copied into the note's store. */
+  image?: string | null;
+  /** Cell text of a table that has no image, written as a table when the store supports one. */
+  tableRows?: string[][] | null;
   title: string;
   authors: string[];
   year: number | null;
@@ -82,6 +86,38 @@ export function citationContent(c: NoteCitation): JSONContent {
   }
   paragraphs.push({ type: "paragraph", content: source });
   return { type: "blockquote", content: paragraphs };
+}
+
+function cell(value: string, header: boolean): JSONContent {
+  const content = value.trim() ? [text(value.trim().replace(/\s*\n\s*/g, " "))] : [];
+  return { type: header ? "tableHeader" : "tableCell", content: [{ type: "paragraph", content }] };
+}
+
+function tableContent(rows: string[][]): JSONContent | null {
+  const width = Math.max(0, ...rows.map((row) => row.length));
+  if (rows.length === 0 || width === 0) return null;
+  return {
+    type: "table",
+    content: rows.map((row, r) => ({
+      type: "tableRow",
+      content: Array.from({ length: width }, (_, c) => cell(row[c] ?? "", r === 0)),
+    })),
+  };
+}
+
+/**
+ * Everything a citation inserts: the figure image (once the store saved it as `imageSrc`) or the
+ * table's cells, then the quote with its source.
+ */
+export function citationBlocks(c: NoteCitation, options: { imageSrc?: string | null; tables?: boolean } = {}): JSONContent[] {
+  const blocks: JSONContent[] = [];
+  if (options.imageSrc) blocks.push({ type: "image", attrs: { src: options.imageSrc, alt: c.text.trim().slice(0, 200) } });
+  else if (options.tables && c.tableRows) {
+    const table = tableContent(c.tableRows);
+    if (table) blocks.push(table);
+  }
+  blocks.push(citationContent(c));
+  return blocks;
 }
 
 const SENTENCE_RE = /[^。！？!?.]+(?:[。！？!?]+|\.(?=\s|$))?\s*/g;

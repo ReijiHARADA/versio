@@ -18,7 +18,7 @@ import {
   createBlockUpdateBatcher,
   setTranslationUiScrollPaused,
 } from "../../utils/batchBlockUpdates";
-import type { PaperBlock, Section } from "../../types/paper";
+import type { FigureMetadata, PaperBlock, Section, TableMetadata } from "../../types/paper";
 import { upsertBlock } from "../../utils/mergePaperData";
 import { displayPaperTitle } from "../../services/translation/quality";
 import { useProjectStore } from "../../stores/projectStore";
@@ -57,6 +57,27 @@ import { correspondingOriginal, type NoteCitation } from "../../services/notes/c
 import { useReaderJump } from "../../stores/readerJumpStore";
 
 const EMPTY_BLOCKS: PaperBlock[] = [];
+
+/** The caption as the Reader shows it ("Figure 2 …"), instead of the block text that can carry table cells. */
+function figureCaption(block: PaperBlock): { text: string; original: string | null } | null {
+  const meta = (block.metadata ?? {}) as Partial<FigureMetadata & TableMetadata>;
+  const label = String(meta.figureNumber ?? meta.tableNumber ?? "").trim();
+  const ja = meta.captionTranslated?.trim();
+  const en = meta.captionOriginal?.trim();
+  const join = (caption: string) => (label && !caption.startsWith(label) ? `${label} ${caption}` : caption);
+  if (!ja && !en) return null;
+  return { text: join(ja || en!), original: ja && en ? join(en) : null };
+}
+
+/** The picture (or, for a table without one, the cells) a figure citation carries into a note. */
+function figureSource(block: PaperBlock): { image: string | null; tableRows: string[][] | null } {
+  const meta = (block.metadata ?? {}) as Partial<FigureMetadata & TableMetadata>;
+  const image = typeof meta.imageUrl === "string" && meta.imageUrl && !/^https?:/.test(meta.imageUrl) ? meta.imageUrl : null;
+  const rows = !image && block.type === "table" && Array.isArray(meta.tableRows)
+    ? meta.tableRows.filter((row) => Array.isArray(row) && row.length > 0).map((row) => row.map((c) => c?.text ?? ""))
+    : [];
+  return { image, tableRows: rows.length ? rows : null };
+}
 const EMPTY_SECTIONS: Section[] = [];
 
 function placeInspector(panel: ReactNode, slot: HTMLElement | null): ReactNode {
@@ -207,6 +228,8 @@ export function ReaderScreen({ paperId: paneId, onClosePane }: ReaderScreenProps
               : block.original
             : null,
         page: block.pageStart || null,
+        ...(grab.kind === "figure" ? figureSource(block) : {}),
+        ...(grab.kind === "figure" ? figureCaption(block) : {}),
         title: paper.titleOriginal ?? paper.titleTranslated ?? "",
         authors: paper.authors ?? [],
         year: paper.year ?? null,

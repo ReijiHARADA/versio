@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { Placeholder } from "@tiptap/extensions";
-import { noteExtensions } from "../../services/notes/markdown/extensions";
+import { noteExtensions, type NoteImageResolver } from "../../services/notes/markdown/extensions";
 import { NoteMarkdown } from "../../services/notes/markdown/noteMarkdown";
 import type { NoteCapabilities } from "../../services/notes/types";
-import { citationContent } from "../../services/notes/citation";
+import { citationBlocks, type NoteCitation } from "../../services/notes/citation";
 import { registerCitationDropTarget } from "./citationDrag";
 import { createPortal } from "react-dom";
 import { slashCommands, useSlashMenu } from "./slashCommands";
@@ -21,6 +21,10 @@ type Props = {
   onReady?: (editor: Editor | null) => void;
   /** A link in the note was clicked (⌘-click for web links, any click for `versio://` links). */
   onOpenLink?: (href: string) => void;
+  /** What an image `src` in the note shows as (store paths, Notion uploads). */
+  resolveImage?: NoteImageResolver;
+  /** Copies a dropped figure's image into the note's store; returns the `src` to insert, or null. */
+  saveCitationImage?: (citation: NoteCitation) => Promise<string | null>;
 };
 
 /**
@@ -28,7 +32,11 @@ type Props = {
  * (`# `, `- `, `> `, `**bold**`, `[ ] `, ``` ``` ```) come from the extensions. Mounted once per
  * loaded version of the note: a reload remounts it instead of patching content under the cursor.
  */
-export function NoteRichEditor({ markdown, capabilities, onChange, onReady, onOpenLink }: Props) {
+export function NoteRichEditor({ markdown, capabilities, onChange, onReady, onOpenLink, resolveImage, saveCitationImage }: Props) {
+  const saveImageRef = useRef(saveCitationImage);
+  saveImageRef.current = saveCitationImage;
+  const tablesRef = useRef(capabilities.tables);
+  tablesRef.current = capabilities.tables;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onOpenLinkRef = useRef(onOpenLink);
@@ -39,7 +47,7 @@ export function NoteRichEditor({ markdown, capabilities, onChange, onReady, onOp
   const initial = useMemo(() => noteMarkdown().parse(markdown), [markdown]);
   const editor = useEditor({
     extensions: [
-      ...noteExtensions(),
+      ...noteExtensions({ resolveImage }),
       slashCommands({ tables: capabilities.tables }),
       Placeholder.configure({ placeholder: "「/」でブロックを追加（見出し・リスト・コールアウト・区切り線…）" }),
     ],
@@ -90,11 +98,24 @@ export function NoteRichEditor({ markdown, capabilities, onChange, onReady, onOp
       drop: (citation, _x, y) => {
         setDropY(null);
         const { pos } = landing(y);
-        editor
-          .chain()
-          .insertContentAt(pos, [citationContent(citation), { type: "paragraph" }])
-          .focus()
-          .run();
+        void (async () => {
+          let imageSrc: string | null = null;
+          if (citation.image && saveImageRef.current) {
+            imageSrc = await saveImageRef.current(citation).catch((error: unknown) => {
+              console.warn("[notes] figure image not saved", error);
+              return null;
+            });
+          }
+          if (editor.isDestroyed) return;
+          editor
+            .chain()
+            .insertContentAt(Math.min(pos, editor.state.doc.content.size), [
+              ...citationBlocks(citation, { imageSrc, tables: tablesRef.current }),
+              { type: "paragraph" },
+            ])
+            .focus()
+            .run();
+        })();
       },
     });
   }, [editor]);

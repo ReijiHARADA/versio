@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryFileSystem } from "../../data/fs/memoryFs";
-import { createLocalNoteProvider, fileNameForTitle, titleFromRef } from "./localProvider";
+import { createLocalNoteProvider, fileNameForTitle, localImagePath, titleFromRef } from "./localProvider";
 
 const setup = () => {
   const fs = createMemoryFileSystem();
@@ -74,5 +74,22 @@ describe("local note remove", () => {
     await provider.remove!(note.id.slice("local:".length));
     expect(await provider.list()).toEqual([]);
     expect((await fs.list("notes/.trash")).some((p) => p.endsWith("-消すノート.md"))).toBe(true);
+  });
+
+  it("keeps images in notes/assets and links them relative to the note", async () => {
+    const { fs, provider } = setup();
+    const bytes = new Uint8Array([1, 2, 3]);
+    const src = await provider.saveImage!("研究メモ.md", "Smith (2023) Fig 1.png", bytes);
+    expect(src).toBe("assets/Smith%20%282023%29%20Fig%201.png");
+    expect(await fs.readBytes("notes/assets/Smith (2023) Fig 1.png")).toEqual(bytes);
+    expect(await provider.saveImage!("sub/a.md", "Smith (2023) Fig 1.png", bytes)).toBe("../assets/Smith%20%282023%29%20Fig%201%202.png");
+    expect(await provider.readImage!("研究メモ.md", src)).toEqual(bytes);
+  });
+
+  it("never reads images outside notes/", () => {
+    expect(localImagePath("a.md", "../library.sqlite")).toBeNull();
+    expect(localImagePath("a.md", "../x.png")).toBeNull();
+    expect(localImagePath("a.md", ".trash/x.png")).toBeNull();
+    expect(localImagePath("sub/a.md", "../assets/x.png")).toBe("notes/assets/x.png");
   });
 });

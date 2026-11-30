@@ -1,4 +1,5 @@
 import { fileNameForTitle, freeNoteRef, titleFromRef } from "./localProvider";
+import { bytesToBase64, pathToSrc, srcToPath } from "./noteImages";
 import type { NoteContent, NoteProvider, NoteSummary } from "./types";
 
 /** A folder of Markdown the user registered in Settings (an Obsidian vault or any notes folder). */
@@ -42,6 +43,19 @@ export function createVaultNoteProvider(vault: NoteVault, invoke: Invoke): NoteP
       const result = await invoke<WriteOutcome>("note_vault_write", { ...args(path), markdown: "", baseRevision: null });
       if (result.kind !== "ok") throw new Error("ノートを作成できませんでした");
       return summary(path);
+    },
+    async saveImage(path, fileName, bytes) {
+      const src = await invoke<string>("note_vault_save_image", {
+        vaultId: vault.id,
+        notePath: path,
+        fileName,
+        data: bytesToBase64(bytes),
+      });
+      return pathToSrc(src);
+    },
+    async readImage(path, src) {
+      const data = await invoke<ArrayBuffer>("note_vault_read_image", { vaultId: vault.id, notePath: path, src: srcToPath(src) });
+      return new Uint8Array(data);
     },
     remove: (path) => invoke("note_vault_trash", args(path)),
     async rename(path, title) {
