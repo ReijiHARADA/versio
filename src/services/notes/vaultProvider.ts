@@ -43,6 +43,7 @@ export function createVaultNoteProvider(vault: NoteVault, invoke: Invoke): NoteP
       if (result.kind !== "ok") throw new Error("ノートを作成できませんでした");
       return summary(path);
     },
+    remove: (path) => invoke("note_vault_trash", args(path)),
     async rename(path, title) {
       const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
       if (dir + fileNameForTitle(title) === path) return summary(path);

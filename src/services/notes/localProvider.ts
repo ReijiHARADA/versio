@@ -74,6 +74,12 @@ export function createLocalNoteProvider(getFs: () => Promise<FileSystem>): NoteP
       await fs.writeText(path(ref), "");
       return summary(ref);
     },
+    async remove(ref) {
+      const fs = await getFs();
+      const name = ref.slice(ref.lastIndexOf("/") + 1);
+      // A hidden folder the list skips; nothing is deleted outright.
+      await fs.rename(path(ref), `${DIR}.trash/${Date.now()}-${name}`);
+    },
     async rename(ref, title) {
       const fs = await getFs();
       path(ref);

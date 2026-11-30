@@ -1,4 +1,4 @@
-import { Extension, InputRule, Node, type AnyExtension } from "@tiptap/core";
+import { Extension, InputRule, Node, type AnyExtension, type JSONContent } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit } from "@tiptap/extension-table";
@@ -90,13 +90,113 @@ export const RawInline = Node.create({
   },
 });
 
+const CALLOUT_HEAD = /^ {0,3}> ?\[!([A-Za-z][\w-]*)\][+-]?[ \t]*(.*)$/;
+
+/** Labels for the common Obsidian / GitHub callout types. */
+export const CALLOUT_LABELS: Record<string, string> = {
+  note: "メモ",
+  info: "情報",
+  tip: "ヒント",
+  important: "重要",
+  warning: "注意",
+  caution: "警告",
+  question: "質問",
+  quote: "引用",
+  summary: "要約",
+  example: "例",
+};
+
+/**
+ * Callout box (Notion's callout, Obsidian's `> [!note] Title`). Its body is ordinary blocks; in
+ * Markdown it is a blockquote whose first line names the type.
+ */
+export const Callout = Node.create({
+  name: "callout",
+  group: "block",
+  content: "block+",
+  defining: true,
+  addAttributes() {
+    return { type: { default: "note", rendered: false }, title: { default: "", rendered: false } };
+  },
+  parseHTML() {
+    return [
+      {
+        tag: "div[data-callout]",
+        contentElement: "div[data-callout-body]",
+        getAttrs: (el) => ({ type: (el as HTMLElement).dataset.callout || "note", title: (el as HTMLElement).dataset.calloutTitle || "" }),
+      },
+    ];
+  },
+  renderHTML({ node }) {
+    const type = String(node.attrs.type).toLowerCase();
+    const label = node.attrs.title || CALLOUT_LABELS[type] || type;
+    return [
+      "div",
+      { "data-callout": type, "data-callout-title": node.attrs.title },
+      ["div", { "data-callout-head": "", contenteditable: "false" }, label],
+      ["div", { "data-callout-body": "" }, 0],
+    ];
+  },
+  parseMarkdown(token, helpers) {
+    const t = token as unknown as { calloutType: string; title: string; tokens?: unknown[] };
+    const children = (helpers.parseBlockChildren ?? helpers.parseChildren)((t.tokens ?? []) as never[]);
+    return helpers.createNode("callout", { type: t.calloutType, title: t.title }, children.length ? children : [helpers.createNode("paragraph")]);
+  },
+  renderMarkdown(node, h) {
+    const head = `> [!${node.attrs?.type ?? "note"}]${node.attrs?.title ? ` ${node.attrs.title}` : ""}`;
+    const body = (node.content ?? [])
+      .map((child: JSONContent, index: number) =>
+        (h.renderChild?.(child, index) ?? h.renderChildren([child]))
+          .split("\n")
+          .map((line: string) => (line.trim() === "" ? ">" : `> ${line}`))
+          .join("\n")
+      )
+      .join("\n>\n");
+    return body.replace(/^> ?$/, "") ? `${head}\n${body}` : head;
+  },
+  markdownTokenizer: {
+    name: "callout",
+    level: "block",
+    start(src: string) {
+      const match = /^ {0,3}> ?\[!/m.exec(src);
+      return match ? match.index : -1;
+    },
+    tokenize(src, _tokens, lexer) {
+      const block = /^(?: {0,3}>[^\n]*(?:\n|$))+/.exec(src);
+      if (!block) return;
+      const lines = block[0].replace(/\n$/, "").split("\n");
+      const head = CALLOUT_HEAD.exec(lines[0]);
+      if (!head) return;
+      const inner = lines
+        .slice(1)
+        .map((line) => line.replace(/^ {0,3}> ?/, ""))
+        .join("\n");
+      return { type: "callout", raw: block[0], calloutType: head[1].toLowerCase(), title: head[2].trim(), tokens: lexer.blockTokens(inner) };
+    },
+  },
+  addCommands() {
+    return {
+      toggleCallout:
+        (type = "note") =>
+        ({ commands, editor }) =>
+          editor.isActive(this.name) ? commands.lift(this.name) : commands.wrapIn(this.name, { type }),
+    };
+  },
+});
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    callout: { toggleCallout: (type?: string) => ReturnType };
+  }
+}
+
 /** Top-level blocks remember the Markdown they came from, so unedited blocks are written back verbatim. */
 const SourceAttrs = Extension.create({
   name: "noteSource",
   addGlobalAttributes() {
     return [
       {
-        types: ["paragraph", "heading", "blockquote", "bulletList", "orderedList", "taskList", "codeBlock", "table", "horizontalRule", "image"],
+        types: ["paragraph", "heading", "blockquote", "callout", "bulletList", "orderedList", "taskList", "codeBlock", "table", "horizontalRule", "image"],
         attributes: {
           srcMd: { default: null, rendered: false, keepOnSplit: false },
           srcNorm: { default: null, rendered: false, keepOnSplit: false },
@@ -118,6 +218,7 @@ export function noteExtensions(): AnyExtension[] {
     TaskItem.configure({ nested: true }),
     TableKit.configure({ table: { resizable: false } }),
     Image,
+    Callout,
     RawBlock,
     RawInline,
     SourceAttrs,

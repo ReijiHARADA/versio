@@ -65,3 +65,14 @@ describe("local note rename", () => {
     expect(await provider.rename!("既存 2.md", "既存 2")).toEqual(renamed);
   });
 });
+
+describe("local note remove", () => {
+  it("moves the file into the hidden trash folder", async () => {
+    const fs = createMemoryFileSystem();
+    const provider = createLocalNoteProvider(async () => fs);
+    const note = await provider.create("消すノート");
+    await provider.remove!(note.id.slice("local:".length));
+    expect(await provider.list()).toEqual([]);
+    expect((await fs.list("notes/.trash")).some((p) => p.endsWith("-消すノート.md"))).toBe(true);
+  });
+});

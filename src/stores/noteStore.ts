@@ -14,6 +14,8 @@ type NoteState = {
   createNote: (title?: string) => Promise<NoteSummary>;
   /** Renames the note in its store and moves its tabs to the new id. Returns the new id. */
   renameNote: (id: NoteId, title: string) => Promise<NoteId>;
+  /** Moves the note to its store's trash and closes its tabs. */
+  removeNote: (id: NoteId) => Promise<void>;
 };
 
 export const useNoteStore = create<NoteState>()((set, get) => ({
@@ -30,6 +32,14 @@ export const useNoteStore = create<NoteState>()((set, get) => ({
     const note = await provider.create(title);
     set({ notes: [...get().notes.filter((n) => n.id !== note.id), note] });
     return note;
+  },
+  removeNote: async (id) => {
+    const { provider, ref } = resolveNote(id);
+    if (!provider.remove) throw new Error("この保存先のノートは削除できません");
+    await provider.remove(ref);
+    set({ notes: get().notes.filter((n) => n.id !== id) });
+    usePaperTabs.getState().closeTab(noteTab(id));
+    useSplitView.getState().removeLeftTab(noteTab(id));
   },
   renameNote: async (id, title) => {
     const { provider, ref } = resolveNote(id);

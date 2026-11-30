@@ -384,6 +384,28 @@ pub fn note_vault_exists(app: AppHandle, vault_id: String, path: String) -> Resu
     Ok(resolve(&root, &path)?.exists())
 }
 
+/// Moves a note to the macOS Trash (recoverable in Finder). Other platforms delete it.
+#[tauri::command]
+pub fn note_vault_trash(app: AppHandle, vault_id: String, path: String) -> Result<(), String> {
+    let root = vault_root(&app, &vault_id)?;
+    let target = resolve(&root, &path)?;
+    if !target.is_file() {
+        return Err("ノートが見つかりません".into());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_foundation::{NSFileManager, NSString, NSURL};
+        let url = NSURL::fileURLWithPath(&NSString::from_str(&target.to_string_lossy()));
+        NSFileManager::defaultManager()
+            .trashItemAtURL_resultingItemURL_error(&url, None)
+            .map_err(|e| e.localizedDescription().to_string())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        fs::remove_file(target).map_err(|e| e.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

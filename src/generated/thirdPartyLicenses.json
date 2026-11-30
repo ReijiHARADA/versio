@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T04:15:51.595Z",
+  "generatedAt": "2026-11-30T08:52:17.267Z",
   "generatorVersion": 2,
   "inclusionPolicy": {
     "distributedOnly": true,
@@ -478,6 +478,17 @@
     {
       "id": "npm:@tiptap/starter-kit@3.33.0",
       "name": "@tiptap/starter-kit",
+      "version": "3.33.0",
+      "ecosystem": "npm",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2025, Tiptap GmbH",
+      "textKey": "c96e5ecb55ac593157ad1d21d1f44a611187f494a0f04c235a1ae692c88d6ba9",
+      "noticeKey": null,
+      "status": "ok"
+    },
+    {
+      "id": "npm:@tiptap/suggestion@3.33.0",
+      "name": "@tiptap/suggestion",
       "version": "3.33.0",
       "ecosystem": "npm",
       "license": "MIT",
@@ -4273,16 +4284,16 @@
   },
   "warnings": [],
   "summary": {
-    "total": 368,
+    "total": 369,
     "byEcosystem": {
       "app": 1,
       "asset": 7,
       "model": 1,
-      "npm": 68,
+      "npm": 69,
       "rust": 291
     },
     "byStatus": {
-      "ok": 335,
+      "ok": 336,
       "partial": 33
     },
     "uniqueTexts": 165,

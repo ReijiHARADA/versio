@@ -54,7 +54,7 @@ describe("NoteMarkdown", () => {
 
   it("keeps unsupported blocks as raw source", () => {
     const types = md.parse(OBSIDIAN).content!.filter((n) => n.type === "rawBlock").map((n) => n.attrs!.text.split("\n")[0]);
-    expect(types).toEqual(["---", "> [!note] Callout", '<div class="x">html</div>', "$$", "[^1]: 脚注"]);
+    expect(types).toEqual(["---", '<div class="x">html</div>', "$$", "[^1]: 脚注"]);
   });
 
   it("renders new content as Markdown", () => {
@@ -72,5 +72,15 @@ describe("NoteMarkdown", () => {
     const doc = md.parse("");
     expect(doc.content).toEqual([{ type: "paragraph" }]);
     expect(md.serialize(doc)).toBe("");
+  });
+
+  it("reads Obsidian callouts as editable callouts and writes them back", () => {
+    const doc = md.parse("> [!warning] 締切\n> 本文\n> 二行目\n");
+    expect(doc.content![0]).toMatchObject({ type: "callout", attrs: { type: "warning", title: "締切" } });
+    doc.content![0].content![0].content!.push({ type: "text", text: "追記" });
+    expect(md.serialize(doc)).toBe("> [!warning] 締切\n> 本文\n> 二行目追記\n");
+    expect(
+      md.serialize({ type: "doc", content: [{ type: "callout", attrs: { type: "tip", title: "" }, content: [{ type: "paragraph", content: [{ type: "text", text: "ヒント" }] }] }] })
+    ).toBe("> [!tip]\n> ヒント\n");
   });
 });

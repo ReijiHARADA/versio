@@ -16,7 +16,6 @@ type Token = { type: string; raw: string; text?: string };
 function isRawToken(token: Token): boolean {
   if (token.type === "html" || token.type === "def") return true;
   const raw = token.raw.trimStart();
-  if (token.type === "blockquote" && /^>\s*\[![^\]]+\]/.test(raw)) return true; // Obsidian callout
   if (token.type === "paragraph" && (/^\$\$/.test(raw) || /^\[\^[^\]]+\]:/.test(raw))) return true; // math, footnote def
   return false;
 }

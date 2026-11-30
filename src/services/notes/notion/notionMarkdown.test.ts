@@ -36,7 +36,7 @@ describe("Notion page as Markdown", () => {
   it("renders supported blocks and keeps the rest as placeholders", () => {
     expect(md).toBe(
       "## 背景\n\n**太字** と [リンク](https://example.com) a\\*b\n\n- 一つ目\n- 二つ目\n\n" +
-        "<!-- notion:t toggle\n開閉\n-->\n\n<!-- notion:c callout\n注意\n-->\n\n- [x] やる\n"
+        "<!-- notion:t toggle\n開閉\n-->\n\n> [!note]\n> 注意\n\n- [x] やる\n"
     );
     expect(richTextToMarkdown([rt("改行\nあり")])).toBe("改行  \nあり");
   });
@@ -59,7 +59,7 @@ describe("Notion page as Markdown", () => {
   });
 
   it("deletes removed blocks, including a placeholder the user removed, and never touches kept placeholders", () => {
-    const edited = md.replace("<!-- notion:c callout\n注意\n-->\n\n", "").replace("**太字** と [リンク](https://example.com) a\\*b\n\n", "");
+    const edited = md.replace("> [!note]\n> 注意\n\n", "").replace("**太字** と [リンク](https://example.com) a\\*b\n\n", "");
     const ops = planPageUpdate(chunks, markdownToChunks(edited));
     expect(ops).toEqual([
       { op: "delete", id: "p" },
@@ -86,5 +86,6 @@ describe("Notion page as Markdown", () => {
     });
     expect(chunkToBlock("- [ ] 未完")).toMatchObject({ type: "to_do", to_do: { checked: false, rich_text: [{ text: { content: "未完" } }] } });
     expect(chunkToBlock("### 見出し")).toMatchObject({ type: "heading_3" });
+    expect(chunkToBlock("> [!tip]\n> 気をつける")).toMatchObject({ type: "callout", callout: { rich_text: [{ text: { content: "気をつける" } }] } });
   });
 });
