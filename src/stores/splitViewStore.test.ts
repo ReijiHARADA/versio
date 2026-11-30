@@ -58,10 +58,21 @@ describe("split view left tab group", () => {
 describe("sidebar navigation into the focused pane", () => {
   beforeEach(() => state().closeSplit());
 
-  it("leaves navigation to the router unless the left pane has focus", () => {
+  it("leaves navigation to the router when not split", () => {
     expect(openInFocusedSplitPane("/favorites")).toBe(false);
+  });
+
+  it("always shows library pages in the left pane while split, and focuses it", () => {
     state().openSplit("paper:a");
-    expect(openInFocusedSplitPane("/favorites")).toBe(false);
+    expect(state().focus).toBe("right");
+    expect(openInFocusedSplitPane("/favorites")).toBe(true);
+    expect(state().tab).toBe("page:/favorites");
+    expect(state().focus).toBe("left");
+  });
+
+  it("leaves folders to the router unless the left pane has focus", () => {
+    state().openSplit("paper:a");
+    expect(openInFocusedSplitPane("/project/f1")).toBe(false);
   });
 
   it("shows library pages, folders and papers in the focused left pane", () => {
