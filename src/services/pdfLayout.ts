@@ -5161,9 +5161,21 @@ function markTablePageText(blocks: LayoutBlock[], lines: LayoutLine[], documentF
   // A review whose small-type tables run for many pages sets more of its text in the table's size than in the body's
   // (26 pages at 7 pt against 9 pt prose), so the document's commonest size is the table's. Measure the prose size on
   // the pages without a table caption instead.
+  // Pieces set apart by a cell's gap at one height: three or more make a table row.
+  const piecesAt = (rowLines: LayoutLine[]) => {
+    const sorted = rowLines.flatMap((line) => line.items.map((item) => ({ x: item.x, right: item.x + item.width, size: line.fontSize })))
+      .sort((a, b) => a.x - b.x);
+    let count = sorted.length ? 1 : 0;
+    for (let i = 1; i < sorted.length; i += 1) if (sorted[i].x - sorted[i - 1].right > sorted[i].size * 1.5) count += 1;
+    return count;
+  };
+  const rowKey = (line: LayoutLine) => `${line.page}:${Math.round(line.y / 2)}`;
+  const linesByRow = new Map<string, LayoutLine[]>();
+  for (const line of lines) linesByRow.set(rowKey(line), [...(linesByRow.get(rowKey(line)) ?? []), line]);
+  const tableRow = new Map([...linesByRow].map(([key, rowLines]) => [key, piecesAt(rowLines) >= 3]));
   const proseSizes = new Map<number, number>();
   for (const line of lines) {
-    if (tablePages.has(line.page) || line.text.length <= 40) continue;
+    if (tablePages.has(line.page) || line.text.length <= 40 || tableRow.get(rowKey(line))) continue;
     const size = Math.round(line.fontSize * 2) / 2;
     proseSizes.set(size, (proseSizes.get(size) ?? 0) + line.text.length);
   }
@@ -5181,7 +5193,10 @@ function markTablePageText(blocks: LayoutBlock[], lines: LayoutLine[], documentF
     const pageLines = lines.filter((line) => line.page === page && line.text.trim().length > 3);
     const chars = pageLines.reduce((sum, line) => sum + line.text.length, 0);
     const small = pageLines.filter((line) => line.fontSize <= bodyFont * 0.75).reduce((sum, line) => sum + line.text.length, 0);
-    return chars >= 600 && small >= chars * 0.85;
+    // (Rows, not an appendix set small: a quarter of its heights or more are table rows.)
+    const rows = new Set(pageLines.filter((line) => line.fontSize <= bodyFont * 0.75).map(rowKey));
+    const tabular = [...rows].filter((key) => tableRow.get(key)).length;
+    return chars >= 600 && small >= chars * 0.85 && tabular >= rows.size * 0.25;
   };
   for (const captionPage of new Set(blocks.filter((block) => block.role === "table_caption").map((block) => block.pageStart))) {
     for (const step of [-1, 1]) {
