@@ -502,7 +502,7 @@ function LibItem({
   preventNav?: boolean;
   /** Same route, different filter: suppress NavLink's route-based active state. */
   inactive?: boolean;
-  /** Selected-row color: favorites yellow, trash red; default accent. */
+  /** Selected-row icon colour: favorites yellow, trash red (pill stays neutral gray). */
   tone?: "favorite" | "danger";
   onNavigate?: () => void;
 }) {
