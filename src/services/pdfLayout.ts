@@ -3286,7 +3286,10 @@ function canMerge(prev: LayoutLine, next: LayoutLine, baseFont: number): boolean
     const nextText = next.text.trim();
     const textContinues = !/[.!?。！？]\s*$/.test(previousText) &&
       (/^[a-z]/.test(nextText) || /[,;:([\u2018\u201c]/.test(previousText.slice(-1)));
-    const aligned = Math.abs(prev.x - next.x) <= Math.max(18, baseFont * 1.8);
+    // (So does an indented first line going back to the margin: `Among the candidate … as the main` at x 110 /
+    // `optimizer in this study. …` at x 90.)
+    const aligned = Math.abs(prev.x - next.x) <= Math.max(18, baseFont * 1.8) ||
+      (prev.x > next.x && prev.x - next.x <= baseFont * 3 && prev.x + prev.width >= next.x + next.width - baseFont);
     const sameStyle = Math.abs(prev.fontSize - next.fontSize) <= Math.max(1.25, baseFont * 0.14);
     if (!(textContinues && aligned && sameStyle && baselineGap <= baseFont * 2.7)) return false;
   }
