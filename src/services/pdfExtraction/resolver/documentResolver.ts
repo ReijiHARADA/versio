@@ -1,3 +1,4 @@
+import { isBackMatterDeclaration } from "../backMatter";
 import type { LayoutBlock, PageColumnLayout } from "../../pdfLayout";
 import { joinHyphenated, looksLikeAuthorList, looksLikeMathOrDataFragment } from "../../pdfLayout";
 import { scoreLayoutBlock } from "../../extractionConfidence";
@@ -789,18 +790,9 @@ export function isArticleHistoryChrome(text: string): boolean {
     new RegExp(`^(?:Received|Revised|Accepted|Published(?: online)?):\\s*${HISTORY_DATE}$`).test(t);
 }
 
-/** `Competing interests The authors declare …`: a back-matter declaration with its run-in label and a sentence or more. */
-export function isBackMatterDeclaration(text: string): boolean {
-  const t = text.trim();
-  const m = /^(?:Funding|Financial support|Competing interests?|Conflicts? of interests?|Declaration of (?:competing )?interests?|Data availability(?: statement)?|Availability of data and materials|Authors?[’']?\s*contributions?(?: statement)?|Ethics approval(?: and consent to participate)?|Ethical approval|Consent for publication|Consent to participate)[:.]?\s*/i.exec(t);
-  if (!m) return false;
-  // (Glued to the label, `Author contributionsNourhan …`, the text starts in a capital.)
-  if (/^\p{L}/u.test(t.slice(m[0].length)) && !/\s|[:.]$/.test(m[0]) && !/^\p{Lu}/u.test(t.slice(m[0].length))) return false;
-  const rest = t.slice(m[0].length);
-  return rest.split(/\s+/).filter(Boolean).length >= 10 && /[.!?]/.test(rest);
-}
-
 /** `7 / 30`: the page's own number over the page total. */
+export { isBackMatterDeclaration };
+
 export function isPageCounter(text: string, page: number): boolean {
   const t = text.trim();
   const m = /^(\d{1,4})\s*\/\s*(\d{1,4})$/.exec(t);

@@ -1,3 +1,4 @@
+import { isBackMatterDeclaration } from "../backMatter";
 import type {
   Paper,
   Section,
@@ -4591,6 +4592,9 @@ function isNoteParagraph(context: BodyNodeContext, state: BodyProjectionState, n
   // Tiny type the layout called legal/sidebar text that the page-one prose
   // demotion turned back into a paragraph (Frontiers affiliation sidebars).
   if (layout.role === "copyright" && fontRatio <= 0.75) return true;
+  // A back-matter declaration set small under its run-in label (`Competing interests The authors declare …`) is
+  // the paper's own text.
+  if (node.pageStart > 2 && isBackMatterDeclaration(text)) return false;
   const topRatio = layout.bbox.y / (layout.lines[0]?.pageHeight ?? 792);
   return isSmallTypeNote(text, fontRatio, topRatio, node.pageStart);
 }
