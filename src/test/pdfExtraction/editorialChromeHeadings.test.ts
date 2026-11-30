@@ -385,12 +385,13 @@ describe("isNumberedLineInSentence", () => {
 
 describe("isArticleHistoryChrome", () => {
   it("flags the sidebar's history labels and dates", () => {
-    for (const t of ["CITATION", "CITATION Limbu YB and Gautam RK (2023) The determinants of vaccination intention.", "doi: 10.3389/fpubh.2023.1162861 a meta-review", "© 2026 Melogno. This is an open-access article distributed under the terms of the Creative Commons Attribution License (CC BY). The use, distribution or reproduction in other forums is permitted.", "RECEIVED", "ACCEPTED", "10 February 2023", "12 May 2026 REVISED 10 August 2026", "Revised: 19 October 2025", "PUBLISHED 02 March 2026"]) {
+    for (const t of ["CITATION", "How to cite this article", "CITATION Limbu YB and Gautam RK (2023) The determinants of vaccination intention.", "doi: 10.3389/fpubh.2023.1162861 a meta-review", "© 2026 Melogno. This is an open-access article distributed under the terms of the Creative Commons Attribution License (CC BY). The use, distribution or reproduction in other forums is permitted.", "RECEIVED", "ACCEPTED", "10 February 2023", "12 May 2026 REVISED 10 August 2026", "Revised: 19 October 2025", "PUBLISHED 02 March 2026"]) {
       expect(isArticleHistoryChrome(t)).toBe(true);
     }
   });
   it("keeps prose that mentions a date", () => {
     expect(isArticleHistoryChrome("Data were received on 10 February 2023 from the registry.")).toBe(false);
     expect(isArticleHistoryChrome("Keywords")).toBe(false);
+    expect(isArticleHistoryChrome("How to cite this article: Barish P, Auerbach AD.")).toBe(false);
   });
 });
