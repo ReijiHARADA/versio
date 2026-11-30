@@ -26,6 +26,7 @@ import {
   formatBytes,
   getAppVersion,
   getStorageUsage,
+  resetAppData,
   revealAppDataFolder,
   type StorageUsage,
 } from "../../services/appInfo";
@@ -55,6 +56,8 @@ export function StorageSettingsSection({
   const [epubSyncFolder, setEpubSyncFolder] = useState<string | null>(null);
   const [epubSyncBusy, setEpubSyncBusy] = useState(false);
   const [usage, setUsage] = useState<StorageUsage | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
 
   useEffect(() => {
     void getLibraryBackupMeta().then(setMeta);
@@ -140,6 +143,21 @@ export function StorageSettingsSection({
       setConfirmRestore(false);
     } finally {
       setRestoreBusy(false);
+    }
+  };
+
+  const handleReset = async () => {
+    if (resetBusy) return;
+    setResetBusy(true);
+    try {
+      await resetAppData();
+    } catch (error) {
+      setResetBusy(false);
+      setConfirmReset(false);
+      showToast({
+        kind: "error",
+        message: `初期化に失敗しました: ${error instanceof Error ? error.message : String(error)}`,
+      });
     }
   };
 
@@ -321,6 +339,49 @@ export function StorageSettingsSection({
                   解除
                 </button>
               ) : null}
+            </div>
+          </SettingsRow>
+        </SettingsCard>
+
+        <SettingsCard title="初期化">
+          <SettingsRow
+            label="アプリを初期化"
+            description="すべての論文・翻訳・メモ・ワークスペース・設定を削除し、初回起動の状態に戻して再起動します。ダウンロード済みの翻訳モデルは残します。元に戻せないので、必要なら先にバックアップを作成してください。"
+            align="start"
+          >
+            <div className={styles.actionRow}>
+              {!confirmReset ? (
+                <button
+                  type="button"
+                  className={styles.dangerButton}
+                  disabled={busy || backupBusy || restoreBusy}
+                  onClick={() => setConfirmReset(true)}
+                >
+                  初期化…
+                </button>
+              ) : (
+                <>
+                  <p className={styles.confirmText}>
+                    ライブラリと設定をすべて削除します。この操作は取り消せません。よろしいですか？
+                  </p>
+                  <button
+                    type="button"
+                    className={styles.dangerButton}
+                    disabled={resetBusy}
+                    onClick={() => void handleReset()}
+                  >
+                    {resetBusy ? "初期化中..." : "すべて削除して再起動"}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.ghostButton}
+                    disabled={resetBusy}
+                    onClick={() => setConfirmReset(false)}
+                  >
+                    キャンセル
+                  </button>
+                </>
+              )}
             </div>
           </SettingsRow>
         </SettingsCard>
