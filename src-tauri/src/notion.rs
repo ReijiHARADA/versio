@@ -4,7 +4,9 @@
 //! to Notion's 3 requests per second and retries rate limits and server errors.
 
 use serde::Serialize;
+use std::fs;
 use std::io::Write;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -89,21 +91,37 @@ fn wait_turn() {
 }
 
 /// One HTTPS request. The token and body go to curl on stdin (`--config -`), never in argv.
+/// What a request carries: a JSON body, or a file sent as multipart form field `file`.
+#[derive(Clone, Copy)]
+enum Payload<'a> {
+    Json(Option<&'a str>),
+    File { path: &'a Path, content_type: &'a str },
+}
+
 fn send(
     token: &str,
     method: &str,
     path: &str,
-    body: Option<&str>,
+    payload: Payload<'_>,
 ) -> Result<(u16, String, Option<u64>), String> {
     let mut config = format!(
-        "url = {}\nrequest = {}\nheader = {}\nheader = {}\nheader = \"Content-Type: application/json\"\n",
+        "url = {}\nrequest = {}\nheader = {}\nheader = {}\n",
         config_quote(&format!("{API}{path}")),
         config_quote(method),
         config_quote(&format!("Authorization: Bearer {token}")),
         config_quote(&format!("Notion-Version: {NOTION_VERSION}")),
     );
-    if let Some(body) = body {
-        config.push_str(&format!("data-binary = {}\n", config_quote(body)));
+    match payload {
+        Payload::Json(body) => {
+            config.push_str("header = \"Content-Type: application/json\"\n");
+            if let Some(body) = body {
+                config.push_str(&format!("data-binary = {}\n", config_quote(body)));
+            }
+        }
+        Payload::File { path, content_type } => {
+            let form = format!("file=@\"{}\";type={content_type}", path.display());
+            config.push_str(&format!("form = {}\n", config_quote(&form)));
+        }
     }
     let mut child = Command::new("/usr/bin/curl")
         .args([
@@ -152,10 +170,19 @@ fn request(
     path: &str,
     body: Option<&str>,
 ) -> Result<NotionResponse, String> {
+    request_with(token, method, path, Payload::Json(body))
+}
+
+fn request_with(
+    token: &str,
+    method: &str,
+    path: &str,
+    payload: Payload<'_>,
+) -> Result<NotionResponse, String> {
     let mut delay = Duration::from_millis(800);
     for attempt in 0..4 {
         wait_turn();
-        let (status, text, retry_after) = send(token, method, path, body)?;
+        let (status, text, retry_after) = send(token, method, path, payload)?;
         let retry = status == 429 || (500..600).contains(&status);
         if !retry || attempt == 3 {
             return Ok(NotionResponse { status, body: text });
@@ -248,6 +275,61 @@ pub async fn notion_request(
     tauri::async_runtime::spawn_blocking(move || {
         let token = stored_token().ok_or("Notion に接続されていません")?;
         request(&token, &method, &path, body.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+const UPLOAD_TYPES: [(&str, &str); 4] = [
+    ("png", "image/png"),
+    ("jpg", "image/jpeg"),
+    ("jpeg", "image/jpeg"),
+    ("webp", "image/webp"),
+];
+
+/// Uploads an image (base64) with Notion's File Upload API and returns the upload id, which a new
+/// image block then references as `{ type: "file_upload", file_upload: { id } }`.
+#[tauri::command]
+pub async fn notion_upload_image(file_name: String, data: String) -> Result<String, String> {
+    use base64::Engine as _;
+    let ext = file_name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    let content_type = UPLOAD_TYPES
+        .iter()
+        .find(|(e, _)| *e == ext)
+        .map(|(_, t)| *t)
+        .ok_or("Notion に送れない画像の形式です")?;
+    if file_name.contains(['/', '\\', '"']) || file_name.len() > 200 {
+        return Err("無効な画像の名前です".into());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data.as_bytes())
+        .map_err(|e| format!("画像を読み取れませんでした: {e}"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let token = stored_token().ok_or("Notion に接続されていません")?;
+        let body = serde_json::json!({ "filename": file_name, "content_type": content_type }).to_string();
+        let created = request(&token, "POST", "/v1/file_uploads", Some(&body))?;
+        let id = (created.status == 200)
+            .then(|| serde_json::from_str::<serde_json::Value>(&created.body).ok())
+            .flatten()
+            .and_then(|v| v.get("id")?.as_str().map(str::to_string))
+            .filter(|id| id.chars().all(|c| c.is_ascii_hexdigit() || c == '-'))
+            .ok_or_else(|| format!("Notion に画像を送れませんでした（{}）", created.status))?;
+        let dir = std::env::temp_dir().join(format!("versio-notion-{}", std::process::id()));
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let file = dir.join(format!("{id}.{ext}"));
+        fs::write(&file, &bytes).map_err(|e| e.to_string())?;
+        let sent = request_with(
+            &token,
+            "POST",
+            &format!("/v1/file_uploads/{id}/send"),
+            Payload::File { path: &file, content_type },
+        );
+        let _ = fs::remove_file(&file);
+        let sent = sent?;
+        if sent.status != 200 {
+            return Err(format!("Notion に画像を送れませんでした（{}）", sent.status));
+        }
+        Ok(id)
     })
     .await
     .map_err(|e| e.to_string())?

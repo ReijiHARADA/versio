@@ -170,7 +170,11 @@ export function blockToChunk(block: NotionBlock): Chunk {
       return make("---");
     case "image": {
       const image = data as { type?: string; external?: { url: string }; file?: { url: string }; caption?: RichText[] };
-      // Uploaded files have expiring URLs: keep them as placeholders so a save never writes a dead link back.
+      // Uploaded files have expiring URLs: keep them as placeholders so a save never writes a dead link
+      // back. The placeholder carries the current URL so the editor can still show the picture.
+      if (image.type === "file" && image.file?.url && /^https:\/\//.test(image.file.url)) {
+        return { id: block.id, type: block.type, md: `<!-- notion:${block.id} image\n${image.file.url.replace(/-->/g, "")}\n-->`, editable: false };
+      }
       if (image.type !== "external" || !image.external) break;
       return make(`![${escapeMd(plain(image.caption))}](${image.external.url})`);
     }
@@ -187,6 +191,20 @@ export function chunksToMarkdown(chunks: { type: string; md: string }[]): string
     out += sep + chunk.md;
   });
   return out ? out + "\n" : "";
+}
+
+/** `src` of an image uploaded from Versio and not yet attached to the page. */
+export const NOTION_UPLOAD_SCHEME = "notion-upload:";
+
+export function notionUploadId(src: string): string | null {
+  if (!src.startsWith(NOTION_UPLOAD_SCHEME)) return null;
+  const id = src.slice(NOTION_UPLOAD_SCHEME.length);
+  return /^[0-9a-f-]{8,64}$/i.test(id) ? id : null;
+}
+
+/** The page's Markdown without the expiring URLs of uploaded images, for revisions that only change with the page. */
+export function stableNotionMarkdown(md: string): string {
+  return md.replace(/^(<!-- notion:\S+ image\n)https:\/\/\S+$/gm, "$1");
 }
 
 const PLACEHOLDER_RE = /^<!-- notion:(\S+) /;
@@ -257,6 +275,11 @@ export function chunkToBlock(md: string): { type: string; [key: string]: unknown
       if (only?.type === "image" && /^https?:/.test((only as Tokens.Image).href)) {
         const image = only as Tokens.Image;
         return { type: "image", image: { type: "external", external: { url: image.href }, caption: markdownInlineToRichText(image.text) } };
+      }
+      const upload = only?.type === "image" ? notionUploadId((only as Tokens.Image).href) : null;
+      if (upload) {
+        const image = only as Tokens.Image;
+        return { type: "image", image: { type: "file_upload", file_upload: { id: upload }, caption: markdownInlineToRichText(image.text) } };
       }
       return { type: "paragraph", paragraph: rich(para.text) };
     }

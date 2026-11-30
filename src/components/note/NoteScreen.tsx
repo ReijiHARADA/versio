@@ -1,9 +1,12 @@
-import { lazy, Suspense, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { noteTab, paperTab, tabForPath, tabPath } from "../../stores/paperTabsStore";
 import { useSplitView } from "../../stores/splitViewStore";
 import { useReaderJump } from "../../stores/readerJumpStore";
-import { parseCitationLink } from "../../services/notes/citation";
+import { inTextCitation, parseCitationLink, type NoteCitation } from "../../services/notes/citation";
+import { figureFileName, noteImageUrl, rememberNoteImage } from "../../services/notes/noteImages";
+import { loadPaperAssetBytes } from "../../data/package/persist";
+import { getStorage } from "../../data/runtime";
 import { openExternalUrl } from "../../services/openExternalUrl";
 import { useInSplitPane } from "../shell/splitPaneContext";
 import { resolveNote } from "../../services/notes/noteService";
@@ -58,6 +61,26 @@ function NoteEditor({ noteId }: { noteId: string }) {
       return { rename: false, images: false, tables: false };
     }
   }, [noteId]);
+  const resolveImage = useCallback(async (src: string) => {
+    const { provider, ref } = resolveNote(noteId);
+    return noteImageUrl(noteId, provider, ref, src);
+  }, [noteId]);
+  // A figure dragged in from a paper: copy its image out of the paper package into the note's store.
+  const saveCitationImage = useCallback(async (citation: NoteCitation) => {
+    const { provider, ref } = resolveNote(noteId);
+    if (!citation.image || !provider.capabilities.images || !provider.saveImage) return null;
+    const inline = /^(data|blob):/.test(citation.image);
+    const bytes = inline
+      ? new Uint8Array(await (await fetch(citation.image)).arrayBuffer())
+      : await loadPaperAssetBytes((await getStorage()).fs, citation.paperId, citation.image);
+    if (!bytes?.length) return null;
+    const ext = (inline ? /^data:image\/(png|jpe?g|webp)/i : /\.(png|jpe?g|webp)$/i).exec(citation.image)?.[1] ?? "png";
+    const label = /^((?:Fig(?:ure)?|Table|図|表)\.?\s*[\dA-Z]+)/i.exec(citation.text.trim())?.[1] ?? citation.blockId.slice(0, 8);
+    const name = figureFileName({ who: inTextCitation(citation), label, ext });
+    const src = await provider.saveImage(ref, name, bytes);
+    rememberNoteImage(noteId, src, bytes);
+    return src;
+  }, [noteId]);
 
   return (
     <div className={styles.container} data-testid="note-screen">
@@ -102,7 +125,15 @@ function NoteEditor({ noteId }: { noteId: string }) {
       <div className={styles.body}>
         {state.status === "ready" ? (
           <Suspense fallback={null}>
-            <NoteRichEditor key={state.generation} markdown={state.loaded} capabilities={capabilities} onChange={edit} onOpenLink={openLink} />
+            <NoteRichEditor
+              key={state.generation}
+              markdown={state.loaded}
+              capabilities={capabilities}
+              onChange={edit}
+              onOpenLink={openLink}
+              resolveImage={resolveImage}
+              saveCitationImage={saveCitationImage}
+            />
           </Suspense>
         ) : (
           <p className={styles.message}>

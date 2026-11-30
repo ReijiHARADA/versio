@@ -2,6 +2,7 @@ import { getSetting, saveSetting } from "../../database";
 import { isTauriApp } from "../../../utils/serverReady";
 import { createNotionNoteProvider, type NotionApi } from "./notionProvider";
 import type { NoteProvider } from "../types";
+import { bytesToBase64 } from "../noteImages";
 
 export type NotionStatus = { connected: boolean; name: string | null };
 
@@ -51,5 +52,10 @@ export async function setNotionParentPage(pageId: string | null): Promise<void> 
 export async function notionProviders(): Promise<NoteProvider[]> {
   if (!(await notionStatus()).connected) return [];
   await getNotionParentPage();
-  return [createNotionNoteProvider(api, { parentPageId: () => parentPageId })];
+  return [
+    createNotionNoteProvider(api, {
+      parentPageId: () => parentPageId,
+      uploadImage: (fileName, bytes) => invoke<string>("notion_upload_image", { fileName, data: bytesToBase64(bytes) }),
+    }),
+  ];
 }

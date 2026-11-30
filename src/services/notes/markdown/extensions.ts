@@ -27,6 +27,10 @@ export const RawBlock = Node.create({
     const text = String(node.attrs.text);
     // A Notion block Versio does not edit: name it and show its text instead of the comment syntax.
     const notion = /^<!-- notion:\S+ (\S+)\n?([\s\S]*?)\n?-->$/.exec(text);
+    if (notion?.[1] === "image" && /^https:\/\/\S+$/.test(notion[2])) {
+      const label = "Notion の画像（Versio では編集できません）";
+      return ["figure", { "data-raw-block": "notion-image", contenteditable: "false", title: label }, ["img", { src: notion[2], alt: "" }]];
+    }
     if (notion) {
       const label = `Notion の ${notion[1]}（Versio では編集できません）`;
       return ["pre", { "data-raw-block": "notion", contenteditable: "false", title: label }, notion[2] ? `${label}\n${notion[2]}` : label];
@@ -207,17 +211,57 @@ const SourceAttrs = Extension.create({
   },
 });
 
+export type NoteImageResolver = (src: string) => Promise<string | null>;
+
+/**
+ * Images whose Markdown `src` is a path in the note's store (or a Notion upload): the node keeps
+ * the `src` as written and the view shows what `resolve` finds for it.
+ */
+const NoteImage = Image.extend<{ resolve: NoteImageResolver | null } & Record<string, unknown>>({
+  addOptions() {
+    return { ...this.parent?.(), resolve: null };
+  },
+  addNodeView() {
+    const resolve = this.options.resolve as NoteImageResolver | null;
+    if (!resolve) return null;
+    return ({ node: initial }) => {
+      const img = document.createElement("img");
+      let shown: string | null = null;
+      const show = (node: typeof initial) => {
+        img.alt = String(node.attrs.alt ?? "");
+        if (node.attrs.title) img.title = String(node.attrs.title);
+        const src = String(node.attrs.src ?? "");
+        if (src === shown) return;
+        shown = src;
+        img.removeAttribute("src");
+        void resolve(src).then((url) => {
+          if (shown === src && url) img.src = url;
+        });
+      };
+      show(initial);
+      return {
+        dom: img,
+        update: (node) => {
+          if (node.type !== initial.type) return false;
+          show(node);
+          return true;
+        },
+      };
+    };
+  },
+});
+
 /**
  * Every syntax the editor can read stays registered whatever the store supports, so nothing in a
  * file is dropped on load; provider capabilities only limit what the toolbar offers to insert.
  */
-export function noteExtensions(): AnyExtension[] {
+export function noteExtensions(options: { resolveImage?: NoteImageResolver } = {}): AnyExtension[] {
   return [
     StarterKit.configure({ link: { openOnClick: false, autolink: true, protocols: ["versio"] } }),
     TaskList,
     TaskItem.configure({ nested: true }),
     TableKit.configure({ table: { resizable: false } }),
-    Image,
+    NoteImage.configure({ resolve: options.resolveImage ?? null }),
     Callout,
     RawBlock,
     RawInline,

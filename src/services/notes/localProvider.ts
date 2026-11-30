@@ -1,4 +1,5 @@
 import type { FileSystem } from "../../data/fs/types";
+import { pathToSrc, srcToPath } from "./noteImages";
 import type { NoteProvider, NoteSummary } from "./types";
 
 /** App-local notes: plain Markdown files under `<AppData>/notes/`, used until an external store is set up. */
@@ -32,6 +33,22 @@ export async function freeNoteRef(exists: (ref: string) => Promise<boolean>, dir
   return ref;
 }
 
+/** Folder of a note ref ("" or "a/b/"). */
+const folderOf = (ref: string) => ref.slice(0, ref.lastIndexOf("/") + 1);
+
+/** `src` joined onto the note's folder inside `notes/`; null when it leaves it or hides. */
+export function localImagePath(ref: string, src: string): string | null {
+  const parts = folderOf(ref).split("/").filter(Boolean);
+  for (const part of srcToPath(src).split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (!parts.pop()) return null;
+    } else if (part.startsWith(".")) return null;
+    else parts.push(part);
+  }
+  return /\.(png|jpe?g|gif|webp|svg)$/i.test(parts.at(-1) ?? "") ? DIR + parts.join("/") : null;
+}
+
 const freeRef = (fs: FileSystem, dir: string, title: string) => freeNoteRef((ref) => fs.exists(DIR + ref), dir, title);
 
 export function createLocalNoteProvider(getFs: () => Promise<FileSystem>): NoteProvider {
@@ -44,7 +61,7 @@ export function createLocalNoteProvider(getFs: () => Promise<FileSystem>): NoteP
   return {
     id: LOCAL_PROVIDER_ID,
     label: "Versio",
-    capabilities: { rename: true, images: false, tables: true },
+    capabilities: { rename: true, images: true, tables: true },
     async list() {
       const fs = await getFs();
       const files = await fs.list(DIR);
@@ -73,6 +90,20 @@ export function createLocalNoteProvider(getFs: () => Promise<FileSystem>): NoteP
       const ref = await freeRef(fs, "", title);
       await fs.writeText(path(ref), "");
       return summary(ref);
+    },
+    async saveImage(ref, fileName, bytes) {
+      if (/[\\/]/.test(fileName) || fileName.startsWith(".")) throw new Error("無効な画像の名前です");
+      const fs = await getFs();
+      const dot = fileName.lastIndexOf(".");
+      let name = fileName;
+      for (let n = 2; await fs.exists(`${DIR}assets/${name}`); n++) name = `${fileName.slice(0, dot)} ${n}${fileName.slice(dot)}`;
+      await fs.writeBytes(`${DIR}assets/${name}`, bytes);
+      const up = folderOf(ref).split("/").filter(Boolean).map(() => "..");
+      return pathToSrc([...up, "assets", name].join("/"));
+    },
+    async readImage(ref, src) {
+      const file = localImagePath(ref, src);
+      return file ? (await getFs()).readBytes(file) : null;
     },
     async remove(ref) {
       const fs = await getFs();

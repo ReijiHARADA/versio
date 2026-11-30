@@ -1,6 +1,6 @@
 import { noteRevision } from "../localProvider";
 import type { NoteProvider, NoteSummary } from "../types";
-import { blockToChunk, chunksToMarkdown, markdownToChunks, planPageUpdate, type Chunk, type NotionBlock, type PageOp } from "./notionMarkdown";
+import { blockToChunk, chunksToMarkdown, markdownToChunks, NOTION_UPLOAD_SCHEME, planPageUpdate, stableNotionMarkdown, type Chunk, type NotionBlock, type PageOp } from "./notionMarkdown";
 
 export const NOTION_PROVIDER_ID = "notion";
 
@@ -73,7 +73,7 @@ async function readChunks(api: NotionApi, pageId: string): Promise<{ chunks: Chu
   }
   const chunks = (await topLevelBlocks(api, pageId)).map(blockToChunk);
   const markdown = chunksToMarkdown(chunks);
-  return { chunks, markdown, revision: await noteRevision(markdown) };
+  return { chunks, markdown, revision: await noteRevision(stableNotionMarkdown(markdown)) };
 }
 
 /** Applies the planned edits in order; inserts are placed after the block named by the plan. */
@@ -114,7 +114,14 @@ async function applyOps(api: NotionApi, pageId: string, old: Chunk[], ops: PageO
  * only the blocks whose Markdown changed and keeps blocks Versio cannot edit; before writing it
  * re-reads the page and stops if someone changed it since it was loaded.
  */
-export function createNotionNoteProvider(api: NotionApi, options: { parentPageId: () => string | null }): NoteProvider {
+export function createNotionNoteProvider(
+  api: NotionApi,
+  options: {
+    parentPageId: () => string | null;
+    /** Sends an image with the File Upload API; returns the upload id. */
+    uploadImage?: (fileName: string, bytes: Uint8Array) => Promise<string>;
+  }
+): NoteProvider {
   const summary = (page: NotionPage): NoteSummary => ({
     id: `${NOTION_PROVIDER_ID}:${page.id}`,
     title: pageTitle(page),
@@ -123,7 +130,7 @@ export function createNotionNoteProvider(api: NotionApi, options: { parentPageId
   return {
     id: NOTION_PROVIDER_ID,
     label: "Notion",
-    capabilities: { rename: true, images: false, tables: false },
+    capabilities: { rename: true, images: Boolean(options.uploadImage), tables: false },
     async list() {
       const pages: NotionPage[] = [];
       let cursor: string | null = null;
@@ -161,6 +168,10 @@ export function createNotionNoteProvider(api: NotionApi, options: { parentPageId
       });
       return summary(page);
     },
+    // An upload is attached when the next save writes its image block (Notion drops it after an hour unattached).
+    saveImage: options.uploadImage
+      ? async (_ref, fileName, bytes) => NOTION_UPLOAD_SCHEME + (await options.uploadImage!(fileName, bytes))
+      : undefined,
     async remove(ref) {
       // Notion keeps archived pages in its trash for 30 days.
       await call(api, "PATCH", `/v1/pages/${ref}`, { archived: true });

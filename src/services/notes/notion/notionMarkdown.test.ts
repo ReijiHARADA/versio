@@ -7,6 +7,7 @@ import {
   markdownToChunks,
   planPageUpdate,
   richTextToMarkdown,
+  stableNotionMarkdown,
   type NotionBlock,
   type RichText,
 } from "./notionMarkdown";
@@ -87,5 +88,23 @@ describe("Notion page as Markdown", () => {
     expect(chunkToBlock("- [ ] 未完")).toMatchObject({ type: "to_do", to_do: { checked: false, rich_text: [{ text: { content: "未完" } }] } });
     expect(chunkToBlock("### 見出し")).toMatchObject({ type: "heading_3" });
     expect(chunkToBlock("> [!tip]\n> 気をつける")).toMatchObject({ type: "callout", callout: { rich_text: [{ text: { content: "気をつける" } }] } });
+  });
+});
+
+describe("Notion images", () => {
+  it("attaches an image uploaded from Versio as a file_upload block", () => {
+    expect(chunkToBlock("![図 1](notion-upload:1a2b3c4d-0000-4000-8000-000000000000)")).toMatchObject({
+      type: "image", image: { type: "file_upload", file_upload: { id: "1a2b3c4d-0000-4000-8000-000000000000" } },
+    });
+  });
+
+  it("shows uploaded images through their current URL without changing the revision", () => {
+    const block = (url: string) =>
+      ({ id: "img-1", type: "image", has_children: false, image: { type: "file", file: { url } } }) as unknown as NotionBlock;
+    const a = blockToChunk(block("https://s3.example/x.png?sig=1"));
+    const b = blockToChunk(block("https://s3.example/x.png?sig=2"));
+    expect(a.editable).toBe(false);
+    expect(a.md).toContain("https://s3.example/x.png?sig=1");
+    expect(stableNotionMarkdown(a.md)).toBe(stableNotionMarkdown(b.md));
   });
 });

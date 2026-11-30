@@ -33,6 +33,12 @@ function grabAt(
   draft: CitationDraft | null
 ): CitationGrab | null {
   const element = target instanceof Element ? target : null;
+  // The picture itself wins over a selection that happens to span it; caption and table text keep their text drag.
+  const figure = element?.closest("figure") ?? null;
+  if (figure && element?.tagName === "IMG") {
+    const blockId = blockIdOf(figure);
+    if (blockId) return { kind: "figure", blockId };
+  }
   if (draft && element?.closest("[data-draft-highlight]") && blockIdOf(element) === draft.blockId) {
     const text = draft.text.trim();
     // The memo composer only opens for selections in the translation.
@@ -42,13 +48,13 @@ function grabAt(
   if (range) {
     const blockId = blockIdOf(range.startContainer);
     const text = range.toString().trim();
-    if (!blockId || !text) return null;
-    const role = (range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement)?.closest(
-      "[data-text-role]"
-    );
-    return { kind: "text", blockId, text, fromTranslation: role?.getAttribute("data-text-role") === "translation" };
+    if (blockId && text) {
+      const role = (range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement)?.closest(
+        "[data-text-role]"
+      );
+      return { kind: "text", blockId, text, fromTranslation: role?.getAttribute("data-text-role") === "translation" };
+    }
   }
-  const figure = element?.closest("figure") ?? null;
   const blockId = figure ? blockIdOf(figure) : null;
   return blockId ? { kind: "figure", blockId } : null;
 }

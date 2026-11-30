@@ -162,7 +162,15 @@
 }
 
 .prose img {
+  display: block;
   max-width: 100%;
+  height: auto;
+  margin: var(--spacing-sm) 0;
+}
+
+/* An uploaded Notion image: shown, but kept as Notion's block. */
+.prose figure[data-raw-block="notion-image"] {
+  margin: 0;
 }
 
 .prose table {
