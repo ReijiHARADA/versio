@@ -6833,8 +6833,14 @@ export function stripMarginLineNumbers(pages: ExtractedPage[]): ExtractedPage[] 
   const pagesWith = new Map<number, number>();
   for (const columns of perPage) for (const key of columns.keys()) pagesWith.set(key, (pagesWith.get(key) ?? 0) + 1);
   const recurring = (key: number) => [key - 1, key, key + 1].reduce((n, k) => n + (pagesWith.get(k) ?? 0), 0) >= Math.max(3, pages.length * 0.5);
+  // Some preprints move the numbers with the page (x 10 on one page, 16 on the next; 176 / 185 on the right). A long
+  // counting column still marks them when most pages carry one somewhere in a margin.
+  const longColumn = (column: ExtractedPage["textItems"]) => column.length >= 15;
+  const numberedPages = perPage.filter((columns) => [...columns.values()].some(longColumn)).length;
+  const drifting = numberedPages >= Math.max(3, pages.length * 0.5);
   return pages.map((page, index) => {
-    const drop = new Set([...perPage[index]].filter(([key]) => recurring(key)).flatMap(([, column]) => column));
+    const drop = new Set([...perPage[index]].filter(([key, column]) => recurring(key) || (drifting && longColumn(column)))
+      .flatMap(([, column]) => column));
     return drop.size ? { ...page, textItems: page.textItems.filter((item) => !drop.has(item)) } : page;
   });
 }

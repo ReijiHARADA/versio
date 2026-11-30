@@ -27,4 +27,18 @@ describe("stripMarginLineNumbers", () => {
     const items = values.map((v, i) => item(String(v), 60, 100 + i * 20, 12));
     expect(stripMarginLineNumbers([1, 2, 3].map((n) => page(items, n)))[0].textItems).toHaveLength(values.length);
   });
+
+  it("drops line numbers whose margin moves from page to page", () => {
+    const pages = [0, 1, 2, 3].map((index) => {
+      const items: ExtractedTextItem[] = [];
+      const right = 26 + (index % 2) * 18;
+      for (let i = 0; i < 20; i += 1) {
+        const n = String(index * 20 + i + 1);
+        items.push(item(n, right - n.length * 5, 100 + i * 20, n.length * 5), item(`line ${i} of the running text`, 94, 100 + i * 20, 420));
+      }
+      return page(items, index + 1);
+    });
+    const out = stripMarginLineNumbers(pages);
+    expect(out.every((p) => p.textItems.every((t) => t.text.startsWith("line")))).toBe(true);
+  });
 });
