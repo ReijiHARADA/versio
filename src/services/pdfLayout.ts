@@ -5156,8 +5156,19 @@ function splitInlineGridCellsFromProse(block: LayoutBlock, pageBlocks: LayoutBlo
  * Its small-font "paragraphs" are table rows the grid detectors missed, so
  * they leave the paragraph stream instead of reaching translation as prose.
  */
-function markTablePageText(blocks: LayoutBlock[], lines: LayoutLine[], bodyFont: number): LayoutBlock[] {
+function markTablePageText(blocks: LayoutBlock[], lines: LayoutLine[], documentFont: number): LayoutBlock[] {
   const tablePages = new Set(blocks.filter((block) => block.role === "table_caption").map((block) => block.pageStart));
+  // A review whose small-type tables run for many pages sets more of its text in the table's size than in the body's
+  // (26 pages at 7 pt against 9 pt prose), so the document's commonest size is the table's. Measure the prose size on
+  // the pages without a table caption instead.
+  const proseSizes = new Map<number, number>();
+  for (const line of lines) {
+    if (tablePages.has(line.page) || line.text.length <= 40) continue;
+    const size = Math.round(line.fontSize * 2) / 2;
+    proseSizes.set(size, (proseSizes.get(size) ?? 0) + line.text.length);
+  }
+  const [proseSize, proseChars] = [...proseSizes].sort((a, b) => b[1] - a[1])[0] ?? [documentFont, 0];
+  const bodyFont = proseChars >= 4000 && proseSize > documentFont ? proseSize : documentFont;
   for (const page of tablePages) {
     const long = lines.filter((line) => line.page === page && line.text.length > 40);
     const bodySize = long.filter((line) => Math.abs(line.fontSize - bodyFont) <= 0.6).length;
@@ -5165,7 +5176,8 @@ function markTablePageText(blocks: LayoutBlock[], lines: LayoutLine[], bodyFont:
   }
   if (!tablePages.size) return blocks;
   return blocks.map((block) =>
-    block.role === "paragraph" && block.pageStart === block.pageEnd && tablePages.has(block.pageStart) &&
+    block.role === "paragraph" &&
+      Array.from({ length: block.pageEnd - block.pageStart + 1 }, (_, i) => block.pageStart + i).every((page) => tablePages.has(page)) &&
       median(block.lines.map((line) => line.fontSize)) < bodyFont * 0.92
       ? { ...block, role: "table" as const, tablePageText: true }
       : block);
