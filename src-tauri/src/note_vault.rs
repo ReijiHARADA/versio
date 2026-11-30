@@ -431,16 +431,25 @@ pub fn attachment_dir(setting: Option<&str>, note: &Path) -> PathBuf {
         None | Some("") => return fallback,
         Some("/") => PathBuf::new(),
         Some(".") => note_dir,
-        Some(s) if s.starts_with("./") => note_dir.join(s.trim_start_matches("./").trim_end_matches('/')),
+        Some(s) if s.starts_with("./") => {
+            note_dir.join(s.trim_start_matches("./").trim_end_matches('/'))
+        }
         Some(s) => PathBuf::from(s.trim_matches('/')),
     };
-    if plain_relative(&dir) { dir } else { fallback }
+    if plain_relative(&dir) {
+        dir
+    } else {
+        fallback
+    }
 }
 
 fn obsidian_attachment_setting(root: &Path) -> Option<String> {
     let text = fs::read_to_string(root.join(".obsidian").join("app.json")).ok()?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
-    value.get("attachmentFolderPath")?.as_str().map(str::to_string)
+    value
+        .get("attachmentFolderPath")?
+        .as_str()
+        .map(str::to_string)
 }
 
 /// `to` (vault-relative) as seen from the folder `from` (vault-relative), with `/` separators.
@@ -449,13 +458,20 @@ pub fn relative_from(from: &Path, to: &Path) -> String {
     let b: Vec<_> = to.components().collect();
     let common = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
     let mut parts: Vec<String> = vec!["..".into(); a.len() - common];
-    parts.extend(b[common..].iter().map(|c| c.as_os_str().to_string_lossy().into_owned()));
+    parts.extend(
+        b[common..]
+            .iter()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned()),
+    );
     parts.join("/")
 }
 
 /// Lexically joins `src` onto the folder `base`; None when it climbs out of the vault.
 fn join_inside(base: &Path, src: &str) -> Option<PathBuf> {
-    let mut out: Vec<String> = base.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    let mut out: Vec<String> = base
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
     for part in src.split('/') {
         match part {
             "" | "." => {}
@@ -470,8 +486,14 @@ fn join_inside(base: &Path, src: &str) -> Option<PathBuf> {
 }
 
 fn inside_root(root: &Path, path: &Path) -> Result<(), String> {
-    let real = path.canonicalize().map_err(|_| "画像が見つかりません".to_string())?;
-    if real.starts_with(root) { Ok(()) } else { Err("無効な画像です".into()) }
+    let real = path
+        .canonicalize()
+        .map_err(|_| "画像が見つかりません".to_string())?;
+    if real.starts_with(root) {
+        Ok(())
+    } else {
+        Err("無効な画像です".into())
+    }
 }
 
 /// Saves image bytes (base64) for the note at `note_path` and returns the Markdown `src`, relative
@@ -488,7 +510,12 @@ pub fn note_vault_save_image(
     let root = vault_root(&app, &vault_id)?;
     let note = safe_relative(&note_path)?;
     let name = Path::new(&file_name);
-    if file_name.contains('/') || file_name.contains('\\') || file_name.starts_with('.') || file_name.len() > 200 || !is_image(name) {
+    if file_name.contains('/')
+        || file_name.contains('\\')
+        || file_name.starts_with('.')
+        || file_name.len() > 200
+        || !is_image(name)
+    {
         return Err("無効な画像の名前です".into());
     }
     let bytes = base64::engine::general_purpose::STANDARD
@@ -498,8 +525,16 @@ pub fn note_vault_save_image(
     let abs_dir = root.join(&dir);
     fs::create_dir_all(&abs_dir).map_err(|e| e.to_string())?;
     inside_root(&root, &abs_dir)?;
-    let stem = name.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let ext = name.extension().unwrap_or_default().to_string_lossy().into_owned();
+    let stem = name
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let ext = name
+        .extension()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
     let mut candidate = file_name.clone();
     let mut n = 2;
     while abs_dir.join(&candidate).exists() {
@@ -507,7 +542,10 @@ pub fn note_vault_save_image(
         n += 1;
     }
     write_atomic(&abs_dir.join(&candidate), &bytes)?;
-    Ok(relative_from(note.parent().unwrap_or(Path::new("")), &dir.join(&candidate)))
+    Ok(relative_from(
+        note.parent().unwrap_or(Path::new("")),
+        &dir.join(&candidate),
+    ))
 }
 
 /// Bytes of an image a note links to: `src` (already percent-decoded) relative to the note's
@@ -522,14 +560,19 @@ pub fn note_vault_read_image(
     let root = vault_root(&app, &vault_id)?;
     let note = safe_relative(&note_path)?;
     let note_dir = note.parent().unwrap_or(Path::new(""));
-    let candidates = [join_inside(note_dir, &src), join_inside(Path::new(""), &src)];
+    let candidates = [
+        join_inside(note_dir, &src),
+        join_inside(Path::new(""), &src),
+    ];
     for rel in candidates.into_iter().flatten() {
         let path = root.join(&rel);
         if !is_image(&path) || !path.is_file() {
             continue;
         }
         inside_root(&root, &path)?;
-        return fs::read(&path).map(tauri::ipc::Response::new).map_err(|e| e.to_string());
+        return fs::read(&path)
+            .map(tauri::ipc::Response::new)
+            .map_err(|e| e.to_string());
     }
     Err("画像が見つかりません".into())
 }
@@ -554,10 +597,19 @@ mod tests {
 
     #[test]
     fn image_src_is_relative_to_the_note() {
-        assert_eq!(relative_from(Path::new("a/b"), Path::new("a/b/attachments/x.png")), "attachments/x.png");
-        assert_eq!(relative_from(Path::new("a/b"), Path::new("img/x.png")), "../../img/x.png");
+        assert_eq!(
+            relative_from(Path::new("a/b"), Path::new("a/b/attachments/x.png")),
+            "attachments/x.png"
+        );
+        assert_eq!(
+            relative_from(Path::new("a/b"), Path::new("img/x.png")),
+            "../../img/x.png"
+        );
         assert_eq!(relative_from(Path::new(""), Path::new("x.png")), "x.png");
-        assert_eq!(join_inside(Path::new("a/b"), "../../img/x.png"), Some(PathBuf::from("img/x.png")));
+        assert_eq!(
+            join_inside(Path::new("a/b"), "../../img/x.png"),
+            Some(PathBuf::from("img/x.png"))
+        );
         assert_eq!(join_inside(Path::new("a"), "../../x.png"), None);
         assert_eq!(join_inside(Path::new(""), ".obsidian/x.png"), None);
     }

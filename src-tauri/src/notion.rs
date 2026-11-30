@@ -114,7 +114,10 @@ fn wait_turn() {
 #[derive(Clone, Copy)]
 enum Payload<'a> {
     Json(Option<&'a str>),
-    File { path: &'a Path, content_type: &'a str },
+    File {
+        path: &'a Path,
+        content_type: &'a str,
+    },
 }
 
 fn send(
@@ -313,7 +316,10 @@ const UPLOAD_TYPES: [(&str, &str); 4] = [
 #[tauri::command]
 pub async fn notion_upload_image(file_name: String, data: String) -> Result<String, String> {
     use base64::Engine as _;
-    let ext = file_name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    let ext = file_name
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default();
     let content_type = UPLOAD_TYPES
         .iter()
         .find(|(e, _)| *e == ext)
@@ -327,7 +333,8 @@ pub async fn notion_upload_image(file_name: String, data: String) -> Result<Stri
         .map_err(|e| format!("画像を読み取れませんでした: {e}"))?;
     tauri::async_runtime::spawn_blocking(move || {
         let token = stored_token().ok_or("Notion に接続されていません")?;
-        let body = serde_json::json!({ "filename": file_name, "content_type": content_type }).to_string();
+        let body =
+            serde_json::json!({ "filename": file_name, "content_type": content_type }).to_string();
         let created = request(&token, "POST", "/v1/file_uploads", Some(&body))?;
         let id = (created.status == 200)
             .then(|| serde_json::from_str::<serde_json::Value>(&created.body).ok())
@@ -343,12 +350,18 @@ pub async fn notion_upload_image(file_name: String, data: String) -> Result<Stri
             &token,
             "POST",
             &format!("/v1/file_uploads/{id}/send"),
-            Payload::File { path: &file, content_type },
+            Payload::File {
+                path: &file,
+                content_type,
+            },
         );
         let _ = fs::remove_file(&file);
         let sent = sent?;
         if sent.status != 200 {
-            return Err(format!("Notion に画像を送れませんでした（{}）", sent.status));
+            return Err(format!(
+                "Notion に画像を送れませんでした（{}）",
+                sent.status
+            ));
         }
         Ok(id)
     })
