@@ -27,6 +27,7 @@ tauri-plugin-shell = "2"
 base64 = "0.22"
 sha2 = "0.10"
 notify = "8"
+keyring = { version = "3", features = ["apple-native"] }
 # Library search index (search_index.rs); bundled for FTS5 trigram + contentless_delete.
 rusqlite = { version = "=0.41.1", features = ["bundled"] }
 

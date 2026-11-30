@@ -21,10 +21,14 @@ export function removeNoteVault(vaultId: string): Promise<void> {
   return invoke("note_vault_remove", { vaultId });
 }
 
-/** Registers a provider for every available vault (desktop app only). */
+/** Registers the connected external stores: every available vault, then Notion (desktop app only). */
 export async function connectNoteVaults(): Promise<void> {
   const vaults = await listNoteVaults().catch(() => []);
-  setExternalNoteProviders(vaults.filter((vault) => vault.available).map((vault) => createVaultNoteProvider(vault, invoke)));
+  const { notionProviders } = await import("./notion/notionSync");
+  setExternalNoteProviders([
+    ...vaults.filter((vault) => vault.available).map((vault) => createVaultNoteProvider(vault, invoke)),
+    ...(await notionProviders().catch(() => [])),
+  ]);
 }
 
 let listening: Promise<void> | null = null;

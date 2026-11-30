@@ -24,7 +24,14 @@ export const RawBlock = Node.create({
     return [{ tag: "pre[data-raw-block]", getAttrs: (el) => ({ text: (el as HTMLElement).textContent ?? "" }) }];
   },
   renderHTML({ node }) {
-    return ["pre", { "data-raw-block": node.attrs.kind, contenteditable: "false" }, node.attrs.text];
+    const text = String(node.attrs.text);
+    // A Notion block Versio does not edit: name it and show its text instead of the comment syntax.
+    const notion = /^<!-- notion:\S+ (\S+)\n?([\s\S]*?)\n?-->$/.exec(text);
+    if (notion) {
+      const label = `Notion の ${notion[1]}（Versio では編集できません）`;
+      return ["pre", { "data-raw-block": "notion", contenteditable: "false", title: label }, notion[2] ? `${label}\n${notion[2]}` : label];
+    }
+    return ["pre", { "data-raw-block": node.attrs.kind, contenteditable: "false" }, text];
   },
   renderMarkdown(node) {
     return node.attrs?.text ?? "";
