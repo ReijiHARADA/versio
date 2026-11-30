@@ -12,17 +12,11 @@ dist
 dist-ssr
 *.local
 
-# Tauri staged translation-server (built by scripts/stage-translation-bundle.sh)
+# Tauri staged bundle resources
 src-tauri/bundled-resources/
 .build-timings
 
-# Python / MADLAD server
-translation-server/.venv/
-translation-server/venv/
-translation-server/.venv-mlx/
-translation-server/.venv-mlx-bf16/
-translation-server/.venv.backup.py39/
-translation-server/models/
+# Python caches
 **/__pycache__/
 *.py[cod]
 .Python
@@ -41,9 +35,9 @@ translation-server/models/
 # Real paper PDFs used for reading-order / extraction eval (not committed).
 # Re-fetch OA pending set with: node scripts/fetch-oa-europepmc.mjs
 # Catalog baseline: npm run fetch:real-papers
-test-data/real-papers/
-# Source PDFs, browser exports, and reports from the development-only visual evaluator.
-test-data/extraction-evaluation/
+# test-data/ is local only (real papers, gold sets, audits, reports); committed fixtures live in
+# test-fixtures/ and old committed reports in docs/history/evidence/. Worktrees symlink its subfolders.
+test-data/
 test-fixtures/real-papers/pending-pdfs/**/*.pdf
 !test-fixtures/real-papers/pending-pdfs/_quarantine/README.md
 
@@ -80,27 +74,19 @@ audit-manual-review*.json
 .serena/
 demo-output/
 
-# Field-level gold corpus (local evaluation only)
-test-data/field-gold
-tools/doc-structure-probe/.build/
-tools/grobid-parity/build/
+scripts/doc-structure-probe/.build/
+scripts/grobid-parity/build/
 
 # llama.cpp sidecar build (scripts/build-llama-server.sh)
 .cache/llama.cpp/
 src-tauri/binaries/
 
-# Element gold (arXiv / ACL PDFs and LaTeX-derived gold; local only)
-test-data/element-gold
-
-# Local extraction audits / gold data (worktrees symlink these, so no trailing slash)
-test-data/extraction-audit
-test-data/paragraph-gold
 graphify-out/
 # Local LLM bench run outputs
-translation-server/scripts/local_llm_bench/log-*.txt
-translation-server/scripts/local_llm_bench/out-*.json
-translation-server/scripts/local_llm_bench/fixture.json
-translation-server/scripts/local_llm_bench/judge/
+benchmarks/translation/local_llm_bench/log-*.txt
+benchmarks/translation/local_llm_bench/out-*.json
+benchmarks/translation/local_llm_bench/fixture.json
+benchmarks/translation/local_llm_bench/judge/
 
 # Blender scene saved for inspection by design/intro/stapler_intro.py (INTRO_BLEND)
 design/intro/*.blend

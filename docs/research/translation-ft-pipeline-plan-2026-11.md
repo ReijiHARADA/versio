@@ -45,7 +45,7 @@ sources:
 | 項目 | 方針 |
 |---|---|
 | 比較の基準 | PLaMo 3 Translate 2B Q4_K_M。`form: plain` は本番と同じにします |
-| 評価 | `translation-server/scripts/local_llm_bench/` を使います。Q4_K_M に量子化した後のモデルで測ります |
+| 評価 | `benchmarks/translation/local_llm_bench/` を使います。Q4_K_M に量子化した後のモデルで測ります |
 | 採点 | 訳したモデルを伏せて、Claude が MQM で採点します。比べるモデルは同じ回で採点します |
 | 原文 | PMC の OA Subset のうち、CC0 / CC BY 4.0 の論文だけを使います。本文は PDF ではなく JATS XML から取ります |
 | 学習データの機械チェック | `src/services/translation/translationCheck.ts` と同じ判定（訳の崩れ、数値・引用・URL の保持）を使います |

@@ -104,7 +104,7 @@ Manual source/output comparison of the 17 clean prose rows (the eighteenth is ac
 
 Across the current and v54 temperature-0.3 replay, the same cognitive paragraph differed in citation formatting and gate outcome, illustrating generation variation. After recomputing old and current outputs with the fixed gate, all 18 from each pass. Do not interpret this as a quality improvement in generation: the only code change affects citation representation equivalence.
 
-No production model routing, prompt, or MADLAD decode behavior was changed. `CURRENT_STATE.md` and `test-data/real-papers/audit-progress.json` record the checkpoint. Next: evaluate generic domain-term preservation or terminology-resource support on new held-out papers and human-review every candidate accept; separately investigate why the MADLAD server falls back on the cognitive scope paragraph. The <=5% ordinary-body fallback and near-zero unsafe-accept goals remain unmet.
+No production model routing, prompt, or MADLAD decode behavior was changed. `CURRENT_STATE.md` and `docs/history/evidence/audit-progress.json` record the checkpoint. Next: evaluate generic domain-term preservation or terminology-resource support on new held-out papers and human-review every candidate accept; separately investigate why the MADLAD server falls back on the cognitive scope paragraph. The <=5% ordinary-body fallback and near-zero unsafe-accept goals remain unmet.
 
 
 ## v59 continuation: saved M2M100 candidate review

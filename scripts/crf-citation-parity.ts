@@ -14,7 +14,7 @@ const raws = manifest.documents.filter((d) => d.language === "en").flatMap((d) =
   const file = path.join(root, "test-data/field-gold", d.id, "gold.json");
   return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as { fields: { references: Array<{ raw: string }> } }).fields.references.slice(0, 3).map((r) => r.raw) : [];
 }).slice(0, (process.argv.includes("--limit") ? Number(process.argv[process.argv.indexOf("--limit") + 1]) : 60));
-const java = spawnSync(path.join(root, "tools/grobid-parity/run-citation.sh"), [], { cwd: root, input: raws.join("\n"), encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+const java = spawnSync(path.join(root, "scripts/grobid-parity/run-citation.sh"), [], { cwd: root, input: raws.join("\n"), encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
 if (java.status !== 0) throw new Error(java.stderr || "GROBID parity tool failed");
 const groups = java.stdout.split("@@@\n").slice(1).map((group) => group.trim().split("\n").filter(Boolean).map((row) => row.trim().split(/\s+/)));
 let rows = 0, matchingRows = 0, labels = 0, matchingLabels = 0;

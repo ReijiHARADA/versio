@@ -59,14 +59,6 @@ npm run verify:browser
 
 スクリーンショットは `test-results/browser-verify/` に出ます（gitignore）。
 
-### 一括起動（ブラウザ開発）
-
-```bash
-./start.sh
-```
-
-`npm run dev` を起動します。ブラウザでは翻訳は動きません（PLaMo は `.app` / `tauri:dev` のみ）。
-
 ### リリース用 `.app`
 
 ```bash
@@ -80,7 +72,7 @@ npm run tauri:build:clean
 open "src-tauri/target/release/bundle/macos/Versio.app"
 ```
 
-`beforeBuildCommand`（`scripts/before-build.sh`）は frontend build。`llama-server` は `tauri-build.sh` が `npm run build:llama-server` で用意し、モデルは同梱しません。phase 時間は [docs/BUILD_TIMINGS.md](./docs/BUILD_TIMINGS.md)。
+`beforeBuildCommand`（`scripts/before-build.sh`）は frontend build。`llama-server` は `tauri-build.sh` が `npm run build:llama-server` で用意し、モデルは同梱しません。phase 時間は [docs/BUILD_TIMINGS.md](./BUILD_TIMINGS.md)。
 
 ### テストと実論文 PDF
 
@@ -128,4 +120,4 @@ Apple Vision は `.app` または `npm run tauri:dev` だけです。ブラウ�
 
 ## 速度
 
-論文全体の翻訳時間の計測は [docs/research/local-llm-translation-bench-2026-11.md](./docs/research/local-llm-translation-bench-2026-11.md) です。
+論文全体の翻訳時間の計測は [docs/research/local-llm-translation-bench-2026-11.md](./research/local-llm-translation-bench-2026-11.md) です。
