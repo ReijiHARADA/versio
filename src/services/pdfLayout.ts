@@ -6938,7 +6938,11 @@ export function reconstructDocument(inputPages: ExtractedPage[]): {
   const tableRows = tableRowHeights(lines);
   const longLines = lines.filter((l) => l.text.length > 40);
   const proseLines = longLines.filter((l) => !tableRows.has(rowKey(l)));
-  const bodyFont = median((proseLines.length >= 20 ? proseLines : longLines).map((l) => l.fontSize)) || 10;
+  const allLongFont = median(longLines.map((l) => l.fontSize)) || 10;
+  // (Only when table rows are a large share of the long lines, and only upward: a rail beside two columns on page one
+  // also sets three pieces on a height.)
+  const proseFont = proseLines.length >= 20 && proseLines.length <= longLines.length * 0.7 ? median(proseLines.map((l) => l.fontSize)) : 0;
+  const bodyFont = proseFont > allLongFont ? proseFont : allLongFont;
 
   const blocks = groupLinesIntoBlocks(lines, bodyFont);
   const mastheadBoundary = blocks.find((block) => block.pageStart === 1 && block.role === "paragraph" && block.text.length >= 240)?.bbox.y ?? 420;
