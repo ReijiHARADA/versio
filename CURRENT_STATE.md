@@ -69,6 +69,7 @@ user-visible な現在状態だけを書く。日付つきの作業ログ・計�
 5. 100 本規模の section-stratified sampling と manual semantic review が不足。
 6. 抽出コードの `formats/` 外に出版社・誌名別の判定が 66 行残る（ROADMAP B1 と不一致）。増加はテストで禁止済み、移行計画は [docs/EXTRACTION_SPECIAL_CASES.md](./docs/EXTRACTION_SPECIAL_CASES.md)。
 7. 元 PDF を開く操作・Vision OCR は macOS 以外未対応。
+8. macOS でウィンドウ端をドラッグしてリサイズしている間だけ、カード外周の右の余白が消える／太る（手を離すと戻る）。WKWebView がライブリサイズ中に描画を止める仕様で、アプリ側では直せない。切り分けと選択肢は [docs/research/macos-live-resize-webkit-2026-11.md](./docs/research/macos-live-resize-webkit-2026-11.md)。
 
 ## 診断の入口
 
