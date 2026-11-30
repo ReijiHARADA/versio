@@ -53,6 +53,9 @@
   /* Selected nav / outline / toolbar chip: solid accent, white label (both themes) */
   --color-selection-bg: var(--color-accent);
   --color-selection-fg: #ffffff;
+  /* Sidebar rows without a label colour select in neutral gray. */
+  --color-sidebar-selection-bg: var(--gray-300);
+  --color-sidebar-selection-fg: var(--gray-950);
 
   /* Finder-style labels for folders and tags (see src/domain/labelColors.ts) */
   --label-red: #e5484d;
@@ -281,6 +284,8 @@
   --color-danger: #f28b82;
   --color-success: #6ee7b7;
   --color-favorite: #fdd663;
+  --color-sidebar-selection-bg: var(--gray-700);
+  --color-sidebar-selection-fg: #ffffff;
   --color-selection-favorite-bg: #f4b400;
   --color-selection-favorite-fg: #2b1f00;
   --color-selection-danger-bg: #d93025;
