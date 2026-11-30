@@ -68,7 +68,7 @@ sources: [/docs/superpowers/specs/2026-11-16-plamo-translation-engine-design.md]
   - `checkTranslation(source: string, output: string): { ok: boolean; breakdown: string[]; lostFacts: string[] }`
   - `isAcceptableTranslation(output: string, source: string): boolean`, which returns `checkTranslation(source, output).ok`. The argument order matches `isPlausibleJaTranslation` so call sites swap 1:1.
 
-Port `translation-server/scripts/local_llm_bench/checks.py` (`facts`, `kept`, `check`) faithfully, with NFKC via `String.prototype.normalize("NFKC")`. The only intentional difference is that the length-ratio rule applies only when `source.trim().length >= 40`. `ok` means both `breakdown` and `lostFacts` are empty.
+Port `benchmarks/translation/local_llm_bench/checks.py` (`facts`, `kept`, `check`) faithfully, with NFKC via `String.prototype.normalize("NFKC")`. The only intentional difference is that the length-ratio rule applies only when `source.trim().length >= 40`. `ok` means both `breakdown` and `lostFacts` are empty.
 
 - [ ] **Step 1: Write failing tests**
 
@@ -282,7 +282,7 @@ The download errors `checksum_mismatch` and network failure show "ダウンロ�
   - `AGENTS.md` (Translation section)
   - `CURRENT_STATE.md`
   - `QUICKSTART.md`
-  - `translation-server/scripts/local_llm_bench/paperbench.py` (add `--token` and `--port`, sending `Authorization: Bearer`)
+  - `benchmarks/translation/local_llm_bench/paperbench.py` (add `--token` and `--port`, sending `Authorization: Bearer`)
 
 **AGENTS.md Translation section — replace the MADLAD-production bullets with:**
 - The production engine is PLaMo 3 Translate 2B Q4_K_M on a bundled static `llama-server` sidecar (port 8766, per-launch token, lazy start, `-np 8 -c 65536`).

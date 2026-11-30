@@ -1,4 +1,4 @@
-/** Reader right inspector: one tab of paper-attached info at a time (see UI_INTERACTION_PRINCIPLES.md). */
+/** Reader right inspector: one tab of paper-attached info at a time (see docs/UI_INTERACTION_PRINCIPLES.md). */
 export type ReaderInspectorTab = "info" | "notes" | "glossary";
 /** What the inspector shows: a saved tab, or in-paper search results while ⌘F search is active (never saved). */
 export type ReaderInspectorView = ReaderInspectorTab | "search";

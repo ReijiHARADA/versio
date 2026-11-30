@@ -9,7 +9,7 @@ Improve Versio academic-paper translation quality to practical research use:
 - ordinary body paragraph reader-visible fallback <= 5%
 - hallucination / numeric / citation / statistical notation / experimental-condition corruption near zero
 - do not reduce risk merely by increasing fallback
-- keep `TRANSLATION_CORPUS_AUDIT.md` and `test-data/real-papers/audit-progress.json` updated
+- keep `TRANSLATION_CORPUS_AUDIT.md` and `docs/history/evidence/audit-progress.json` updated
 - if external or paid APIs are considered, recheck free-tier availability before every use
 
 ## Process state

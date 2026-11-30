@@ -36,7 +36,7 @@ Versio は、誌面の見た目を複製するのではなく、タイトル・�
 - **誤読を防ぐ設計** — 翻訳後に数値・引用・否定表現などの不整合を点検し、問題があれば警告や原文表示に切り替えます
 - **スマホでも読める** — 論文を EPUB に変換して持ち歩けます。実在する論文 PDF 1,432 本で変換を試し、1,423 本（99.4%）で成功しました
 
-> 抽出・翻訳の精度は現在も改善中です。最新の状態は [CURRENT_STATE.md](./CURRENT_STATE.md) を参照してください。
+> 抽出・翻訳の精度は現在も改善中です。最新の状態は [CURRENT_STATE.md](./docs/CURRENT_STATE.md) を参照してください。
 
 ## 主な機能
 
@@ -53,7 +53,7 @@ Versio は、誌面の見た目を複製するのではなく、タイトル・�
 
 - macOS（Apple Silicon。翻訳は Metal で端末内実行）
 - Tauri 2 デスクトップアプリ（推奨）。ブラウザ UI のみの開発モードも利用可（OCR なし）
-- Windows / クラウド同期 / 常設 AI チャットは現時点では対象外です（[ROADMAP.md](./ROADMAP.md)）
+- Windows / クラウド同期 / 常設 AI チャットは現時点では対象外です（[ROADMAP.md](./docs/ROADMAP.md)）
 
 ## インストール
 
@@ -83,7 +83,7 @@ npm run tauri:build:clean
 open "src-tauri/target/release/bundle/macos/Versio.app"
 ```
 
-セットアップやトラブルシュートは [QUICKSTART.md](./QUICKSTART.md)、ビルド時間の目安は [docs/BUILD_TIMINGS.md](./docs/BUILD_TIMINGS.md) にあります。
+セットアップやトラブルシュートは [QUICKSTART.md](./docs/QUICKSTART.md)、ビルド時間の目安は [docs/BUILD_TIMINGS.md](./docs/BUILD_TIMINGS.md) にあります。
 
 ```bash
 npm test
@@ -93,18 +93,18 @@ npm run verify:browser   # Playwright（dev / preview 起動後）
 
 ## ロードマップ
 
-個人向けの機能は無料・オープンソースで公開しています。今後は、読んだ論文・注釈・コメントを研究室に蓄積し、先輩の知見を後輩へ引き継げる**研究室向けの共有機能**の開発を予定しています。詳細は [ROADMAP.md](./ROADMAP.md) を参照してください。
+個人向けの機能は無料・オープンソースで公開しています。今後は、読んだ論文・注釈・コメントを研究室に蓄積し、先輩の知見を後輩へ引き継げる**研究室向けの共有機能**の開発を予定しています。詳細は [ROADMAP.md](./docs/ROADMAP.md) を参照してください。
 
 ## ドキュメント
 
 | 文書 | 内容 |
 | --- | --- |
-| [CURRENT_STATE.md](./CURRENT_STATE.md) | いまの実装の状態（機能・制限・検証） |
-| [ROADMAP.md](./ROADMAP.md) | これから達成するプロダクト目標 |
-| [QUICKSTART.md](./QUICKSTART.md) | 起動・環境・トラブルシュート |
-| [UI_INTERACTION_PRINCIPLES.md](./UI_INTERACTION_PRINCIPLES.md) | UI の設計原則 |
-| [DATA_ARCHITECTURE.md](./DATA_ARCHITECTURE.md) | Paper Package / SQLite |
-| [ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md](./ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md) | PDF 抽出のアーキテクチャ |
+| [CURRENT_STATE.md](./docs/CURRENT_STATE.md) | いまの実装の状態（機能・制限・検証） |
+| [ROADMAP.md](./docs/ROADMAP.md) | これから達成するプロダクト目標 |
+| [QUICKSTART.md](./docs/QUICKSTART.md) | 起動・環境・トラブルシュート |
+| [UI_INTERACTION_PRINCIPLES.md](./docs/UI_INTERACTION_PRINCIPLES.md) | UI の設計原則 |
+| [DATA_ARCHITECTURE.md](./docs/DATA_ARCHITECTURE.md) | Paper Package / SQLite |
+| [ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md](./docs/ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md) | PDF 抽出のアーキテクチャ |
 | [TRANSLATION_CORPUS_AUDIT.md](./docs/history/TRANSLATION_CORPUS_AUDIT.md) | 旧エンジン（MADLAD）時代の翻訳品質監査（履歴） |
 | [P0_HARDENING.md](./docs/history/P0_HARDENING.md) | 2026-09 のセキュリティ・起動・再現ビルドの改善メモ（履歴） |
 | [docs/](./docs/) | ベンチマーク・評価・リリース手順など |

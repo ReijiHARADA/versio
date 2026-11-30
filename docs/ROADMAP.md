@@ -8,9 +8,9 @@ tags: [roadmap]
 # Versio ロードマップ
 
 > 2026-11-30  
-> **これから達成するプロダクト目標**だけを書く。いまの実装は [CURRENT_STATE.md](./CURRENT_STATE.md)。製品の定義と起動は [README.md](./README.md)。
+> **これから達成するプロダクト目標**だけを書く。いまの実装は [CURRENT_STATE.md](./CURRENT_STATE.md)。製品の定義と起動は [README.md](../README.md)。
 
-通常の実装修正では本書を更新しない。目標・優先度・スコープが変わったときだけ更新する（[AGENTS.md](./AGENTS.md)）。
+通常の実装修正では本書を更新しない。目標・優先度・スコープが変わったときだけ更新する（[AGENTS.md](../AGENTS.md)）。
 
 抽出・翻訳の内部改善は **別ワークストリーム**（§B）。Product / UX と混同しない。
 
@@ -140,7 +140,7 @@ UI の置き方は [UI_INTERACTION_PRINCIPLES.md](./UI_INTERACTION_PRINCIPLES.md
 
 詳細仕様・ベンチ・監査手順は専門文書へ。ここは受け入れ目標のみ。
 
-参照: [ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md](./ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md)、[TRANSLATION_CORPUS_AUDIT.md](./docs/history/TRANSLATION_CORPUS_AUDIT.md)
+参照: [ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md](./ACADEMIC_PDF_EXTRACTION_ARCHITECTURE.md)、[TRANSLATION_CORPUS_AUDIT.md](./history/TRANSLATION_CORPUS_AUDIT.md)
 
 ### B0. 継続的な保守リファクタリング
 
@@ -162,7 +162,7 @@ UI の置き方は [UI_INTERACTION_PRINCIPLES.md](./UI_INTERACTION_PRINCIPLES.md
 **Done when**
 
 - JATS 正解の段落監査（評価用 test セット）で intact 98% 以上、警告ブロック 500 以下、誤警告 50 以下。ゲートを緩めて警告を外さない
-- 現状値と測り方は [docs/extraction-next-steps.md](./docs/extraction-next-steps.md)
+- 現状値と測り方は [docs/extraction-next-steps.md](./extraction-next-steps.md)
 - 壊れた PDF ごとに heuristic if を増やさない方針を維持する
 
 ### B2. 数式・引用・表
@@ -181,7 +181,7 @@ UI の置き方は [UI_INTERACTION_PRINCIPLES.md](./UI_INTERACTION_PRINCIPLES.md
 
 - 通常の pdfLaTeX 出力はタグ付き PDF ではなく、数式・表の構造は PDF に残っていない（LaTeX の tagging project で作った少数の PDF のみ）。タグ付き PDF（StructTree）があれば使うが、主経路にはしない
 - arXiv の論文は LaTeX ソース（`/e-print/<id>`）を取得できる場合がある。ソースがあれば数式・表をソースから取る経路を検討する（取得はユーザー操作起点・ローカル保存、取れなければ PDF 抽出のまま）
-- 表・数式の抽出の現状値と失敗例を先に測ってから着手する（[docs/extraction-next-steps.md](./docs/extraction-next-steps.md)）
+- 表・数式の抽出の現状値と失敗例を先に測ってから着手する（[docs/extraction-next-steps.md](./extraction-next-steps.md)）
 
 ### B3. 翻訳の一貫性
 
@@ -189,7 +189,7 @@ UI の置き方は [UI_INTERACTION_PRINCIPLES.md](./UI_INTERACTION_PRINCIPLES.md
 
 **Done when** — 監査コーパスで当該失敗が減り、原文との 1 対 1 を崩さない。エンジンを替えるときは `docs/research/local-llm-translation-bench-2026-11.md` のベンチを取り直す。
 
-**論文翻訳特化モデル（検証中）** — CC 論文の合成対訳で CAT-Translate 3.3B（MIT）を QLoRA し、PLaMo を超えられるかを打ち切り条件つきで確かめる。方針は [docs/research/translation-ft-pipeline-plan-2026-11.md](./docs/research/translation-ft-pipeline-plan-2026-11.md)。
+**論文翻訳特化モデル（検証中）** — CC 論文の合成対訳で CAT-Translate 3.3B（MIT）を QLoRA し、PLaMo を超えられるかを打ち切り条件つきで確かめる。方針は [docs/research/translation-ft-pipeline-plan-2026-11.md](./research/translation-ft-pipeline-plan-2026-11.md)。
 
 - 最初に教師（gpt-oss-20b / 120b）を測り、PLaMo（MQM 0.59）以上でなければ計画を止めて PLaMo を使い続ける
 - QLoRA 約 1,000 件で、学習なしの MQM 3.89 との差が半分以上縮まる（2.2 以下）ことが続行の条件

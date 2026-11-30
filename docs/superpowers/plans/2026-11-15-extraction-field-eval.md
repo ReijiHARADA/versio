@@ -225,8 +225,8 @@
 ### Task 8: macOS 標準（C）
 
 **Files:**
-- Create: `tools/doc-structure-probe/Package.swift`, `tools/doc-structure-probe/Sources/main.swift`, `src/evaluation/fieldGold/adapters/apple.ts`
-- Modify: `scripts/run-field-eval.ts`（`--parser apple`）、`.gitignore`（`tools/doc-structure-probe/.build/`）
+- Create: `scripts/doc-structure-probe/Package.swift`, `scripts/doc-structure-probe/Sources/main.swift`, `src/evaluation/fieldGold/adapters/apple.ts`
+- Modify: `scripts/run-field-eval.ts`（`--parser apple`）、`.gitignore`（`scripts/doc-structure-probe/.build/`）
 - Test: `src/test/evaluation/fieldGoldAppleAdapter.test.ts`
 
 **Interfaces:**
