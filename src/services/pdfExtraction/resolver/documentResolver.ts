@@ -777,7 +777,8 @@ export function isArticleHistoryChrome(text: string): boolean {
   const t = text.trim();
   // (So is the sidebar's own citation of the article: `CITATION Limbu YB and Gautam RK (2023) The determinants …`
   // and its tail `doi: 10.3389/fpubh.2023.1162861 a meta-review …`.)
-  if (/^CITATION\s+\S/.test(t) || /^doi:\s*10\.3389\/\S+\s+\S/.test(t)) return true;
+  // (The rail's bare `CITATION` label, set as its own line, is chrome as well.)
+  if (/^CITATION(?:\s+\S|$)/.test(t) || /^doi:\s*10\.3389\/\S+\s+\S/.test(t)) return true;
   // (And the rail's licence: `… This is an open-access article distributed under the terms of the Creative Commons …`.)
   if (/\bopen[- ]access article distributed under the terms of the Creative Commons\b/i.test(t) && /reproduction in other forums is permitted/i.test(t)) return true;
   return new RegExp(`^${HISTORY_LABEL}$`).test(t) ||
@@ -1684,7 +1685,8 @@ function markColonStructuredFrontAbstracts(nodes: CanonicalNode[]): CanonicalNod
  */
 /** DovePress body column often paints abstract wrap lines as `copyright`. */
 /** A suggested citation (`Surname A, Surname B and Surname C (2026) Title…`) is metadata, not body prose. */
-const SUGGESTED_CITATION = /^[A-Z][\p{L}'’-]+\s+[A-Z]{1,3}(?:,\s*[A-Z][\p{L}'’-]+\s+[A-Z]{1,3})*(?:,?\s+(?:and|&)\s+[A-Z][\p{L}'’-]+\s+[A-Z]{1,3})?\s*\(\d{4}\)/u;
+// Initials may be hyphenated (`Jang Y-S (2026)`).
+const SUGGESTED_CITATION = /^[A-Z][\p{L}'’-]+\s+[A-Z](?:-?[A-Z]){0,2}(?:,\s*[A-Z][\p{L}'’-]+\s+[A-Z](?:-?[A-Z]){0,2})*(?:,?\s+(?:and|&)\s+[A-Z][\p{L}'’-]+\s+[A-Z](?:-?[A-Z]){0,2})?\s*\(\d{4}\)/u;
 
 function demotePageOneProseCopyrights(nodes: CanonicalNode[]): CanonicalNode[] {
   return nodes.map((node) => {
