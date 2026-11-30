@@ -789,6 +789,12 @@ export function isArticleHistoryChrome(text: string): boolean {
     new RegExp(`^(?:Received|Revised|Accepted|Published(?: online)?):\\s*${HISTORY_DATE}$`).test(t);
 }
 
+/** `7 / 30`: the page's own number over the page total. */
+export function isPageCounter(text: string, page: number): boolean {
+  const m = /^(\d{1,4})\s*\/\s*(\d{1,4})$/.exec(text.trim());
+  return Boolean(m) && Number(m![1]) === page && Number(m![2]) >= page;
+}
+
 /** Frontiers-style editorial chrome and abstract lead-ins that layout promotes to heading. */
 export function demoteEditorialChromeHeadings(nodes: CanonicalNode[]): CanonicalNode[] {
   const titleText = nodes.find((n) => n.role === "title")?.text?.trim().toLowerCase() ?? "";
@@ -4706,6 +4712,20 @@ export function resolveCanonicalDocument(input: {
       page: node.pageStart,
       bbox: node.boundingBoxes[0],
       reason: "article history label or date of the first-page sidebar",
+    }],
+  });
+  // A page counter `7 / 30` (this page of the total) is page chrome on any page: kept, it showed up as a footnote.
+  nodes = nodes.map((node) => !isPageCounter(node.text ?? "", node.pageStart) ||
+    !["paragraph", "footnote", "other", "table"].includes(node.role) ? node : {
+    ...node,
+    role: "header" as const,
+    evidence: [...node.evidence, {
+      source: "generic-heuristic" as const,
+      label: "page-counter-chrome",
+      confidence: 0.85,
+      page: node.pageStart,
+      bbox: node.boundingBoxes[0],
+      reason: "page counter of the page and the page total",
     }],
   });
   // Several promotion paths can make a display-math or chart fragment a heading

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoteEditorialChromeHeadings, isArticleHistoryChrome, isNumberedLineInSentence, isProseRowAsHeading } from "../../services/pdfExtraction/resolver/documentResolver";
+import { demoteEditorialChromeHeadings, isArticleHistoryChrome, isPageCounter, isNumberedLineInSentence, isProseRowAsHeading } from "../../services/pdfExtraction/resolver/documentResolver";
 import type { CanonicalNode } from "../../services/pdfExtraction/canonical/types";
 
 function heading(text: string, page = 2): CanonicalNode {
@@ -380,6 +380,15 @@ describe("isNumberedLineInSentence", () => {
   it("keeps a title after a truncated paragraph or a finished one", () => {
     expect(isNumberedLineInSentence(node("heading", "5.1 Positioning within yoga mental health literature"), node("paragraph", "were collected from interviews and participant feedback"), node("paragraph", "Rather than asserting"))).toBe(false);
     expect(isNumberedLineInSentence(node("heading", "2 (11.8%) reported thyroid medication"), node("paragraph", "The sample was described in full detail above."), undefined)).toBe(false);
+  });
+});
+
+describe("isPageCounter", () => {
+  it("flags the page's own number over the total", () => {
+    expect(isPageCounter("7 / 30", 7)).toBe(true);
+    expect(isPageCounter("7/30", 7)).toBe(true);
+    expect(isPageCounter("3 / 30", 7)).toBe(false);
+    expect(isPageCounter("7 / 5", 7)).toBe(false);
   });
 });
 
