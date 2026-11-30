@@ -52,6 +52,7 @@ import { useReaderReadingPosition } from "./hooks/useReaderReadingPosition";
 import styles from "./ReaderScreen.module.css";
 import { Presence, MotionAside, MOTION_EXIT_PANE_MS } from "../ui/Presence";
 import motion from "../../styles/motion.module.css";
+import { SelectionHighlightOverlay } from "./selection/SelectionHighlightOverlay";
 import { useCitationDragSource, type CitationGrab } from "./selection/useCitationDragSource";
 import { correspondingOriginal, type NoteCitation } from "../../services/notes/citation";
 import { useReaderJump } from "../../stores/readerJumpStore";
@@ -561,6 +562,7 @@ export function ReaderScreen({ paperId: paneId, onClosePane }: ReaderScreenProps
           data-inspector-follow="center"
           aria-label="論文本文"
         >
+          <SelectionHighlightOverlay containerRef={contentRef} />
           <PaperContent
             ref={paperContentRef}
             paper={paper}
