@@ -3729,6 +3729,34 @@ function groupLinesIntoBlocks(
           lines[k].column === line.column && Math.abs(lines[k].fontSize - line.fontSize) < 0.3) k += 1;
         return lines[k]?.page === line.page && lines[k].fontSize <= line.fontSize - 0.6;
       })();
+    // A body-size heading (`4.1.2.1 Mismatch between existing brain-computer` / `interface books and …` /
+    // `interface curriculum`) wraps in its own face: the lines that keep the heading's font, flush with it, before
+    // the body's font begins, are the heading's.
+    const faceOf = (l: { items: Array<{ fontName: string }> }) => new Set(l.items.map((item) => item.fontName));
+    const sameFace = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((name) => b.has(name));
+    const headingFaceWrapContinue =
+      currentRole === "heading" &&
+      forcedRole === "paragraph" &&
+      current.length <= 2 &&
+      /^\d+(?:\.\d+)+\.?\s/.test(current[0].text.trim()) &&
+      line.page === current[0].page &&
+      line.column === current[0].column &&
+      Math.abs(line.fontSize - current[0].fontSize) < 0.3 &&
+      Math.abs(line.x - current[0].x) <= baseFont * 0.5 &&
+      line.y - current[current.length - 1].y < line.fontSize * 1.8 &&
+      !/[.!?:;,]\s*$/.test(current[current.length - 1].text.trim()) &&
+      !/^\d+(?:\.\d+)*\.?\s/.test(line.text.trim()) &&
+      sameFace(faceOf(line), faceOf(current[0])) &&
+      (() => {
+        const face = faceOf(current[0]);
+        let k = sourceIndex + 1;
+        while (k < lines.length && k <= sourceIndex + 2 && lines[k].page === line.page &&
+          lines[k].column === line.column && sameFace(faceOf(lines[k]), face)) k += 1;
+        const body = lines[k];
+        return body?.page === line.page && body.column === line.column &&
+          Math.abs(body.fontSize - line.fontSize) < 0.3 &&
+          [...faceOf(body)].every((name) => !face.has(name));
+      })();
 
 
     const repeatedGridBoundary =
@@ -3750,7 +3778,7 @@ function groupLinesIntoBlocks(
       (/^(?:key\s?words?|index terms)\b/i.test(line.text.trim()) ||
         // A structured-abstract label on a line of its own (`Trial registration`), not an inline `Conclusions:`.
         /^(?:background|objectives?|aims?|purpose|methods?|results?|conclusions?|trial registration|design|setting|participants|interventions?|findings|interpretation)$/i.test(line.text.trim()));
-    if (!keywordLabel && (mergeable || affiliationContinue || captionContinue || grantContinue || keywordContinuation || titleContinue || footnoteContinue || headingContinue || headingWrapContinue)) {
+    if (!keywordLabel && (mergeable || affiliationContinue || captionContinue || grantContinue || keywordContinuation || titleContinue || footnoteContinue || headingContinue || headingWrapContinue || headingFaceWrapContinue)) {
       current.push(line);
       continue;
     }
