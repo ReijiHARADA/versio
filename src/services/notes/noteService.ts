@@ -1,5 +1,5 @@
 import { getStorage } from "../../data/runtime";
-import { createLocalNoteProvider } from "./localProvider";
+import { createLocalNoteProvider, LOCAL_PROVIDER_ID } from "./localProvider";
 import type { NoteId, NoteProvider } from "./types";
 
 const providers = new Map<string, NoteProvider>();
@@ -20,6 +20,36 @@ export function setNoteProvidersForTests(list: NoteProvider[]): void {
 export function noteProviders(): NoteProvider[] {
   ensureProviders();
   return [...providers.values()];
+}
+
+/** Replaces the connected external stores (vaults, Notion); the app-local store always stays. */
+export function setExternalNoteProviders(list: NoteProvider[]): void {
+  ensureProviders();
+  for (const id of [...providers.keys()]) if (id !== LOCAL_PROVIDER_ID) providers.delete(id);
+  for (const provider of list) providers.set(provider.id, provider);
+}
+
+/** Where new notes go: the first connected external store, else app-local Markdown. */
+export function defaultNoteProvider(): NoteProvider {
+  const all = noteProviders();
+  return all.find((provider) => provider.id !== LOCAL_PROVIDER_ID) ?? all[0];
+}
+
+type ChangeListener = (ids: Set<NoteId>) => void;
+const changeListeners = new Set<ChangeListener>();
+
+/** Notes changed outside Versio (file watcher, remote edit). */
+export function onNotesChanged(listener: ChangeListener): () => void {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+}
+
+export function emitNotesChanged(ids: Iterable<NoteId>): void {
+  const set = new Set(ids);
+  if (set.size === 0) return;
+  for (const listener of changeListeners) listener(set);
 }
 
 export function parseNoteId(id: NoteId): { providerId: string; ref: string } {

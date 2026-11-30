@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { noteProviders, resolveNote } from "../services/notes/noteService";
+import { defaultNoteProvider, noteProviders, resolveNote } from "../services/notes/noteService";
+import { connectNoteVaults, listenNoteVaultChanges } from "../services/notes/vaultSync";
 import { noteTab, usePaperTabs } from "./paperTabsStore";
 import { useSplitView } from "./splitViewStore";
 import type { NoteId, NoteSummary } from "../services/notes/types";
@@ -9,7 +10,7 @@ type NoteState = {
   notes: NoteSummary[];
   loaded: boolean;
   refresh: () => Promise<void>;
-  /** Creates a note in the default (first) provider and returns it. */
+  /** Creates a note in the default store (a connected vault / Notion, else app-local) and returns it. */
   createNote: (title?: string) => Promise<NoteSummary>;
   /** Renames the note in its store and moves its tabs to the new id. Returns the new id. */
   renameNote: (id: NoteId, title: string) => Promise<NoteId>;
@@ -19,11 +20,13 @@ export const useNoteStore = create<NoteState>()((set, get) => ({
   notes: [],
   loaded: false,
   refresh: async () => {
+    await connectNoteVaults();
+    void listenNoteVaultChanges(() => void get().refresh());
     const lists = await Promise.all(noteProviders().map((provider) => provider.list().catch(() => [])));
     set({ notes: lists.flat(), loaded: true });
   },
   createNote: async (title = "無題のノート") => {
-    const [provider] = noteProviders();
+    const provider = defaultNoteProvider();
     const note = await provider.create(title);
     set({ notes: [...get().notes.filter((n) => n.id !== note.id), note] });
     return note;

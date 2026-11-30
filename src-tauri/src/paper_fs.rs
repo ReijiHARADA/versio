@@ -236,6 +236,11 @@ fn resolve_export_folder(app: &AppHandle, default_name: &str) -> Result<Option<P
     }
 }
 
+/// Finder folder picker (None when cancelled).
+pub(crate) fn choose_directory(prompt: &str) -> Result<Option<PathBuf>, String> {
+    choose_directory_with_prompt(prompt)
+}
+
 fn choose_directory_with_prompt(prompt: &str) -> Result<Option<PathBuf>, String> {
     let prompt = escape_applescript(prompt);
     let path = run_osascript(&format!(

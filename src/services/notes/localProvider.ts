@@ -23,13 +23,16 @@ export function fileNameForTitle(title: string): string {
   return (base || "無題のノート") + EXT;
 }
 
-async function freeRef(fs: FileSystem, dir: string, title: string): Promise<string> {
+/** First free `<dir><title>.md`, then `<title> 2.md`, … */
+export async function freeNoteRef(exists: (ref: string) => Promise<boolean>, dir: string, title: string): Promise<string> {
   const name = fileNameForTitle(title);
   const stem = name.slice(0, -EXT.length);
   let ref = dir + name;
-  for (let n = 2; await fs.exists(DIR + ref); n++) ref = `${dir}${stem} ${n}${EXT}`;
+  for (let n = 2; await exists(ref); n++) ref = `${dir}${stem} ${n}${EXT}`;
   return ref;
 }
+
+const freeRef = (fs: FileSystem, dir: string, title: string) => freeNoteRef((ref) => fs.exists(DIR + ref), dir, title);
 
 export function createLocalNoteProvider(getFs: () => Promise<FileSystem>): NoteProvider {
   const path = (ref: string) => {

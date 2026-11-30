@@ -979,3 +979,13 @@
   color: inherit;
   opacity: 0.7;
 }
+
+/* Store name above its notes when notes come from more than one place. */
+.noteGroupLabel {
+  padding: var(--spacing-xs) var(--spacing-sm) 0;
+  font-size: var(--font-size-tiny);
+  color: var(--color-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -33,6 +33,7 @@ import {
 import { showToast } from "../../stores/toastStore";
 import { SettingsCard, SettingsRow } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
+import { NoteStorageCard } from "./NoteStorageCard";
 import styles from "./SettingsScreen.module.css";
 
 type StorageSettingsSectionProps = {
@@ -312,6 +313,8 @@ export function StorageSettingsSection({
             </button>
           </SettingsRow>
         </SettingsCard>
+
+        <NoteStorageCard />
 
         <SettingsCard title="スマートフォン用EPUB同期">
           <SettingsRow
