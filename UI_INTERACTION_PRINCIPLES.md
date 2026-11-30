@@ -22,7 +22,7 @@ Versio の UI は、読書の流れを止めないことを最優先する。
 | **Sheet / Overlay** | 少し大きい一時作業 | Export、図の拡大、詳細 preview |
 | **Inspector** | 論文に付随する情報（本文ではない）の一覧・管理 | 論文情報、Notes 一覧、用語集一覧、検索中の結果一覧 |
 | **Modal** | 作業を止めないと進めない重大判断 | 取り消せない破壊操作 |
-| **Route** | ユーザーが明確に場所を移るとき | Library / Reader / Workspace / Settings |
+| **Route** | ユーザーが明確に場所を移るとき | Library / Reader / Workspace / Note / Settings |
 
 局所操作のために新 route を増やさない。通常の追加・編集・確認に modal を多用しない。本文上の操作で Inspector を勝手に開かない。
 

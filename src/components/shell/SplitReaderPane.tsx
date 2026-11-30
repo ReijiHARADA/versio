@@ -13,6 +13,7 @@ import styles from "./AppShell.module.css";
 import { suppressTextSelection } from "../../utils/dragSelection";
 import { SplitPaneContext } from "./splitPaneContext";
 
+const NoteScreen = lazy(() => import("../note/NoteScreen").then((m) => ({ default: m.NoteScreen })));
 const ReaderScreen = lazy(() => import("../reader/ReaderScreen").then((m) => ({ default: m.ReaderScreen })));
 
 
@@ -86,6 +87,8 @@ export function SplitReaderPane({ tab }: { tab: SplitTab }) {
                 <FavoritesScreen />
               ) : page === "/trash" ? (
                 <TrashScreen />
+              ) : kind === "note" ? (
+                <NoteScreen key={tab} noteId={id} />
               ) : kind === "paper" ? (
                 <ReaderScreen key={tab} paperId={id} onClosePane={() => useSplitView.getState().removeLeftTab(tab)} />
               ) : (

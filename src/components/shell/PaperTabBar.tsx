@@ -6,12 +6,14 @@ import {
   FolderIcon as Folder,
   InboxIcon as Inbox,
   LibraryIcon as Library,
+  NotebookMinimalisticIcon as Notebook,
   CloseIcon as X,
 } from "@solar-icons/react/linear";
 import { useLibraryCache } from "../../stores/libraryCache";
 import { useProjectStore } from "../../stores/projectStore";
+import { useNoteStore } from "../../stores/noteStore";
 import { releasePaperBody } from "../../services/paperBodyRelease";
-import { parseTab, tabForPath, tabPath, usePaperTabs, type TabKey } from "../../stores/paperTabsStore";
+import { parseTab, tabForPath, tabPath, usePaperTabs, type TabKey, type TabKind } from "../../stores/paperTabsStore";
 import { isPageTab, pagePath, pageTabForPath, useSplitView, type PageTab } from "../../stores/splitViewStore";
 import { useAppStore } from "../../stores/appStore";
 import { displayPaperTitle } from "../../services/translation/quality";
@@ -47,6 +49,8 @@ export function PaperTabBar() {
   const papers = useLibraryCache((state) => state.papers);
   const workspaceNodes = useProjectStore((state) => state.workspaceNodes);
   const workspaceLoaded = useProjectStore((state) => state.loaded);
+  const notes = useNoteStore((state) => state.notes);
+  const notesLoaded = useNoteStore((state) => state.loaded);
   const activeId = tabForPath(location.pathname);
   const splitTab = useSplitView((state) => state.tab);
   const leftTabKeys = useSplitView((state) => state.leftTabs);
@@ -91,11 +95,12 @@ export function PaperTabBar() {
   useEffect(() => {
     const livePapers = papers.length > 0 ? new Set(papers.filter((paper) => !paper.trashedAt).map((paper) => paper.id)) : null;
     const liveFolders = workspaceLoaded ? new Set(workspaceNodes.map((node) => node.id)) : null;
+    const liveNotes = notesLoaded ? new Set(notes.map((note) => note.id)) : null;
     const before = usePaperTabs.getState().tabs;
     usePaperTabs.getState().retainTabs((key) => {
       if (key === activeId) return true;
       const { kind, id } = parseTab(key);
-      const live = kind === "paper" ? livePapers : liveFolders;
+      const live = kind === "paper" ? livePapers : kind === "note" ? liveNotes : liveFolders;
       return !live || live.has(id);
     });
     const after = new Set(usePaperTabs.getState().tabs);
@@ -103,7 +108,7 @@ export function PaperTabBar() {
       const { kind, id } = parseTab(key);
       if (kind === "paper" && !after.has(key)) releasePaperBody(id);
     }
-  }, [papers, workspaceNodes, workspaceLoaded, activeId]);
+  }, [papers, workspaceNodes, workspaceLoaded, notes, notesLoaded, activeId]);
 
   useLayoutEffect(() => {
     const bar = barRef.current;
@@ -148,9 +153,14 @@ export function PaperTabBar() {
   useEffect(() => {
     if (!splitTab || isPageTab(splitTab)) return;
     const { kind, id } = parseTab(splitTab);
-    const live = kind === "paper" ? papers.some((paper) => paper.id === id && !paper.trashedAt) : workspaceNodes.some((node) => node.id === id);
+    const live =
+      kind === "paper"
+        ? papers.some((paper) => paper.id === id && !paper.trashedAt)
+        : kind === "note"
+          ? notes.some((note) => note.id === id)
+          : workspaceNodes.some((node) => node.id === id);
     if (live && !usePaperTabs.getState().tabs.includes(splitTab)) usePaperTabs.getState().openTab(splitTab, activeId);
-  }, [splitTab, activeId, tabs, papers, workspaceNodes]);
+  }, [splitTab, activeId, tabs, papers, workspaceNodes, notes]);
 
   // Keep clear of the fixed title bar controls (back/forward) and the search field.
   useLayoutEffect(() => {
@@ -578,12 +588,17 @@ export function PaperTabBar() {
 
   const byId = new Map(papers.map((paper) => [paper.id, paper]));
   const nodeById = new Map(workspaceNodes.map((node) => [node.id, node]));
-  type VisibleTab = { key: TabKey; kind: "paper" | "folder"; title: string; translating: boolean };
+  const noteById = new Map(notes.map((note) => [note.id, note]));
+  type VisibleTab = { key: TabKey; kind: TabKind; title: string; translating: boolean };
   const visible = tabs.flatMap((key): VisibleTab[] => {
     const { kind, id } = parseTab(key);
     if (kind === "paper") {
       const paper = byId.get(id);
       return paper ? [{ key, kind, title: displayPaperTitle(paper), translating: isTranslating(paper) }] : [];
+    }
+    if (kind === "note") {
+      const note = noteById.get(id);
+      return note ? [{ key, kind, title: note.title, translating: false }] : [];
     }
     const node = nodeById.get(id);
     return node ? [{ key, kind, title: node.name || "名称未設定", translating: false }] : [];
@@ -611,7 +626,7 @@ export function PaperTabBar() {
   const renderTab = ({ key: id, kind, title, translating }: VisibleTab) => {
     const active = id === activeId;
     const inSplit = id === splitTab;
-    const Icon = kind === "folder" ? Folder : FileText;
+    const Icon = kind === "folder" ? Folder : kind === "note" ? Notebook : FileText;
     return (
       <div
         key={id}

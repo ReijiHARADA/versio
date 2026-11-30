@@ -25,6 +25,7 @@ import styles from "./App.module.css";
 const loadReader = () => import("./components/reader/ReaderScreen");
 const loadSettings = () => import("./components/settings/SettingsScreen");
 const loadImport = () => import("./components/import/ImportScreen");
+const NoteScreen = lazy(() => import("./components/note/NoteScreen").then((m) => ({ default: m.NoteScreen })));
 const ReaderScreen = lazy(() => loadReader().then((m) => ({ default: m.ReaderScreen })));
 const SettingsScreen = lazy(() => loadSettings().then((m) => ({ default: m.SettingsScreen })));
 const ImportScreen = lazy(() => loadImport().then((m) => ({ default: m.ImportScreen })));
@@ -124,6 +125,7 @@ function App() {
               <Route path="/project/:projectId" element={<ProjectScreen />} />
               <Route path="/settings" element={<Suspense fallback={null}><SettingsScreen /></Suspense>} />
               <Route path="/reader/:paperId" element={<Suspense fallback={null}><ReaderScreen /></Suspense>} />
+              <Route path="/note/:noteId" element={<Suspense fallback={null}><NoteScreen /></Suspense>} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

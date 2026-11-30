@@ -205,6 +205,8 @@ export async function flushPaperPersist(paperId?: string): Promise<void> {
 }
 
 export async function flushPersistence(): Promise<void> {
+  const { flushOpenNotes } = await import("./notes/noteService");
+  await flushOpenNotes();
   const { fs, db } = await ready();
   await flushDocumentPersist(fs, db);
   await db.persist();
