@@ -2615,7 +2615,8 @@ function projectFrontMatter(input: ProjectCanonicalToPaperInput): FrontMatterPro
 
   // The title's wrapped last line read as a byline name (`… Annotation of` / `Tactile Maps`): a name that ends the title is not an author.
   const titleTail = (titleNode?.text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
-  const endsTitle = (name: string) => name.trim().length >= 4 && titleTail.endsWith(name.replace(/\s+/g, " ").trim().toLowerCase());
+  const lockOn = Boolean((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.LAYOUT_MODEL_LOCK);
+  const endsTitle = (name: string) => lockOn && name.trim().length >= 4 && titleTail.endsWith(name.replace(/\s+/g, " ").trim().toLowerCase());
   authorNames = authorNames.filter((name) => !endsTitle(name));
   const titleTailAuthors = new Set(authorsStructured.filter((author) => endsTitle(author.name)).map((author) => author.id));
   const keptAuthorsStructured = authorsStructured.filter((author) => !titleTailAuthors.has(author.id));
