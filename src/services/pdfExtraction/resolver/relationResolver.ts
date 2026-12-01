@@ -278,6 +278,25 @@ export function pageBoundaryContinuationRelations(
   layouts: PageColumnLayout[],
 ): CanonicalRelation[] {
   const relations: CanonicalRelation[] = [];
+  const modelPages = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.LAYOUT_MODEL_LOCK
+    ? (globalThis as { __layoutModelRegions?: Map<number, Array<{ label: string; score: number; box: number[] }>> }).__layoutModelRegions
+    : undefined;
+  const isFigureOnlyPage = (page: number) => {
+    const regions = (modelPages?.get(page) ?? []).filter((r) => r.score >= 0.5);
+    const layout = layouts.find((candidate) => candidate.page === page);
+    if (!layout || regions.length === 0) return false;
+    const area = (r: { box: number[] }) => (r.box[2] - r.box[0]) * (r.box[3] - r.box[1]);
+    const pictures = regions.filter((r) => r.label === "picture" || r.label === "table").reduce((sum, r) => sum + area(r), 0);
+    return pictures >= layout.pageWidth * layout.pageHeight * 0.3 &&
+      !regions.some((r) => (r.label === "text" || r.label === "list_item" || r.label === "section_header") && r.box[3] - r.box[1] > 60);
+  };
+  const inModelPicture = (node: CanonicalNode) => {
+    const box = node.boundingBoxes[0];
+    if (!box || node.role === "paragraph" && (node.text ?? "").length > 200) return false;
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    return (modelPages?.get(node.pageStart) ?? []).some((r) => r.label === "picture" && r.score >= 0.5 &&
+      cx >= r.box[0] && cx <= r.box[2] && cy >= r.box[1] && cy <= r.box[3]);
+  };
   // A table floated to the top of the next page (rows may resolve as `equation`) sits between the two halves.
   const isTopTable = (node: CanonicalNode) => node.role === "table" || node.role === "caption" ||
     ((node.role === "equation" || node.role === "other" || node.role === "header") && node.evidence.some((entry) =>
@@ -287,15 +306,23 @@ export function pageBoundaryContinuationRelations(
     let j = i + 1;
     // Page numbers, footnotes, figures and tables listed after the last text line of the page do not break the pair.
     while (j < nodes.length && nodes[j].pageStart === previous.pageEnd &&
-      (isTopTable(nodes[j]) || nodes[j].role === "figure" || nodes[j].role === "footnote" ||
+      (isTopTable(nodes[j]) || nodes[j].role === "figure" || nodes[j].role === "footnote" || inModelPicture(nodes[j]) ||
         /^\s*\d{1,5}\s*$/.test(nodes[j].text ?? ""))) j += 1;
     const tailEnd = j;
-    while (j < nodes.length && nodes[j].pageStart === previous.pageEnd + 1 && isTopTable(nodes[j])) j += 1;
+    // SPIKE: a page that holds only a figure (panels with their short labels and caption) sits between the halves.
+    let target = previous.pageEnd + 1;
+    let figurePageEnd = j;
+    if (isFigureOnlyPage(target)) {
+      while (j < nodes.length && nodes[j].pageStart === target) j += 1;
+      figurePageEnd = j;
+      target += 1;
+    }
+    while (j < nodes.length && nodes[j].pageStart === target && isTopTable(nodes[j])) j += 1;
     const next = nodes[j];
     if (!next) continue;
-    const skipped = nodes.slice(tailEnd, j);
+    const skipped = nodes.slice(figurePageEnd > tailEnd ? figurePageEnd : tailEnd, j);
     if (previous.role !== "paragraph" || next.role !== "paragraph") continue;
-    if (!previous.text || !next.text || previous.pageEnd + 1 !== next.pageStart) continue;
+    if (!previous.text || !next.text || target !== next.pageStart) continue;
     if (previous.text.trim().length < 120 || /[.!?:]\s*$/.test(previous.text.trim())) continue;
     if (!/^(?:[a-z(]|(?:and|or|but|which|that|where|while|because|although|including)\b)/i.test(next.text.trim())) continue;
     // Past a footnote or table the next paragraph may be a stray table row or figure text: insist on a lowercase start.
