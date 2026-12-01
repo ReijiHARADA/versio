@@ -123,7 +123,7 @@ type GoldElement = {
 6. ゴール: 評価用 20 本で、致命・重のない論文が 90%（18 本）以上、かつ致命が 0 本。達したら評価用を入れ替えて確かめ直す。
 
 - 長い文書（学位論文など）は 1 章（40 ページまで）を切り出す。
-- 実装: `src/evaluation/gold/`（`types.ts` 形式 v2、`equivalence.ts` 同じに読めるかの判定、`score.ts` 採点、`stats.ts` ブートストラップ）。変異の検査は `score.test.ts`。採点は `npx tsx scripts/core-gold-score.ts --run <audit run> [--split dev|test] [--compare <run>]`、抽出は `extraction-audit.ts --corpus coregold`。
+- 実装: `src/evaluation/gold/`（`types.ts` 形式 v2、`equivalence.ts` 同じに読めるかの判定、`score.ts` 採点、`stats.ts` ブートストラップ）。変異の検査は `score.test.ts`。採点は `npx vite-node --script scripts/core-gold-score.ts -- --run <audit run> [--split dev|test] [--compare <run>]`、抽出は `extraction-audit.ts --corpus coregold`。
 
 ## 5. 物差しの検査
 

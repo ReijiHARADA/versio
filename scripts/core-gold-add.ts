@@ -1,6 +1,6 @@
 /**
  * Add one paper to core gold (test-data/core-gold = private repo ReijiHARADA/versio-gold).
- *   npx tsx scripts/core-gold-add.ts --id <id> --pdf <file|url> --field info-hci --kind conference --script en \
+ *   npx vite-node --script scripts/core-gold-add.ts -- --id <id> --pdf <file|url> --field info-hci --kind conference --script en \
  *     --split dev --license CC-BY-4.0 --source-url <url> --lang en [--ref jats|latex --ref-file <path>]
  * Refuses licenses outside ALLOWED_LICENSES (see the repo README for the rights policy).
  */

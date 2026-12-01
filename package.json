@@ -87,7 +87,7 @@
     "build:crf-assets": "vite-node --script scripts/build-crf-assets.ts",
     "eval:crf-citation-parity": "vite-node --script scripts/crf-citation-parity.ts",
     "bench:library-render": "node scripts/bench/library-render.mjs",
-    "gold:review": "tsx scripts/gold-review/server.ts"
+    "gold:review": "vite-node --script scripts/gold-review/server.ts"
   },
   "dependencies": {
     "@solar-icons/react": "2.7.0",
