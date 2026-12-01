@@ -19,6 +19,7 @@ import {
 import { maybeStartUiE2eWatcher } from "./services/uiE2eWatch";
 import { invoke } from "@tauri-apps/api/core";
 import styles from "./App.module.css";
+import { markBooted } from "./utils/bootState";
 
 // Reader / Settings / Import load on demand to shrink startup; preloaded once the app is idle
 // so the first open does not wait on the chunk.
@@ -32,6 +33,7 @@ const ImportScreen = lazy(() => loadImport().then((m) => ({ default: m.ImportScr
 
 function App() {
   useEffect(() => {
+    markBooted();
     const preload = () => void Promise.all([loadReader(), loadSettings(), loadImport()]);
     // WKWebView has no requestIdleCallback; a short delay keeps first paint free.
     const id = window.setTimeout(preload, 1500);

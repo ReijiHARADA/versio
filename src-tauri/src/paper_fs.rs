@@ -110,12 +110,26 @@ pub fn read_app_file(
         .map_err(|e| e.to_string())
 }
 
+/// The bytes of a raw-body command. Normally the raw IPC body; after one failed `ipc://` request
+/// Tauri sends every later call through `postMessage`, where a `Uint8Array` arrives as a JSON
+/// array of numbers (slower, but writes must keep working).
+fn body_bytes(body: &tauri::ipc::InvokeBody) -> Result<std::borrow::Cow<'_, [u8]>, String> {
+    match body {
+        tauri::ipc::InvokeBody::Raw(data) => Ok(std::borrow::Cow::Borrowed(data)),
+        tauri::ipc::InvokeBody::Json(serde_json::Value::Array(items)) => items
+            .iter()
+            .map(|v| v.as_u64().filter(|b| *b <= 255).map(|b| b as u8))
+            .collect::<Option<Vec<u8>>>()
+            .map(std::borrow::Cow::Owned)
+            .ok_or_else(|| "バイト列で渡してください".into()),
+        _ => Err("バイト列で渡してください".into()),
+    }
+}
+
 /// Takes the bytes as the raw IPC body and the path in the `x-versio-path` header.
 #[tauri::command]
 pub fn write_app_file(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
-    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
-        return Err("バイト列で渡してください".into());
-    };
+    let data = body_bytes(request.body())?;
     let relative_path = header_path(&request)?;
     let path = resolve(&app, &relative_path)?;
     if let Some(parent) = path.parent() {
@@ -620,9 +634,22 @@ pub fn list_app_files(app: AppHandle, prefix: String) -> Result<Vec<String>, Str
 #[cfg(test)]
 mod tests {
     use super::{
-        ensure_extension, is_safe_asset_rel, is_safe_relative, percent_decode, summarize_packages,
-        PaperPackageSummary,
+        body_bytes, ensure_extension, is_safe_asset_rel, is_safe_relative, percent_decode,
+        summarize_packages, PaperPackageSummary,
     };
+
+    #[test]
+    fn body_bytes_accepts_the_post_message_fallback() {
+        use tauri::ipc::InvokeBody;
+        assert_eq!(
+            &*body_bytes(&InvokeBody::Raw(vec![1, 2, 255])).unwrap(),
+            &[1, 2, 255]
+        );
+        let json = InvokeBody::Json(serde_json::json!([104, 105]));
+        assert_eq!(&*body_bytes(&json).unwrap(), b"hi");
+        assert!(body_bytes(&InvokeBody::Json(serde_json::json!([256]))).is_err());
+        assert!(body_bytes(&InvokeBody::Json(serde_json::json!({ "a": 1 }))).is_err());
+    }
     use std::path::PathBuf;
 
     /// `SCAN_DIR=<dir with papers/> cargo test --release --lib package_scan_scale -- --ignored --nocapture`
