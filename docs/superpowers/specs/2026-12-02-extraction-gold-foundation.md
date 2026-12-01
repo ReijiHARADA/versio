@@ -3,7 +3,7 @@ type: Spec
 title: 抽出の正解データと測り方の基盤
 description: 分野を問わない学術文書を、人が確かめた正解と、検査された採点で測る。抽出の改善はすべてこの物差しで判断する。
 tags: [extraction, evaluation, gold, measurement]
-status: draft
+status: stable
 ---
 
 # 抽出の正解データと測り方の基盤
@@ -38,8 +38,10 @@ Versio の利用者は日本の研究者・学生・教員で、読む文書は�
 | 文書の種類 | 学術誌の論文 / 国際会議の論文 / 学会の予稿・拡張アブストラクト（1〜4 ページ） / 紀要・学位論文の章 / プレプリント |
 | 言語と組版 | 英語 / 日本語の横書き / 日本語の縦書き（人文系の紀要） / スキャン（OCR） |
 
+- 今は英語→日本語だけだが、将来ほかの言語→日本語へ広げる可能性がある。形式・正規化・採点は言語に依存しない作りにし（言語は BCP 47 のコード、正規化は言語ごとの規則を足せる形）、言語を広げるときに「その他の言語」の層を足す。最初の 50 本は英語と日本語。
 - 全セルは埋めず、実際に使われる割合に寄せて 50 本を割り当てる（割り当て表は実装時に作り、承認をもらう）。日本語は 15 本以上、予稿・拡張アブストラクトは 8 本以上、縦書きとスキャンは各 3 本以上。
-- 入手先はオープンアクセスで、手元での利用が許されるもの: J-STAGE（CC BY 等）、機関リポジトリ（IRDB / CiNii Research 経由）、Europe PMC、arXiv、ACL Anthology。ユーザー自身の論文（`test-data/user-papers/`）は加えてよいが、外には出さない。
+- 入手先: J-STAGE、機関リポジトリ（IRDB / CiNii Research 経由）、Europe PMC、arXiv、ACL Anthology。
+- **権利**: 入れてよいのは、論文ごとにライセンスを確認できたものだけ（CC BY / CC BY-SA / CC0 / パブリックドメイン）。NC・ND 付き、ライセンス不明、出版社の通常の著作権のものは入れない。ユーザー自身の論文も、この条件で公開されている版に限る（それ以外は `test-data/user-papers/` に手元だけで置き、核には入れない）。ライセンスと出どころは `gold.json` に記録する。
 - 開発用 30 本・評価用 20 本に、層の中でランダムに分けて固定する。
 
 ## 2. 正解の形式（v2）
@@ -51,7 +53,7 @@ type GoldDoc = {
   id: string; stratum: { field: string; kind: string; script: string };
   split: "dev" | "test"; license: string; sourceUrl: string;
   meta: { title: string; authors: { name: string; affiliations: number[] }[];
-          affiliations: string[]; venue: string | null; doi: string | null; lang: "en" | "ja" | "mixed" };
+          affiliations: string[]; venue: string | null; doi: string | null; lang: string };  // BCP 47（en, ja, zh, ko, de, fr …）
   elements: GoldElement[];            // 読む順
   review: { by: string; date: string; minutes: number; changes: number }[];
 };
@@ -71,7 +73,7 @@ type GoldElement = {
 ```
 
 - 段・ページをまたぐ段落は 1 要素で、`boxes` を複数持つ。これで結合の誤りを測れる。
-- 正解は `test-data/core-gold/<id>/gold.json`（形式の版を持つ）。本文を含むので公開リポジトリには入れない。消失に備え、非公開の場所へ複製する（下の「判断待ち」）。
+- 正解は非公開リポジトリ `ReijiHARADA/versio-gold`（2026-12-02 作成）に置き、worktree の `test-data/core-gold/`（gitignore 下）に clone する。本文を含むので公開リポジトリ（versio）には入れない。PDF は置かず、`manifest.json` の出どころと SHA-256 で取り直す。権利の決まりはそのリポジトリの README に書く。
 
 ## 3. 作り方と確認
 
@@ -120,5 +122,6 @@ type GoldElement = {
 
 ## 判断待ち
 
-- 正解の保管先: 本文を含むので公開リポジトリには入れられない。案は非公開の GitHub リポジトリ（データだけ、`test-data/core-gold` を指す）か、手元のみ＋定期バックアップ。
 - 分野の割り当て表（進め方の 2 で提示）。
+
+（2026-12-02 承認。保管先は非公開リポジトリに決定。）
