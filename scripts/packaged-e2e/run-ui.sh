@@ -291,7 +291,8 @@ open_paper_card() {
   local attempt
   for attempt in 1 2 3; do
     # Cards are labelled "論文 <title>"; a bare "論文" also matches the sidebar.
-    ax_click_by_label "論文 " enter || ax_click_by_label "Acceptance" enter || true
+    # Prefer the fixture over the bundled Introduction paper, which may sort first.
+    ax_click_by_label "論文 SINGLECOL" enter || ax_click_by_label "論文 " enter || true
     for _ in $(seq 1 10); do
       local result
       result="$(find_ui_result)"

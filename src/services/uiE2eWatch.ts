@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { isTauriApp } from "../utils/serverReady";
 import { getStorage } from "../data/runtime";
 import { startBackgroundImport } from "./import/startBackgroundImport";
+import { hasSeenIntro, markIntroSeen } from "../components/intro/introSeen";
+import { hasAcceptedTerms, markTermsAccepted } from "../data/termsOfUse";
 
 export type UiE2ePhase = "initial" | "relaunch";
 
@@ -89,6 +91,16 @@ export async function maybeStartUiE2eWatcher(): Promise<void> {
     return;
   }
   if (!enabled) return;
+  // A fresh WebKit profile (CI) opens the intro and terms over the app, and
+  // they swallow the harness's keystrokes. Mark both seen and remount once.
+  if (!hasSeenIntro() || !hasAcceptedTerms()) {
+    markIntroSeen();
+    markTermsAccepted();
+    if (hasSeenIntro() && hasAcceptedTerms()) {
+      window.location.reload();
+      return;
+    }
+  }
   let smokeOnly = false;
   try {
     smokeOnly = await invoke<boolean>("ui_e2e_smoke_only");
