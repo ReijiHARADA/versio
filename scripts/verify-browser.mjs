@@ -109,13 +109,9 @@ async function hoverSidebar() {
   await page.locator("aside").first().hover();
 }
 
-/** PathTrail renders folders in nav[aria-label=場所] (Reader: a small line above the h1 title). */
-function locationTrail() {
-  return page.getByRole("navigation", { name: "場所" });
-}
-
+/** A folder screen shows its name as the h1 title (parent folders sit in a small line above it). */
 async function expectLocation(folderName) {
-  await locationTrail().getByText(folderName, { exact: true }).waitFor({
+  await page.getByRole("heading", { level: 1, name: folderName, exact: true }).waitFor({
     timeout: 10_000,
   });
 }
