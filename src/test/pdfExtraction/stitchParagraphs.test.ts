@@ -204,6 +204,25 @@ describe("stitchParagraphContinuations through a short inline formula", () => {
     expect(out).toHaveLength(1);
   });
 
+  it("takes a prose line read as a heading back into a sentence cut at a word", () => {
+    const out = stitchParagraphContinuations([
+      block("a", "paragraph", "Features with missing values exceeding 30% were excluded, and the rest were taken from inputevents over the first", 3),
+      block("h", "heading", "24 ICU hours and stratified by outcome (Additional file 1:", 3),
+      block("b", "paragraph", "Supplementary Material 7, Table S8). The model was then validated.", 3),
+    ], []);
+    expect(out).toHaveLength(1);
+    expect(out[0].original).toContain("over the first 24 ICU hours and stratified by outcome (Additional file 1: Supplementary Material 7");
+  });
+
+  it("keeps a Title Case heading after an unfinished paragraph", () => {
+    const out = stitchParagraphContinuations([
+      block("a", "paragraph", "The cohort was followed for a median of three years after the first admission to the unit", 3),
+      block("h", "heading", "Statistical Analysis of the Cohort Data", 3),
+      block("b", "paragraph", "We used Cox models throughout.", 3),
+    ], []);
+    expect(out).toHaveLength(3);
+  });
+
   it("takes a heading-like line inside a sentence back into it", () => {
     const out = stitchParagraphContinuations([
       block("a", "paragraph", "PID parameter optimization is an important factor; however, little work addresses the coordinated optimization of the", 3),
