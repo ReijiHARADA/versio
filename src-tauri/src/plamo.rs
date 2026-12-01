@@ -18,7 +18,11 @@ pub const MODEL_SIZE: u64 = 1_807_203_040;
 pub const MODEL_SHA256: &str = "1ffd9073afcc70e35ccc942428aa2b73d7aa2b9ea779bf504b775369e0276c13";
 /// Preferred port; a free port is used when it is taken (stale sidecar, other program).
 pub const PORT: u16 = 8766;
-const START_TIMEOUT: Duration = Duration::from_secs(60);
+/// A cold first launch can take over a minute before the server listens: macOS scans the
+/// unsigned sidecar on first exec (~20-30 s), then Metal compiles its kernels and the 8 slots
+/// allocate their KV cache. 60 s killed it mid-start on CI runners, leaving the paper
+/// untranslated. A crash is still caught at once by the liveness check below.
+const START_TIMEOUT: Duration = Duration::from_secs(180);
 pub(crate) const LOG_FILE: &str = "plamo-server.log";
 const PREV_LOG_FILE: &str = "plamo-server.prev.log";
 
@@ -392,6 +396,7 @@ fn ensure_blocking(app: &AppHandle) -> Result<PlamoServerInfo, String> {
             break;
         }
         if started.elapsed() > START_TIMEOUT {
+            log::warn!("PLaMo server did not listen within {START_TIMEOUT:?}; stopping it.");
             if let Some((mut child, _, _)) = state.server.lock().unwrap().take() {
                 let _ = child.kill();
                 let _ = child.wait();
