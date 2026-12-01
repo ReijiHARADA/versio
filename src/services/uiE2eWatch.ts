@@ -289,6 +289,8 @@ export async function maybeStartUiE2eWatcher(): Promise<void> {
       if (target && textNode) {
         selectionTried = true;
         selectionTriedAt = Date.now();
+        // Any translated block may come first; bring it into view like a reader would.
+        target.scrollIntoView({ block: "center" });
         const range = document.createRange();
         const len = Math.min(12, (textNode.textContent || "").length);
         range.setStart(textNode, 0);

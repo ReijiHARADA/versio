@@ -105,9 +105,14 @@ export function useReaderAnnotations(opts: {
     const root = contentRef.current;
     root?.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
+    // Translations landing while the memo is open reflow the text above the
+    // anchor without a scroll or window resize; follow the content's size too.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    for (const child of Array.from(root?.children ?? [])) observer?.observe(child);
     return () => {
       root?.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
+      observer?.disconnect();
     };
     // Mode only: fallback updates from this listener must not rebind it.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- memoSurface.fallback churn
