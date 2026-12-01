@@ -476,6 +476,16 @@
   flex-basis: 0;
 }
 
+/* The two shadows would meet in the narrow groove between the cards and fill it with a flat grey
+   band. Cut each card's shadow on the side facing the other; the rim's 1px stays. */
+.splitCard {
+  clip-path: inset(-48px -2px -48px -48px); /* spacing-literal-ok: shadow room */
+}
+
+.cards:has(.splitCard) .main:not(.splitCard) {
+  clip-path: inset(-48px -48px -48px -2px); /* spacing-literal-ok: shadow room */
+}
+
 .splitInspectorSlot {
   flex-shrink: 0;
   min-height: 0;

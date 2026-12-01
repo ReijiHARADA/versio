@@ -19,6 +19,7 @@ import { useAppStore } from "../../stores/appStore";
 import { displayPaperTitle } from "../../services/translation/quality";
 import type { Paper } from "../../types/paper";
 import { ActiveTabShape } from "./ActiveTabShape";
+import { TAB_MORPH_GAP } from "./paperTabCap";
 import { SplitDropPreview } from "./SplitDropPreview";
 import { measureSplitZones, PEEK_MS, rectOf, setSplitPeek } from "./splitPeek";
 import { clampDx, crossDropIndex, crossInsertBefore, reorderTarget, SETTLE_MS, type DragView, type SplitSide, type TabDrag } from "./tabDrag";
@@ -612,8 +613,10 @@ export function PaperTabBar() {
   // In split view the tabs form two groups: those over the left card (opening in the left pane)
   // and those over the right card, whose first tab starts at the right card's left edge.
   const leadWidth = mainCardX != null ? Math.max(0, mainCardX - paddingLeft) : null;
-  // Room past the left card (its inspector) that the left group's tabs leave empty.
-  const leadGutter = mainCardX != null && splitCardRight != null ? Math.max(0, mainCardX - splitCardRight) : 0;
+  // Room past the left card (its inspector) that the left group's tabs leave empty, plus enough of
+  // the card's top edge for the last tab's full flare: a tab ending just short of the card's corner
+  // would draw the half-grown corner + flare (see morphLeftCap) as a step.
+  const leadGutter = mainCardX != null && splitCardRight != null ? Math.max(0, mainCardX - splitCardRight) + Math.ceil(TAB_MORPH_GAP) : 0;
   const leadTabs = leadWidth != null ? visible.filter((tab) => isLeftTab(tab.key)) : [];
   // Split view: the group a dragged tab is crossing into opens an empty slot where it would land.
   const withDropSlot = (group: VisibleTab[], side: SplitSide) => {
