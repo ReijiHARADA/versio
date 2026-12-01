@@ -18,6 +18,8 @@ const dropClip = (left: number | null, right: number | null) => {
   else pts.push(`${-S}px 100%`);
   return `polygon(${pts.join(", ")})`;
 };
+/** Which tab last wrote a card's rim notch, so a tab's cleanup never wipes the next active tab's. */
+const notchOwner = new WeakMap<HTMLElement, object>();
 /** Keep tracking the tab this long after a drag ends, while it glides into its slot. */
 const MORPH_TAIL_MS = SETTLE_MS + 120;
 
@@ -53,6 +55,7 @@ export function ActiveTabShape({ moving, textured, card: cardSelector = "[data-m
   // Anchor the texture to the main card's top-left so its dot grid runs on from the card's, and
   // measure how far the tab (with its drag / glide transform) sits from the card's left edge.
   const syncRef = useRef<() => void>(() => {});
+  const ownerRef = useRef<object>({});
   syncRef.current = () => {
     const texture = textureRef.current;
     const tab = shapeRef.current?.parentElement;
@@ -68,10 +71,9 @@ export function ActiveTabShape({ moving, textured, card: cardSelector = "[data-m
     if (s) {
       const from = Math.max(0, s.left - c.left + 1);
       const to = Math.max(from, s.right - c.left + 1);
-      card.style.setProperty(
-        "--tab-rim-notch",
-        `polygon(0 0, ${from}px 0, ${from}px ${RIM_NOTCH}px, ${to}px ${RIM_NOTCH}px, ${to}px 0, 100% 0, 100% 100%, 0 100%)`
-      );
+      const notch = `polygon(0 0, ${from}px 0, ${from}px ${RIM_NOTCH}px, ${to}px ${RIM_NOTCH}px, ${to}px 0, 100% 0, 100% 100%, 0 100%)`;
+      notchOwner.set(card, ownerRef.current);
+      card.style.setProperty("--tab-rim-notch", notch);
     }
     // Only folder tabs carry the texture; paper tabs still need the gap above.
     if (!texture) return;
@@ -85,6 +87,9 @@ export function ActiveTabShape({ moving, textured, card: cardSelector = "[data-m
     const card = document.querySelector<HTMLElement>(cardSelector);
     if (!shape || !card) return;
     const sync = () => syncRef.current();
+    // On a tab switch the old tab's cleanup below runs after this tab's layout effect; write the
+    // notch again so the card never paints a frame with the rim drawn across the joint.
+    sync();
     const observer = new ResizeObserver(sync);
     observer.observe(card);
     const bar = shape.closest<HTMLElement>(`.${styles.bar}`);
@@ -96,6 +101,8 @@ export function ActiveTabShape({ moving, textured, card: cardSelector = "[data-m
       observer.disconnect();
       bar?.removeEventListener("transitionend", sync);
       bar?.removeEventListener("animationend", sync);
+      if (notchOwner.get(card) !== ownerRef.current) return;
+      notchOwner.delete(card);
       card.style.removeProperty("--tab-rim-notch");
     };
   }, [cardSelector]);
