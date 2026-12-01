@@ -2985,8 +2985,16 @@ function buildPageLines(
       ? splitCandidates.reduce((best, line) => (line.y < best.y ? line : best))
       : visible.find((line) => /^(abstract|introduction)$/i.test(line.text.trim()));
   if (layout.isMultiColumn && splitAt && page.pageNumber === 1) {
-    const masthead = visible.filter((line) => line.y < splitAt.y);
-    const body = visible.filter((line) => line.y >= splitAt.y);
+    // SPIKE: a line of a model text block that runs on below the split (the right column's first line beside
+    // `ABSTRACT`) is body text, not masthead.
+    const modelBlocks = modelRegions;
+    const runsBelow = (line: LayoutLine) => {
+      const cx = line.bbox.x + line.bbox.width / 2, cy = line.bbox.y + line.bbox.height / 2;
+      return modelBlocks.some((r) => r.score >= 0.5 && /^(?:text|list_item)$/.test(r.label) && r.box[3] > splitAt.y + 20 &&
+        cx >= r.box[0] && cx <= r.box[2] && cy >= r.box[1] - 2 && cy <= r.box[3]);
+    };
+    const masthead = visible.filter((line) => line.y < splitAt.y && !runsBelow(line));
+    const body = visible.filter((line) => line.y >= splitAt.y || runsBelow(line));
     const mastheadLayout = layout.isAsymmetricRail && !layout.isMastheadRail ? { ...layout, isMultiColumn: false } : layout;
     return [...orderWithRegions(masthead, mastheadLayout, regions), ...orderWithRegions(body, layout, regions)];
   }
@@ -7071,7 +7079,7 @@ export function reconstructDocument(inputPages: ExtractedPage[]): {
   }
   // SPIKE: tag each line with the smallest layout-model region holding its centre.
   const modelMap = (globalThis as { __layoutModelRegions?: Map<number, Array<{ label: string; score: number; box: number[] }>> }).__layoutModelRegions;
-  if (modelMap && layoutEnv("LAYOUT_MODEL_LEAD")) {
+  if (modelMap) {
     const kinds = new Set(["text", "list_item", "section_header", "caption", "footnote", "formula", "page_header", "page_footer", "title", "code"]);
     for (const line of lines) {
       const cx = line.bbox.x + line.bbox.width / 2, cy = line.bbox.y + line.bbox.height / 2;
@@ -7084,6 +7092,8 @@ export function reconstructDocument(inputPages: ExtractedPage[]): {
         if (!best || area < best.area) best = { key: `${line.page}:${index}:${r.label}`, area };
       }
       line.modelRegion = best?.key;
+      // Running heads, page numbers and side stamps (`arXiv:2302.11845v2 [cs.HC] 26 Feb 2023`) are page chrome.
+      if (layoutEnv("LAYOUT_MODEL_CHROME") && best && /:(?:page_header|page_footer)$/.test(best.key)) line.roleHint = "chrome";
     }
   }
 

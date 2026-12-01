@@ -29,10 +29,11 @@ const args = process.argv.slice(2);
 const num = (name: string, fallback: number) => (args.includes(`--${name}`) ? Number(args[args.indexOf(`--${name}`) + 1]) : fallback);
 const wantArxiv = num("arxiv", 20);
 const wantAcl = num("acl", 20);
-const outRoot = path.join(root, "test-data/element-gold");
+const wantHci = num("hci", 0);
+const outRoot = path.join(root, "test-data", process.env.GOLD_DIR ?? "element-gold");
 const cacheDir = path.join(outRoot, "_cache");
 const SEED = 20261117;
-const MAX_PAGES = 25;
+const MAX_PAGES = Number(process.env.MAX_PAGES ?? 25);
 const CC_BY = "http://creativecommons.org/licenses/by/4.0/";
 const UA = "VersioCorpusFetcher/1.0 (CC-licensed local evaluation corpus)";
 
@@ -84,6 +85,8 @@ async function draft(entry: Entry, pdf: Buffer): Promise<boolean> {
     return skip("unreadable PDF");
   }
   if (pages.length > MAX_PAGES) return skip(`over ${MAX_PAGES} pages`);
+  // --hci: only ACM-format papers (CHI / CSCW / UIST …), the layout the reader most often brings.
+  if (wantHci > 0 && !/CCS Concepts|ACM Reference Format/i.test(pages.slice(0, 2).map((p) => p.textItems.map((t) => t.text).join(" ")).join(" "))) return skip("not ACM format");
   const printed = printedWords(pages.map((p) => p.textItems.map((t) => t.text).join(" ")).join("\n"));
   const d = latexElementDraft(src, { id: entry.id, source: entry.source, license: entry.license, sourceUrl: entry.sourceUrl });
   if (d.paragraphs.length < 10) return skip("too few paragraphs in draft");
@@ -140,6 +143,26 @@ async function arxiv(): Promise<void> {
   }
 }
 
+// ---------- HCI: arXiv cs.HC, CC BY 4.0, ACM format ----------
+async function hci(): Promise<void> {
+  let have = index.filter((e) => e.discipline === "cs.HC").length;
+  for (let start = 0; start < 2000 && have < wantHci; start += 200) {
+    const feed = (await cached(`hci/feed-${start}.xml`, `https://export.arxiv.org/api/query?search_query=cat:cs.HC&sortBy=submittedDate&sortOrder=descending&start=${start + 2000}&max_results=200`))?.toString("utf8") ?? "";
+    const ids = elements(feed, "entry").map((e) => text(first(e.inner, "id")?.inner ?? "").replace(/^https?:\/\/arxiv\.org\/abs\//, "").replace(/v\d+$/, "")).filter(Boolean);
+    console.log(`hci feed ${start}: ${ids.length} ids`);
+    for (const { id: aid } of seededShuffle(ids.map((id) => ({ id })), SEED)) {
+      if (have >= wantHci) break;
+      const id = `arxiv-${aid.replace(/\//g, "_")}`;
+      if (index.some((e) => e.id === id)) continue;
+      const rec = (await cached(`hci/oai-${aid.replace(/\//g, "_")}.xml`, `https://oaipmh.arxiv.org/oai?verb=GetRecord&metadataPrefix=arXiv&identifier=oai:arXiv.org:${aid}`))?.toString("utf8") ?? "";
+      if (text(first(rec, "license")?.inner ?? "") !== CC_BY) continue;
+      const pdf = await cached(`pdf-dl/${id}.pdf`, `https://arxiv.org/pdf/${aid}`);
+      if (!isPdf(pdf)) { skip("PDF fetch failed"); continue; }
+      if (await draft({ id, source: "arxiv", license: "CC BY 4.0", sourceUrl: `https://arxiv.org/abs/${aid}`, pdfUrl: `https://arxiv.org/pdf/${aid}`, arxivId: aid, discipline: "cs.HC" }, pdf)) { have += 1; console.log(`hci ${have}/${wantHci} ${id}`); }
+    }
+  }
+}
+
 // ---------- ACL Anthology (CC BY 4.0) with an arXiv source ----------
 const ACL_VOLUMES = ["2024.acl", "2023.emnlp", "2024.naacl", "2024.eacl", "2023.acl", "2024.emnlp"];
 async function arxivIdForTitle(title: string): Promise<string | null> {
@@ -186,7 +209,10 @@ if (args.includes("--redraft")) {
     if (!(await draft(entry, pdf))) console.log(`  ! ${entry.id} no longer passes; left as before`);
   }
 } else {
+  if (wantHci > 0) await hci();
+  else {
   await arxiv();
   await acl();
+  }
 }
 console.log(`\n${index.filter((e) => e.source === "arxiv").length} arXiv + ${index.filter((e) => e.source === "acl").length} ACL drafts; excluded`, excluded);

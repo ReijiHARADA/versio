@@ -1,3 +1,4 @@
+import { lockToLayoutModel } from "./modelLock";
 import { isBackMatterDeclaration } from "../backMatter";
 import type { LayoutBlock, PageColumnLayout } from "../../pdfLayout";
 import { joinHyphenated, looksLikeAuthorList, looksLikeMathOrDataFragment } from "../../pdfLayout";
@@ -5383,7 +5384,7 @@ export function resolveCanonicalDocument(input: {
     pageCount: input.pageCount,
     format: detection,
     pageKind: input.pageKind,
-    nodes,
+    nodes: lockToLayoutModel(nodes),
     relations,
     diagnostics,
     formatId: detection.applied,

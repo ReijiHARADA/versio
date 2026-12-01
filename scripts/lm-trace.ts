@@ -11,4 +11,4 @@ if (process.env.LAYOUT_MODEL) {
   (globalThis as Record<string, unknown>).__layoutModelRegions = new Map(data.pages.map((r, i) => [i + 1, r]));
 }
 const { blocks } = reconstructDocument(pages) as unknown as { blocks: Array<{ role: string; pageStart: number; text: string; lines: Array<{ y: number; x: number }> }> };
-for (const b of blocks.filter((b) => b.pageStart === Number(page))) console.log(b.role.padEnd(14), `y${Math.round(b.lines[0].y)} x${Math.round(b.lines[0].x)}`.padEnd(10), b.text.slice(0, 70).replace(/\n/g, " | "));
+for (const b of blocks.filter((b) => b.pageStart === Number(page))) console.log(b.role.padEnd(14), String((b.lines[0] as { modelRegion?: string }).modelRegion ?? "-").padEnd(22), `y${Math.round(b.lines[0].y)} x${Math.round(b.lines[0].x)}`.padEnd(10), b.text.slice(0, 70).replace(/\n/g, " | "));
