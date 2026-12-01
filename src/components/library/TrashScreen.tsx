@@ -1,3 +1,4 @@
+import { LIBRARY_SEGMENT, TitleWithPath } from "../workspace/PathPrefix";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   FolderIcon as Folder,
@@ -271,7 +272,9 @@ export function TrashScreen() {
       <header className={styles.header} data-tauri-drag-region>
         <div className={styles.headerLeft}>
           <Trash2 size={20} style={{ color: "var(--color-accent)" }} />
-          <h1 className={styles.title}>ゴミ箱</h1>
+          <TitleWithPath segments={[LIBRARY_SEGMENT]}>
+            <h1 className={styles.title}>ゴミ箱</h1>
+          </TitleWithPath>
         </div>
         <div className={styles.headerRight}>
           <div

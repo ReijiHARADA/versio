@@ -1,3 +1,4 @@
+import { LIBRARY_SEGMENT, TitleWithPath } from "../workspace/PathPrefix";
 import { useMemo, useRef } from "react";
 import { usePaneSearchQuery } from "../shell/splitPaneContext";
 import {
@@ -44,7 +45,9 @@ export function LibraryScreen() {
       <header className={styles.header} data-tauri-drag-region>
         <div className={styles.headerLeft}>
           <FileText size={24} className={styles.logo} />
-          <h1 className={styles.title}>すべての論文</h1>
+          <TitleWithPath segments={[LIBRARY_SEGMENT]}>
+            <h1 className={styles.title}>すべての論文</h1>
+          </TitleWithPath>
         </div>
         <div className={styles.headerRight}>
           <LibrarySortMenu />

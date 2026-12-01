@@ -28,6 +28,10 @@
   white-space: nowrap;
 }
 
+.titleArea {
+  flex: 1;
+}
+
 .titleInput {
   flex: 1;
   border: none;

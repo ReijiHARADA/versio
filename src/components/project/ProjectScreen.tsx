@@ -28,7 +28,7 @@ import { WorkspaceFolderCard } from "./WorkspaceFolderCard";
 import { useWorkspaceDrag } from "../shell/useWorkspaceDrag";
 import { LibraryViewToggle, useLibraryView } from "../library/LibraryViewToggle";
 import { LibrarySortMenu, useSortedPapers } from "../library/LibrarySortMenu";
-import { WorkspacePathTrail } from "../workspace/WorkspacePathTrail";
+import { TitleWithPath, WORKSPACE_SEGMENT, type PathSegment } from "../workspace/PathPrefix";
 import type { Paper } from "../../types/paper";
 import type { WorkspaceNode, WorkspacePaper } from "../../types/project";
 import { AddPaperButton } from "../library/AddPaperButton";
@@ -113,10 +113,12 @@ export function ProjectScreen({ nodeId: paneNodeId }: { nodeId?: string } = {}) 
     );
   }, [nodeId, searchQuery, workspaceNodes]);
 
-  const folderPath = useMemo(
-    () => workspaceAncestorPath(workspaceNodes, nodeId),
-    [workspaceNodes, nodeId]
-  );
+  // Folders above this one, or the sidebar section for a top-level folder.
+  const parentSegments = useMemo((): PathSegment[] => {
+    const parents = workspaceAncestorPath(workspaceNodes, nodeId).slice(0, -1);
+    if (parents.length === 0) return [WORKSPACE_SEGMENT];
+    return parents.map((folder) => ({ key: folder.id, label: folder.name, to: `/project/${folder.id}` }));
+  }, [workspaceNodes, nodeId]);
 
   const file = useCallback(
     async (selected: File[]) => {
@@ -147,13 +149,9 @@ export function ProjectScreen({ nodeId: paneNodeId }: { nodeId?: string } = {}) 
       <PdfFileInput inputRef={fileInputRef} onFiles={(selected) => void file(selected)} />
       <header className={styles.header} data-tauri-drag-region>
         <div className={styles.headerText}>
-          {folderPath.length > 0 ? (
-            <h1 className={styles.title}>
-              <WorkspacePathTrail folders={folderPath} />
-            </h1>
-          ) : (
-            <h1 className={styles.title}>{node?.name ?? "…"}</h1>
-          )}
+          <TitleWithPath segments={parentSegments}>
+            <h1 className={styles.title} title={node?.name}>{node?.name ?? "…"}</h1>
+          </TitleWithPath>
           {node?.description && <p className={styles.description}>{node.description}</p>}
         </div>
         <div className={styles.headerActions}>

@@ -14,6 +14,7 @@ import { resolveNote } from "../../services/notes/noteService";
 import { useNoteStore } from "../../stores/noteStore";
 import { useNoteDocument } from "./useNoteDocument";
 import styles from "./NoteScreen.module.css";
+import { NOTES_SEGMENT, TitleWithPath, type PathSegment } from "../workspace/PathPrefix";
 import { isImeComposing } from "../../utils/ime";
 
 // The editor (Tiptap / ProseMirror) loads with the first note opened, not with the app.
@@ -31,6 +32,22 @@ export function NoteScreen({ noteId: paneId }: { noteId?: string } = {}) {
 
 function NoteEditor({ noteId }: { noteId: string }) {
   const title = useNoteStore((state) => state.notes.find((note) => note.id === noteId)?.title);
+  const notes = useNoteStore((state) => state.notes);
+  // Parent pages above this note (Notion child pages), or the sidebar section for a top-level note.
+  const parentSegments = useMemo((): PathSegment[] => {
+    const byId = new Map(notes.map((note) => [note.id, note]));
+    const chain: PathSegment[] = [];
+    const seen = new Set([noteId]);
+    let parentId = byId.get(noteId)?.parentId;
+    while (parentId && !seen.has(parentId)) {
+      seen.add(parentId);
+      const parent = byId.get(parentId);
+      if (!parent) break;
+      chain.unshift({ key: parent.id, label: parent.title, to: tabPath(noteTab(parent.id)) });
+      parentId = parent.parentId;
+    }
+    return chain.length > 0 ? chain : [NOTES_SEGMENT];
+  }, [notes, noteId]);
   const { state, edit, flush, keepMine, takeTheirs } = useNoteDocument(noteId);
   const location = useLocation();
   const navigate = useNavigate();
@@ -94,24 +111,26 @@ function NoteEditor({ noteId }: { noteId: string }) {
   return (
     <div className={styles.container} data-testid="note-screen">
       <header className={styles.header}>
-        {capabilities.rename ? (
-          <input
-            className={`${styles.title} ${styles.titleInput}`}
-            value={titleDraft ?? title ?? ""}
-            aria-label="ノートの題名"
-            onChange={(event) => setTitleDraft(event.target.value)}
-            onBlur={() => void commitTitle()}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !isImeComposing(event)) event.currentTarget.blur();
-              if (event.key === "Escape") {
-                cancelTitleRef.current = true;
-                event.currentTarget.blur();
-              }
-            }}
-          />
-        ) : (
-          <h1 className={styles.title}>{title ?? "ノート"}</h1>
-        )}
+        <TitleWithPath segments={parentSegments} className={styles.titleArea}>
+          {capabilities.rename ? (
+            <input
+              className={`${styles.title} ${styles.titleInput}`}
+              value={titleDraft ?? title ?? ""}
+              aria-label="ノートの題名"
+              onChange={(event) => setTitleDraft(event.target.value)}
+              onBlur={() => void commitTitle()}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !isImeComposing(event)) event.currentTarget.blur();
+                if (event.key === "Escape") {
+                  cancelTitleRef.current = true;
+                  event.currentTarget.blur();
+                }
+              }}
+            />
+          ) : (
+            <h1 className={styles.title}>{title ?? "ノート"}</h1>
+          )}
+        </TitleWithPath>
         {state.status === "ready" && (
           <span className={styles.status} aria-live="polite">
             {state.saving ? "保存中…" : state.saveError ? `保存できません: ${state.saveError}` : state.dirty ? "未保存" : "保存済み"}

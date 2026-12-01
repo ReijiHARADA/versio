@@ -23,7 +23,7 @@ import { upsertBlock } from "../../utils/mergePaperData";
 import { displayPaperTitle } from "../../services/translation/quality";
 import { useProjectStore } from "../../stores/projectStore";
 import { workspaceAncestorPath } from "../../data/workspace/tree";
-import { WorkspacePathTrail } from "../workspace/WorkspacePathTrail";
+import { LIBRARY_SEGMENT, PathPrefix, type PathSegment } from "../workspace/PathPrefix";
 import { openSourcePdf } from "../../services/sourcePdf";
 import { PaperContent, type ReaderContentHandle } from "./PaperContent";
 import { ExportDialog } from "./ExportDialog";
@@ -282,6 +282,14 @@ export function ReaderScreen({ paperId: paneId, onClosePane }: ReaderScreenProps
     () => workspaceAncestorPath(workspaceNodes, activeWorkspace?.id),
     [workspaceNodes, activeWorkspace?.id]
   );
+  // Folders the paper was opened from, or the library for a paper outside any folder.
+  const pathSegments = useMemo(
+    (): PathSegment[] =>
+      workspacePath.length > 0
+        ? workspacePath.map((folder) => ({ key: folder.id, label: folder.name, to: `/project/${folder.id}` }))
+        : [LIBRARY_SEGMENT],
+    [workspacePath]
+  );
 
   const annotationWorkspaceNodeId = searchParams.get("workspace")
     ? activeWorkspace?.id ?? null
@@ -489,9 +497,7 @@ export function ReaderScreen({ paperId: paneId, onClosePane }: ReaderScreenProps
             </button>
           )}
           <div className={styles.titleArea}>
-            {workspacePath.length > 0 && (
-              <WorkspacePathTrail folders={workspacePath} prefix />
-            )}
+            <PathPrefix segments={pathSegments} />
             <h1 className={styles.title} title={displayPaperTitle(paper)}>
               {displayPaperTitle(paper)}
             </h1>
