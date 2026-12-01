@@ -2082,6 +2082,29 @@ function isRepeatedHeadingLead(heading: LayoutLine, body: LayoutLine): boolean {
   return new RegExp(`^(?:for\\s+(?:the\\s+)?)?${normalizedTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(normalizedNext);
 }
 
+// A wrapped caption sentence set with italic symbols (`saturated (Ks) and
+// unsaturated (K(θ)) hydraulic conductivity of …`) is split into many spans
+// but reads as prose: lower-case start after an unfinished caption, few
+// digits, and several function words.
+// A table caption with a capitalised title after its label (`Table 3. Boundaries, …`): not a bare label, and not
+// running text that opens with a table reference (`Table 1: reliability test results shows …`).
+function isTableCaptionTitle(text: string): boolean {
+  return /^(?:Table|TABLE)\s*[A-Z]?\d+[a-z]?\s*[.:|]?\s+[A-Z][a-z]/.test(text.trim());
+}
+
+function isCaptionProseTail(previousText: string, text: string): boolean {
+  const letters = (text.match(/[A-Za-z]/g) ?? []).length;
+  const digits = (text.match(/\d/g) ?? []).length;
+  return !/[.!?:]\s*$/.test(previousText.trim()) && /^[a-z]/.test(text) &&
+    letters >= 40 && digits / Math.max(letters + digits, 1) < 0.1 &&
+    ((text.match(/\b(?:the|and|of|in|for|to|with|are|is|on|by|from|at)\b/g) ?? []).length >= 3 ||
+      (() => {
+        const tokens = text.split(/\s+/).filter(Boolean);
+        const words = tokens.filter((token) => /^[a-z]{3,}[,.;:]?$/.test(token)).length;
+        return words >= 6 && words / tokens.length >= 0.5;
+      })());
+}
+
 function captionShouldContinue(currentText: string, next: LayoutLine, baseFont: number): boolean {
   const nextText = next.text.trim();
   if (!nextText) return false;
@@ -2104,8 +2127,9 @@ function captionShouldContinue(currentText: string, next: LayoutLine, baseFont: 
   const nextLetters = (nextText.match(/[A-Za-z]/g) ?? []).length;
   const nextDigits = (nextText.match(/\d/g) ?? []).length;
   const symbolic = /[=∑∫√∞≈≠≤≥±×÷αβγδ]/u.test(nextText);
-  const cellLike = nextItems >= 8 ||
-    (nextItems >= 4 && (symbolic || nextDigits / Math.max(nextLetters + nextDigits, 1) >= 0.3));
+  const proseTail = isTableCaptionTitle(currentText) && isCaptionProseTail(currentText, nextText);
+  const cellLike = !proseTail && (nextItems >= 8 ||
+    (nextItems >= 4 && (symbolic || nextDigits / Math.max(nextLetters + nextDigits, 1) >= 0.3)));
   const debug = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.PDF_LAYOUT_DEBUG;
   if (debug === "1") {
     console.warn(`[PDF_CAPTION_CONTINUE] current=${JSON.stringify(currentText.slice(-120))} next=${JSON.stringify(nextText.slice(0, 120))} items=${nextItems} digits=${nextDigits} cellLike=${cellLike}`);
@@ -4242,7 +4266,8 @@ function splitCaptionHeaderLines(blocks: LayoutBlock[]): LayoutBlock[] {
         !/^(?:table|表)\s*\d+/i.test(block.lines[0]?.text.trim() ?? "")) return [block];
     const title = block.lines[0];
     const rest = block.lines.slice(1);
-    const header = rest.find((line) => {
+    const header = rest.find((line, index) => {
+      if (isTableCaptionTitle(title.text) && isCaptionProseTail((index === 0 ? title : rest[index - 1]).text, line.text.trim())) return false;
       const items = line.items.filter((item) => item.text.trim().length > 0);
       if (items.length < 2 || /[.!?:;]\s*$/.test(line.text.trim())) return false;
       const span = Math.max(...items.map((item) => item.x + item.width)) - Math.min(...items.map((item) => item.x));
@@ -4252,16 +4277,19 @@ function splitCaptionHeaderLines(blocks: LayoutBlock[]): LayoutBlock[] {
         line.y - (title.y + title.height) <= Math.max(36, title.fontSize * 3.5);
     });
     if (!header) return [block];
+    // A caption sentence wrapped onto the lines before the header stays in the caption.
+    const keep = isTableCaptionTitle(title.text) && isCaptionProseTail(title.text, rest[0].text.trim()) ? rest.indexOf(header) : 0;
+    const captionLines = [title, ...rest.slice(0, keep)];
     const caption: LayoutBlock = {
       ...block,
-      text: title.text.trim(),
-      lines: [title],
-      bbox: blockBbox([title]),
+      text: joinLines(captionLines),
+      lines: captionLines,
+      bbox: blockBbox(captionLines),
       pageStart: title.page,
-      pageEnd: title.page,
+      pageEnd: captionLines.at(-1)!.page,
       detachedCaptionTitleRepaired: true,
     };
-    const headerLines = rest;
+    const headerLines = rest.slice(keep);
     const table: LayoutBlock = {
       ...block,
       role: "table",
