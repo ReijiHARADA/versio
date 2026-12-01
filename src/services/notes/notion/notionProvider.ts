@@ -13,6 +13,7 @@ type NotionPage = {
   archived?: boolean;
   in_trash?: boolean;
   last_edited_time?: string;
+  parent?: { type: string; page_id?: string };
   properties?: Record<string, { type: string; title?: { plain_text: string }[] }>;
 };
 
@@ -126,6 +127,7 @@ export function createNotionNoteProvider(
     id: `${NOTION_PROVIDER_ID}:${page.id}`,
     title: pageTitle(page),
     updatedAt: page.last_edited_time,
+    ...(page.parent?.type === "page_id" && page.parent.page_id ? { parentId: `${NOTION_PROVIDER_ID}:${page.parent.page_id}` } : {}),
   });
   return {
     id: NOTION_PROVIDER_ID,

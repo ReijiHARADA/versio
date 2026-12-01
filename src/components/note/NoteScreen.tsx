@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { noteTab, paperTab, tabForPath, tabPath } from "../../stores/paperTabsStore";
+import { NOTE_LINK_SCHEME } from "../../services/notes/types";
 import { useSplitView } from "../../stores/splitViewStore";
 import { useReaderJump } from "../../stores/readerJumpStore";
 import { inTextCitation, parseCitationLink, type NoteCitation } from "../../services/notes/citation";
@@ -36,6 +37,13 @@ function NoteEditor({ noteId }: { noteId: string }) {
   const inLeftPane = useInSplitPane();
   // A citation link opens the paper beside the note and scrolls to the cited block.
   const openLink = (href: string) => {
+    if (href.startsWith(NOTE_LINK_SCHEME)) {
+      // A child page opens where its parent is, like following a page link in Notion.
+      const tab = noteTab(href.slice(NOTE_LINK_SCHEME.length));
+      if (inLeftPane) useSplitView.getState().openSplit(tab);
+      else navigate(tabPath(tab));
+      return;
+    }
     const target = parseCitationLink(href);
     if (!target) return void openExternalUrl(href);
     if (target.blockId) useReaderJump.getState().requestJump(target.paperId, target.blockId);

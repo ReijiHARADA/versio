@@ -11,6 +11,8 @@ export type NoteSummary = {
   title: string;
   /** ISO timestamp, when the provider knows it. */
   updatedAt?: string;
+  /** The note this one sits under (a Notion child page), when the provider has one. */
+  parentId?: NoteId;
 };
 
 export type NoteContent = {
@@ -49,3 +51,6 @@ export interface NoteProvider {
   /** Moves the note to its store's trash (recoverable there). */
   remove?(ref: string): Promise<void>;
 }
+
+/** Link to another note (`versio://note/<noteId>`), used for Notion child pages shown inside their parent. */
+export const NOTE_LINK_SCHEME = "versio://note/";

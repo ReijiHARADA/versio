@@ -9,6 +9,7 @@ import {
   TrashBinMinimalisticIcon as Trash2,
 } from "@solar-icons/react/linear";
 import { flushOpenNotes, noteProviders, resolveNote } from "../../services/notes/noteService";
+import { nestNotes } from "../../services/notes/noteTree";
 import type { NoteSummary } from "../../services/notes/types";
 import { useNoteStore } from "../../stores/noteStore";
 import { noteTab, tabForPath, tabPath } from "../../stores/paperTabsStore";
@@ -118,6 +119,68 @@ export function NotesSection({ panePath }: { panePath: string }) {
     }
   };
 
+  /** One note row; children (Notion child pages) nest under it with the workspace tree guide. */
+  const renderNote = (note: NoteSummary, depth: number, children: Map<string, NoteSummary[]>): React.ReactNode => {
+    const kids = children.get(note.id);
+    const to = tabPath(noteTab(note.id));
+    const active = paneTab === noteTab(note.id);
+    const className = `${styles.item} ${depth ? styles.treePaper : ""} ${active ? styles.active : ""}`;
+    const indent = depth ? ({ "--tree-indent": `${depth * 16}px` } as React.CSSProperties) : undefined;
+    const row =
+      editingId === note.id ? (
+        <div key={note.id} className={className} style={indent}>
+          <span className={styles.iconSlot}>
+            <Notebook size={16} />
+          </span>
+          <NoteNameInput initial={note.title} onDone={(title) => void rename(note, title ?? note.title)} />
+        </div>
+      ) : (
+        <NavLink
+          key={note.id}
+          to={to}
+          draggable={false}
+          className={className}
+          style={indent}
+          aria-current={active ? "page" : false}
+          title={note.title}
+          onClick={(event) => {
+            if (openInFocusedSplitPane(to)) event.preventDefault();
+          }}
+          onDoubleClick={(event) => {
+            event.preventDefault();
+            setEditingId(note.id);
+          }}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setMenu({
+              note,
+              top: Math.min(event.clientY + 4, window.innerHeight - 140),
+              left: Math.min(Math.max(8, event.clientX), window.innerWidth - MENU_WIDTH - 8),
+            });
+          }}
+        >
+          <span className={styles.iconSlot}>
+            <Notebook size={16} />
+          </span>
+          <span className={styles.itemLabel}>{note.title}</span>
+        </NavLink>
+      );
+    if (!depth && !kids) return row;
+    // A nested row's wrapper owns the tree-guide pseudo-elements; the row's own are its fill.
+    return (
+      <div key={note.id}>
+        {row}
+        {kids && (
+          <div className={styles.treeNested}>
+            <div className={styles.treeNestedClip} style={{ "--tree-line-x": `${(depth + 1) * 16 - 7}px` } as React.CSSProperties}>
+              {kids.map((child) => renderNote(child, depth + 1, children))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <section className={styles.section} data-testid="sidebar-notes">
       <h2 className={styles.sectionTitle}>
@@ -129,50 +192,10 @@ export function NotesSection({ panePath }: { panePath: string }) {
       {groupNotes(notes).map((group) => (
         <nav key={group.providerId} className={styles.nav} aria-label={group.label ?? undefined}>
           {group.label && <div className={styles.noteGroupLabel}>{group.label}</div>}
-          {group.notes.map((note) => {
-            const to = tabPath(noteTab(note.id));
-            const active = paneTab === noteTab(note.id);
-            if (editingId === note.id) {
-              return (
-                <div key={note.id} className={`${styles.item} ${active ? styles.active : ""}`}>
-                  <span className={styles.iconSlot}>
-                    <Notebook size={16} />
-                  </span>
-                  <NoteNameInput initial={note.title} onDone={(title) => void rename(note, title ?? note.title)} />
-                </div>
-              );
-            }
-            return (
-              <NavLink
-                key={note.id}
-                to={to}
-                draggable={false}
-                className={`${styles.item} ${active ? styles.active : ""}`}
-                aria-current={active ? "page" : false}
-                title={note.title}
-                onClick={(event) => {
-                  if (openInFocusedSplitPane(to)) event.preventDefault();
-                }}
-                onDoubleClick={(event) => {
-                  event.preventDefault();
-                  setEditingId(note.id);
-                }}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  setMenu({
-                    note,
-                    top: Math.min(event.clientY + 4, window.innerHeight - 140),
-                    left: Math.min(Math.max(8, event.clientX), window.innerWidth - MENU_WIDTH - 8),
-                  });
-                }}
-              >
-                <span className={styles.iconSlot}>
-                  <Notebook size={16} />
-                </span>
-                <span className={styles.itemLabel}>{note.title}</span>
-              </NavLink>
-            );
-          })}
+          {(() => {
+            const { roots, children } = nestNotes(group.notes);
+            return roots.map((note) => renderNote(note, 0, children));
+          })()}
         </nav>
       ))}
       {menu &&
