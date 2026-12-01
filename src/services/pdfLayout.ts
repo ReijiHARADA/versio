@@ -5666,11 +5666,20 @@ function splitTopBibliographicLines(blocks: LayoutBlock[]): LayoutBlock[] {
   return result;
 }
 
+// A wrapped body sentence (`across multiple spatial locations. The deep learning architectures were developed …`)
+// can name an institution word (`architecture`, `laboratory`, a country) but is no affiliation line.
+function looksLikeProseContinuation(text: string): boolean {
+  const t = text.trim();
+  return /^\p{Ll}{3,}\s/u.test(t) && !/^(?:and|of|for|the)\s/.test(t) &&
+    /\b(?:is|are|was|were|has|have|had|been|using|used|we|our|this|these|which)\b/.test(t);
+}
+
 function isTransparentMetadataBlock(block: LayoutBlock, repeatedTexts: Set<string>): boolean {
   return block.role === "header" || block.role === "footer" || block.role === "footnote" || block.role === "chrome" ||
     block.role === "affiliation" || block.role === "copyright" || isUnclassifiedFootnote(block) ||
     isAuthorMetadataBlock(block) ||
-    (block.role === "paragraph" && block.text.length < 260 && block.lines.length <= 5 && looksLikeAffiliation(block.text)) ||
+    (block.role === "paragraph" && block.text.length < 260 && block.lines.length <= 5 && looksLikeAffiliation(block.text) &&
+      !looksLikeProseContinuation(block.text)) ||
     isPublicationChromeBlock(block) || isPreprintOverlayBlock(block) || isRepeatedRunningHeader(block, repeatedTexts) ||
     isRepeatedEdgeMarker(block, repeatedTexts) || isPageHeaderMarker(block) || isInlineFootnoteBlock(block);
 }
