@@ -184,6 +184,8 @@ PY
     fi
     sleep 1
   done
+  # A third argument "soft" returns 1 instead of failing, so the caller can retry.
+  [[ "${3:-}" == "soft" ]] && return 1
   fail "timeout waiting for UI step=$want"
 }
 
@@ -453,17 +455,21 @@ on run argv
     key code 102
     keystroke "ui-e2e-note"
     delay 0.2
+    -- Enter saves the memo (MemoPopover). CI runners do not expose the
+    -- popover's buttons to AX, so do not rely on clicking "メモを保存".
+    key code 36
+    delay 0.2
   end tell
 end run
 OSA
-ax_click_by_label "メモを保存" || ax_click_by_label "保存" || true
 sleep 2
 wait_ui_step "ui_annotation_visible" 60
 
 step "open search UI and query"
 # ⌘F opens in-paper search ("検索" alone would also match library search).
 QUERY="${VERSIO_UI_E2E_SEARCH_QUERY:-SINGLECOL}"
-osascript - "$PROC_NAME" "$QUERY" <<'OSA' || true
+type_search_query() {
+  osascript - "$PROC_NAME" "$QUERY" <<'OSA' || true
 on run argv
   tell application "System Events"
     set frontmost of process (item 1 of argv) to true
@@ -475,8 +481,14 @@ on run argv
   end tell
 end run
 OSA
-sleep 2
-wait_ui_step "ui_search_hits_visible" 60
+  sleep 2
+}
+# ⌘F can land while another app holds focus; retry once before failing.
+type_search_query
+wait_ui_step "ui_search_hits_visible" 30 soft || {
+  type_search_query
+  wait_ui_step "ui_search_hits_visible" 60
+}
 
 step "open export UI and run export"
 ax_click_by_label "書き出す" || true

@@ -60,7 +60,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: packaged-e2e-artifacts
-          path: scripts/packaged-e2e/artifacts/
+          path: |
+            scripts/packaged-e2e/artifacts/
+            !scripts/packaged-e2e/artifacts/**/*.gguf
           if-no-files-found: ignore
       - name: Manual checklist remainder
         run: cat docs/RELEASE_ACCEPTANCE.md
