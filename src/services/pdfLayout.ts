@@ -3811,7 +3811,7 @@ function groupLinesIntoBlocks(
 
     // A `Keywords` or abstract-section label line after a finished sentence starts a new band.
     const keywordLabel = /[.!?)\]]$/.test(joinLines(current).trim()) &&
-      (/^(?:key\s?words?|index terms)\b/i.test(line.text.trim()) ||
+      (/^(?:key\s?words?|key terms|index terms)\b/i.test(line.text.trim()) ||
         // A structured-abstract label on a line of its own (`Trial registration`), not an inline `Conclusions:`.
         /^(?:background|objectives?|aims?|purpose|methods?|results?|conclusions?|trial registration|design|setting|participants|interventions?|findings|interpretation)$/i.test(line.text.trim()));
     if (!keywordLabel && (mergeable || affiliationContinue || captionContinue || grantContinue || keywordContinuation || titleContinue || footnoteContinue || headingContinue || headingWrapContinue || headingFaceWrapContinue)) {
@@ -4130,6 +4130,9 @@ function joinFullLineBreaks(blocks: LayoutBlock[]): LayoutBlock[] {
       // Figure-internal labels (`PC2`, `0.6 0.6`) read in as tiny paragraphs.
       (result[j].role === "paragraph" && result[j].lines.length <= 2 && (result[j].text.match(/\p{L}{3,}/gu) ?? []).length < 2 && !/[.!?:]$/.test(result[j].text.trim())))) j += 1;
     const b = result[j];
+    // A keyword band (`Keywords Linguistics · Brain · …`) after a full last line of the abstract starts afresh.
+    // (Not a sentence about keywords: `Keywords for each of the four databases …`.)
+    if (b && /^(?:[Kk]ey\s?[Ww]ords?|K[Ee][Yy]\s?W[Oo][Rr][Dd][Ss]?|[Kk]ey [Tt]erms|[Ii]ndex [Tt]erms)\s*[:.—–-]?\s*\p{Lu}/u.test(b.text.trim())) continue;
     if (!b || (otherSize ? b.role !== "paragraph" || b.lines.length === 0 || Math.abs(sizeOf(b) - sizeOf(a)) > Math.max(0.3, sizeOf(a) * 0.04) : !isBody(b))) continue;
     // One line of small type skipped right beside B on its page is a figure label (`Decision-making
     // Information search` beside `Linda is 31 years old, …`), not a caption running on: B is inside the figure.
