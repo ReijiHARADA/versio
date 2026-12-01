@@ -161,7 +161,8 @@ UI の置き方は [UI_INTERACTION_PRINCIPLES.md](./UI_INTERACTION_PRINCIPLES.md
 
 **Done when**
 
-- JATS 正解の段落監査（評価用 test セット）で intact 98% 以上、警告ブロック 500 以下、誤警告 50 以下。ゲートを緩めて警告を外さない
+- 人が確かめた核の正解（core gold、分野・文書の種類・言語で層を分けた 50 本）の評価用 20 本で、致命・重の誤りがない論文が 90% 以上、かつ致命が 0 本。設計は [2026-12-02-extraction-gold-foundation.md](./superpowers/specs/2026-12-02-extraction-gold-foundation.md)（2026-12-02 承認）
+- 補助: JATS 正解の段落監査（評価用 test セット）で intact 98% 以上、警告ブロック 500 以下、誤警告 50 以下。ゲートを緩めて警告を外さない
 - 現状値と測り方は [docs/extraction-next-steps.md](./extraction-next-steps.md)
 - 壊れた PDF ごとに heuristic if を増やさない方針を維持する
 
@@ -228,7 +229,7 @@ UI の置き方は [UI_INTERACTION_PRINCIPLES.md](./UI_INTERACTION_PRINCIPLES.md
 - 学術論文特有の誤訳に対する既存指標の検出能力を検証し、不足部分のみ独自指標で補完する
 - 参照訳不要・ローカル実行可能・商用利用可能な方式を優先する
 - 重大な誤訳は総合スコアにかかわらず受理しない
-- PDF 抽出エラーと翻訳エラーを分離して評価する
+- PDF 抽出エラーと翻訳エラーを分離して評価する（抽出側は B1 の core gold を使う。確かめた原文を翻訳の入力にすれば、抽出の誤りが翻訳の評価に混ざらない。重さの区分は MQM に合わせる）
 - 人手評価と独立テストデータを用いて、誤訳検出率・誤受理率・誤拒否率・原文 fallback 率を検証する
 - 既存の品質目標（重大な意味改変・捏造の最小化、通常本文の fallback 率 5% 以下）を維持する
 - 将来的な多言語対応と、評価仕様・ベンチマークの公開を考慮する

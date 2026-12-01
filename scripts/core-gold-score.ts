@@ -1,6 +1,6 @@
 /**
  * Score an extraction-audit run against core gold v2.
- *   npx tsx scripts/core-gold-score.ts --run coregold [--split dev|test|all] [--compare otherRun] [--json out.json]
+ *   npx vite-node --script scripts/core-gold-score.ts -- --run coregold [--split dev|test|all] [--compare otherRun] [--json out.json]
  * Headline: share of clean documents (no fatal/major error) with a 95% bootstrap interval.
  * The test split is for milestones only: look at the numbers, never at the documents.
  */
