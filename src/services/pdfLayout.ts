@@ -1758,6 +1758,10 @@ export function isTableCaption(text: string): boolean {
   // Appendix / supplementary labels may omit the period (`Table A6`, `Table S2`).
   const tableNumber = "(?:[a-z]+\\.|[a-z])?\\d+(?:\\.\\d+)*[a-z]?";
   if (new RegExp(`^(?:tables?|表)\\s*${tableNumber}\\s*\\(continued\\)\\.?$`, "i").test(caption)) return true;
+  // A range of tables in running prose (`Tables 2–4 show the ablation study …`): the dash joins two numbers, it does
+  // not end a label.
+  if (/^tables?\s*[a-z]?\d+(?:\.\d+)*[a-z]?\s*[–—-]\s*[a-z]?\d+(?:\.\d+)*[a-z]?\s+\p{Ll}/iu.test(caption) &&
+    /^tables?\s*\S+\s*[–—-]\s*\S+\s+\p{Ll}/u.test(caption.replace(/^T/, "t"))) return false;
   // Some journal templates separate the number and title with a vertical bar
   // (`TABLE 2 | Baseline characteristics`). This is a structural delimiter,
   // unlike an inline prose reference such as `Table 2 shows ...`.
