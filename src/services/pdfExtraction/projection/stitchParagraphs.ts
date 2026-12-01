@@ -194,6 +194,18 @@ export function stitchParagraphContinuations(blocks: PaperBlock[], sections: Arr
           target = j + 1;
           break;
         }
+        // `… over the first` | heading `24 ICU hours and stratified by outcome (Additional file 1:` | `Supplementary …`: a
+        // body line read as a heading inside a sentence cut at a word, when the line itself runs on (a comma, colon or
+        // function word at its end, or a lower-case rest after it) and reads as prose (lower-case words), not Title Case.
+        if (!listItem && j === i + 1 && candidate.type === "heading" && !hardOpen && /[\p{Ll}\d]$/u.test(currentText) &&
+          words(candidateText) >= 5 && /\s\p{Ll}{2,}\s/u.test(candidateText) && out[j + 1] && eligible(out[j + 1]) &&
+          out[j + 1].pageStart <= current.pageEnd + 1 &&
+          (/(?:[,:]|\s(?:of|a|an|the|and|or|in|for|with|to|by|from|on|at|as))$/.test(candidateText) ||
+            /^[\p{Ll}(\[]/u.test(out[j + 1].original?.trim() ?? ""))) {
+          formula = j;
+          target = j + 1;
+          break;
+        }
         // `… the concatenated features` [`Fmulti ∈ RH×W`] `are passed through …`: a short unnumbered formula inside
         // the sentence (not after a lead-in, which introduces a display) and the lower-case rest of it.
         if (j === i + 1 && candidate.type === "equation" && candidateText.length <= 80 && !/(?:^|\s)\(\s*\d{1,3}[a-z]?\s*\)\s*$/.test(candidateText) &&
