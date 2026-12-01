@@ -442,6 +442,15 @@ describe("stitchParagraphContinuations past full-page figures", () => {
     expect(stitchParagraphContinuations([a, display, b], sections).map((x) => x.id)).toEqual(["a", "e", "b"]);
   });
 
+  it("joins a full-width line of statistics typed as an equation, but not a centred display", () => {
+    const a = block("a", "paragraph", "The high-threat group showed a smaller increase (MPre = 28.1, SD = 6.17) than the low-threat group (MPre =", 6);
+    const line = { ...block("e", "equation", "29.2, SD = 7.0; Mpost = 30.6, SD = 6.8; MDifference = 1.39,", 6), boundingBoxes: [{ page: 6, x: 40, y: 150, width: 296, height: 10 }] };
+    const b = block("b", "paragraph", "SD = 5.15), as indicated by a significant Condition by Time interaction.", 6);
+    expect(stitchParagraphContinuations([a, line, b], sections).map((x) => x.id)).toEqual(["a"]);
+    const display = { ...line, boundingBoxes: [{ page: 6, x: 120, y: 150, width: 140, height: 10 }] };
+    expect(stitchParagraphContinuations([a, display, b], sections).map((x) => x.id)).toEqual(["a", "e", "b"]);
+  });
+
   it("keeps a paragraph that ends with et al. open", () => {
     const a = block("a", "paragraph", "Implementation science may help once evidence is mobilised and practice improved (Rapport et al.", 15);
     const head = block("h", "paragraph", "International Journal of Language & Communication Disorders, 2026", 15);
