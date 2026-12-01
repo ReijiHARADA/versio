@@ -38,7 +38,10 @@ function fakeNative() {
     }
     if (cmd === "translation_cache_restore") {
       let n = 0;
-      for (const [k, v] of cleared) if (!rows.has(k)) (rows.set(k, v), n++);
+      for (const [k, v] of cleared) if (!rows.has(k)) {
+        rows.set(k, v);
+        n++;
+      }
       cleared.clear();
       return n as T;
     }

@@ -28,8 +28,23 @@ jobs:
         run: npm run tauri:build:clean
       - name: Packaged integration E2E (Layer A)
         run: npm run packaged:e2e:integration
+      # Layer B writes a memo on translated text, so it needs the PLaMo model.
+      # Keep in sync with MODEL_* in src-tauri/src/plamo.rs.
+      - name: Cache PLaMo model
+        uses: actions/cache@v4
+        with:
+          path: ~/plamo-model
+          key: plamo-3-translate-2b-Q4_K_M-4f672106b847200bfdc0f6af6c321cd94eba1aed
+      - name: Download PLaMo model
+        run: |
+          f=~/plamo-model/plamo-3-translate-2b-Q4_K_M.gguf
+          if [ ! -f "$f" ]; then
+            mkdir -p ~/plamo-model
+            curl -fL --retry 3 -o "$f" https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF/resolve/4f672106b847200bfdc0f6af6c321cd94eba1aed/plamo-3-translate-2b-Q4_K_M.gguf
+          fi
+          echo "1ffd9073afcc70e35ccc942428aa2b73d7aa2b9ea779bf504b775369e0276c13  $f" | shasum -a 256 -c -
       - name: Packaged UI E2E (Layer B)
-        run: npm run packaged:e2e:ui
+        run: VERSIO_UI_E2E_MODEL="$HOME/plamo-model/plamo-3-translate-2b-Q4_K_M.gguf" npm run packaged:e2e:ui
       - name: Signing status
         run: |
           if [ "${{ secrets.APPLE_SIGNING_IDENTITY }}" != "" ]; then

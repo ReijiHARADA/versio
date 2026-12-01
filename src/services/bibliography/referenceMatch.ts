@@ -159,7 +159,7 @@ export function guessReferenceTitle(raw: string): string | null {
   const text = referenceQuery(raw).replace(/[“”"]/g, ". ");
   const segments = text
     // A period after a lowercase letter / digit / bracket (not an initial), "?" or "!", or "X.:".
-    .split(/(?<=[\p{Ll}\d\)\]]{2})\.\s+|(?<=[?!])\s+|(?<=\b\p{Lu}\.):\s+|\(\s*(?:19|20)\d{2}[a-z]?\s*\)[.,:]?\s*/u)
+    .split(/(?<=[\p{Ll}\d)\]]{2})\.\s+|(?<=[?!])\s+|(?<=\b\p{Lu}\.):\s+|\(\s*(?:19|20)\d{2}[a-z]?\s*\)[.,:]?\s*/u)
     .map((s) => s.replace(/,?\s+(In\s|arXiv|CoRR|Proceedings\b|(?:19|20)\d{2}\b|pages?\s|pp\.).*$/s, ""))
     .map((s) => s.replace(/^[\s,.;:]+|[\s,.;:]+$/g, ""));
   const authorLike = (s: string) => {

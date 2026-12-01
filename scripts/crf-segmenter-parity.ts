@@ -133,7 +133,9 @@ if (args.includes("--ablate")) {
       for (const [i, j] of d.pairs) for (const c of swap) rows[i][c] = d.theirs[j][c];
       const got = decode(model, rows);
       const gs = new Set(d.pairs.filter(([, j]) => isStart(ref[k][j])).map(([i]) => i));
-      got.forEach((l, i) => { if (isStart(l)) (gs.has(i) ? tp++ : fp++); });
+      got.forEach((l, i) => { if (!isStart(l)) return;
+        if (gs.has(i)) tp++;
+        else fp++; });
       fn += [...gs].filter((i) => !isStart(got[i])).length;
     });
     return (2 * tp / (2 * tp + fp + fn)).toFixed(3);

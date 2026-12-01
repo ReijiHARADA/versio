@@ -55,7 +55,8 @@ export function ActiveTabShape({ moving, textured, card: cardSelector = "[data-m
   // Anchor the texture to the main card's top-left so its dot grid runs on from the card's, and
   // measure how far the tab (with its drag / glide transform) sits from the card's left edge.
   const syncRef = useRef<() => void>(() => {});
-  const ownerRef = useRef<object>({});
+  // Identity token for this tab's rim notch; constant for the component's lifetime.
+  const [owner] = useState<object>(() => ({}));
   syncRef.current = () => {
     const texture = textureRef.current;
     const tab = shapeRef.current?.parentElement;
@@ -72,7 +73,7 @@ export function ActiveTabShape({ moving, textured, card: cardSelector = "[data-m
       const from = Math.max(0, s.left - c.left + 1);
       const to = Math.max(from, s.right - c.left + 1);
       const notch = `polygon(0 0, ${from}px 0, ${from}px ${RIM_NOTCH}px, ${to}px ${RIM_NOTCH}px, ${to}px 0, 100% 0, 100% 100%, 0 100%)`;
-      notchOwner.set(card, ownerRef.current);
+      notchOwner.set(card, owner);
       card.style.setProperty("--tab-rim-notch", notch);
     }
     // Only folder tabs carry the texture; paper tabs still need the gap above.
@@ -101,11 +102,11 @@ export function ActiveTabShape({ moving, textured, card: cardSelector = "[data-m
       observer.disconnect();
       bar?.removeEventListener("transitionend", sync);
       bar?.removeEventListener("animationend", sync);
-      if (notchOwner.get(card) !== ownerRef.current) return;
+      if (notchOwner.get(card) !== owner) return;
       notchOwner.delete(card);
       card.style.removeProperty("--tab-rim-notch");
     };
-  }, [cardSelector]);
+  }, [cardSelector, owner]);
   // While tabs move (drag, then the glide into place) follow the tab every frame.
   useEffect(() => {
     let frame = 0;

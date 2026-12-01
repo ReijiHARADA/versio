@@ -11,7 +11,6 @@
  *
  * Data goes to gitignored `test-data/field-gold/`; only the manifest is committed.
  */
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
