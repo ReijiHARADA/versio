@@ -28,7 +28,7 @@ import { WorkspaceFolderCard } from "./WorkspaceFolderCard";
 import { useWorkspaceDrag } from "../shell/useWorkspaceDrag";
 import { LibraryViewToggle, useLibraryView } from "../library/LibraryViewToggle";
 import { LibrarySortMenu, useSortedPapers } from "../library/LibrarySortMenu";
-import { TitleWithPath, type PathSegment } from "../workspace/PathPrefix";
+import { WorkspacePathTrail } from "../workspace/WorkspacePathTrail";
 import type { Paper } from "../../types/paper";
 import type { WorkspaceNode, WorkspacePaper } from "../../types/project";
 import { AddPaperButton } from "../library/AddPaperButton";
@@ -113,12 +113,8 @@ export function ProjectScreen({ nodeId: paneNodeId }: { nodeId?: string } = {}) 
     );
   }, [nodeId, searchQuery, workspaceNodes]);
 
-  // Folders above this one (none for a top-level folder).
-  const parentSegments = useMemo(
-    (): PathSegment[] =>
-      workspaceAncestorPath(workspaceNodes, nodeId)
-        .slice(0, -1)
-        .map((folder) => ({ key: folder.id, label: folder.name, to: `/project/${folder.id}` })),
+  const folderPath = useMemo(
+    () => workspaceAncestorPath(workspaceNodes, nodeId),
     [workspaceNodes, nodeId]
   );
 
@@ -151,9 +147,13 @@ export function ProjectScreen({ nodeId: paneNodeId }: { nodeId?: string } = {}) 
       <PdfFileInput inputRef={fileInputRef} onFiles={(selected) => void file(selected)} />
       <header className={styles.header} data-tauri-drag-region>
         <div className={styles.headerText}>
-          <TitleWithPath segments={parentSegments}>
-            <h1 className={styles.title} title={node?.name}>{node?.name ?? "…"}</h1>
-          </TitleWithPath>
+          {folderPath.length > 0 ? (
+            <h1 className={styles.title}>
+              <WorkspacePathTrail folders={folderPath} />
+            </h1>
+          ) : (
+            <h1 className={styles.title}>{node?.name ?? "…"}</h1>
+          )}
           {node?.description && <p className={styles.description}>{node.description}</p>}
         </div>
         <div className={styles.headerActions}>
