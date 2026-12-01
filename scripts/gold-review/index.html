@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>正解データの確認</title>
+<style>
+  :root { --bg: #f6f6f4; --panel: #fff; --ink: #1d1d1b; --sub: #6b6b66; --line: #e2e1dc; --sel: #2f6fed; --flag: #d4380d; --ok: #2e7d32; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1b1b1a; --panel: #242423; --ink: #ecebe6; --sub: #9b9a94; --line: #3a3a37; --sel: #6f9bff; --flag: #ff7a45; --ok: #66bb6a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.5 -apple-system, "Hiragino Sans", sans-serif; background: var(--bg); color: var(--ink); height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  header select, header button { font: inherit; padding: 4px 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; cursor: pointer; }
+  header button.primary { background: var(--sel); color: #fff; border-color: var(--sel); }
+  .stat { color: var(--sub); }
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 460px; min-height: 0; }
+  #pageWrap { overflow: auto; padding: 14px; position: relative; }
+  #stage { position: relative; margin: 0 auto; box-shadow: 0 1px 6px rgba(0,0,0,.15); background: #fff; }
+  #stage canvas { display: block; }
+  #overlay { position: absolute; inset: 0; }
+  .box { position: absolute; border: 1.5px solid; cursor: pointer; }
+  .box .num { position: absolute; left: -1px; top: -15px; font-size: 10px; line-height: 14px; padding: 0 3px; color: #fff; white-space: nowrap; }
+  .box.flag { border-style: dashed; }
+  .box.sel { outline: 3px solid var(--sel); outline-offset: 1px; z-index: 5; }
+  #drawRect { position: absolute; border: 2px dashed var(--sel); background: rgba(47,111,237,.08); pointer-events: none; display: none; }
+  aside { border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; border: 0; background: none; padding: 8px; font: inherit; color: var(--sub); cursor: pointer; border-bottom: 2px solid transparent; }
+  .tabs button.on { color: var(--ink); border-bottom-color: var(--sel); }
+  #list { overflow: auto; flex: 1; }
+  .row { padding: 6px 10px; border-bottom: 1px solid var(--line); cursor: pointer; display: grid; grid-template-columns: 34px 78px 1fr; gap: 6px; }
+  .row.sel { background: color-mix(in srgb, var(--sel) 12%, transparent); }
+  .row .k { font-size: 11px; font-weight: 600; }
+  .row .t { white-space: pre-wrap; word-break: break-word; max-height: 4.5em; overflow: hidden; }
+  .row.sel .t { max-height: none; }
+  .row .f { grid-column: 2 / 4; color: var(--flag); font-size: 11px; }
+  .row .o { color: var(--sub); font-size: 11px; }
+  #editor { border-top: 1px solid var(--line); padding: 8px 10px; display: none; }
+  #editor textarea { width: 100%; min-height: 140px; font: 13px/1.5 ui-monospace, Menlo, monospace; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+  #editor .btns { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  #editor button, #meta button { font: inherit; padding: 3px 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; cursor: pointer; }
+  #help { border-top: 1px solid var(--line); padding: 6px 10px; color: var(--sub); font-size: 11px; line-height: 1.6; }
+  kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; background: var(--bg); color: var(--ink); }
+  #meta { display: none; padding: 10px; overflow: auto; flex: 1; }
+  #meta label { display: block; margin-top: 8px; color: var(--sub); font-size: 11px; }
+  #meta input, #meta textarea { width: 100%; font: inherit; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+  #meta textarea { min-height: 70px; }
+  #toast { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 6px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+</style>
+</head>
+<body>
+<header>
+  <select id="docSel"></select>
+  <button id="prevPage">← 前のページ</button>
+  <span id="pageLabel" class="stat"></span>
+  <button id="nextPage">次のページ →</button>
+  <span id="progress" class="stat"></span>
+  <span id="timer" class="stat"></span>
+  <span style="flex:1"></span>
+  <button id="saveBtn">保存</button>
+  <button id="doneBtn" class="primary">確認を終える</button>
+</header>
+<main>
+  <div id="pageWrap"><div id="stage"><canvas id="canvas"></canvas><div id="overlay"></div><div id="drawRect"></div></div></div>
+  <aside>
+    <div class="tabs">
+      <button data-tab="flagged" class="on">要確認</button>
+      <button data-tab="page">このページ</button>
+      <button data-tab="meta">表題・著者</button>
+    </div>
+    <div id="list"></div>
+    <div id="meta">
+      <label>題名</label><input id="mTitle">
+      <label>別の言語の題名（1 行に 1 つ）</label><textarea id="mAlt"></textarea>
+      <label>著者（1 行に 1 人。「名前 | 所属の番号,番号」）</label><textarea id="mAuthors"></textarea>
+      <label>所属（1 行に 1 つ、上から 1, 2, …）</label><textarea id="mAffs"></textarea>
+      <label>掲載誌・会議</label><input id="mVenue">
+      <label>DOI</label><input id="mDoi">
+      <div style="margin-top:10px"><button id="mApply">反映</button></div>
+    </div>
+    <div id="editor">
+      <textarea id="edText"></textarea>
+      <div class="btns">
+        <button id="edSave">反映 <kbd>⌘↵</kbd></button>
+        <button id="edSplit">カーソルの位置で分割</button>
+        <button id="edCancel">取り消し <kbd>Esc</kbd></button>
+      </div>
+    </div>
+    <div id="help">
+      <kbd>Enter</kbd> 確認済み（次の要確認へ） <kbd>J</kbd>/<kbd>K</kbd> 次/前 <kbd>I</kbd> 文字を直す <kbd>M</kbd> 次と結合 <kbd>Delete</kbd> 削除
+      <kbd>⌥↑</kbd>/<kbd>⌥↓</kbd> 順番を移動 <kbd>B</kbd> 枠を描き直す（ドラッグ） <kbd>N</kbd> 枠を描いて新しい要素（中の文字を自動で入れる）<br>
+      種類: <kbd>P</kbd> 段落 <kbd>H</kbd> 見出し(<kbd>1</kbd>-<kbd>4</kbd> 階層) <kbd>A</kbd> 要旨 <kbd>L</kbd> 箇条書き <kbd>C</kbd> キャプション <kbd>F</kbd> 脚注 <kbd>R</kbd> 参考文献 <kbd>X</kbd> 欄外 <kbd>G</kbd> 図 <kbd>T</kbd> 表 <kbd>E</kbd> 数式 <kbd>W</kbd> 著者 <kbd>Y</kbd> 所属
+    </div>
+  </aside>
+</main>
+<div id="toast"></div>
+<script src="/pdfjs/pdf.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.js";
+const COLORS = { paragraph: "#5b8def", abstract: "#00897b", heading: "#e53935", "list-item": "#3949ab", caption: "#8e24aa", footnote: "#6d4c41", reference: "#546e7a", chrome: "#9e9e9e", figure: "#fb8c00", table: "#43a047", equation: "#c0ca33", author: "#ad1457", affiliation: "#d81b60", keywords: "#00acc1", title: "#000" };
+const NAMES = { paragraph: "段落", abstract: "要旨", heading: "見出し", "list-item": "箇条書き", caption: "キャプション", footnote: "脚注", reference: "参考文献", chrome: "欄外", figure: "図", table: "表", equation: "数式", author: "著者", affiliation: "所属", keywords: "キーワード", title: "題名" };
+const KEYS = { p: "paragraph", h: "heading", a: "abstract", l: "list-item", c: "caption", f: "footnote", r: "reference", x: "chrome", g: "figure", t: "table", e: "equation", w: "author", y: "affiliation" };
+const $ = (id) => document.getElementById(id);
+let doc = null, pdf = null, pageNo = 1, sel = null, tab = "flagged", scale = 1.3, dirty = false, changes = 0;
+let activeMs = 0, lastTick = Date.now(), lastInput = Date.now(), drawMode = null, pageText = new Map();
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => (t.style.opacity = 0), 1600); }
+function touch() { dirty = true; changes++; render(); }
+setInterval(() => { const now = Date.now(); if (now - lastInput < 120000 && document.visibilityState === "visible") activeMs += now - lastTick; lastTick = now; $("timer").textContent = `確認 ${Math.floor(activeMs / 60000)} 分`; }, 1000);
+["keydown", "mousedown", "wheel"].forEach((e) => addEventListener(e, () => (lastInput = Date.now()), true));
+setInterval(() => dirty && save(true), 30000);
+
+async function loadDocs() {
+  const docs = await (await fetch("/api/docs")).json();
+  $("docSel").innerHTML = docs.map((d) => `<option value="${d.id}">${d.state === "reviewed" ? "✓ " : ""}${d.id}（${d.pages ?? "?"} ページ${d.flagged != null ? `・要確認 ${d.flagged}` : ""}）</option>`).join("");
+  const want = new URLSearchParams(location.search).get("doc") || docs.find((d) => d.state === "draft")?.id || docs[0]?.id;
+  if (want) { $("docSel").value = want; await openDoc(want); }
+}
+async function openDoc(id) {
+  if (dirty) await save(true);
+  doc = await (await fetch(`/api/doc/${id}`)).json();
+  pdf = await pdfjsLib.getDocument({ url: `/pdf/${id}`, cMapUrl: "/cmaps/", cMapPacked: true, standardFontDataUrl: "/standard_fonts/" }).promise;
+  pageText = new Map(); activeMs = 0; changes = 0; dirty = false;
+  history.replaceState(null, "", `?doc=${id}`);
+  const first = doc.elements.find((e) => e.flagged);
+  pageNo = (first && elPage(first)) || 1;
+  await renderPage();
+  select(first ? first.id : doc.elements[0]?.id);
+  fillMeta();
+}
+async function save(quiet) {
+  if (!doc) return;
+  const r = await fetch(`/api/doc/${doc.id}`, { method: "PUT", body: JSON.stringify(doc) });
+  if (r.ok) { dirty = false; if (!quiet) toast("保存しました"); } else toast(`保存できません: ${await r.text()}`);
+}
+const elById = (id) => doc.elements.find((e) => e.id === id);
+const elPage = (e) => e.boxes[0]?.page ?? null;
+function select(id, jump = true) {
+  sel = id; const e = id && elById(id);
+  if (e && jump && elPage(e) && elPage(e) !== pageNo) { pageNo = elPage(e); renderPage(); }
+  render();
+  document.querySelector(".row.sel")?.scrollIntoView({ block: "nearest" });
+  document.querySelector(".box.sel")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+let renderTask = null;
+async function renderPage() {
+  if (!pdf) return;
+  pageNo = Math.max(1, Math.min(pdf.numPages, pageNo));
+  const page = await pdf.getPage(pageNo);
+  const vp = page.getViewport({ scale });
+  const c = $("canvas"); c.width = vp.width * devicePixelRatio; c.height = vp.height * devicePixelRatio;
+  c.style.width = `${vp.width}px`; c.style.height = `${vp.height}px`;
+  $("stage").style.width = `${vp.width}px`; $("stage").style.height = `${vp.height}px`;
+  renderTask?.cancel();
+  renderTask = page.render({ canvasContext: c.getContext("2d"), viewport: vp, transform: [devicePixelRatio, 0, 0, devicePixelRatio, 0, 0] });
+  renderTask.promise.catch(() => {});
+  if (!pageText.has(pageNo)) {
+    const base = page.getViewport({ scale: 1 });
+    const tc = await page.getTextContent();
+    pageText.set(pageNo, tc.items.filter((it) => it.str.trim()).map((it) => {
+      const [x, y] = base.convertToViewportPoint(it.transform[4], it.transform[5]);
+      const h = Math.hypot(it.transform[2], it.transform[3]);
+      return { s: it.str, x0: x, x1: x + it.width, top: y - h, bottom: y };
+    }));
+  }
+  render();
+}
+function textInBox(page, b) {
+  const items = (pageText.get(page) || []).filter((it) => { const cx = (it.x0 + it.x1) / 2, cy = (it.top + it.bottom) / 2; return cx >= b[0] && cx <= b[2] && cy >= b[1] && cy <= b[3]; });
+  items.sort((a, b2) => a.top - b2.top || a.x0 - b2.x0);
+  const lines = [];
+  for (const it of items) { const l = lines.find((l) => Math.abs(l.top - it.top) < (it.bottom - it.top) * 0.5); if (l) l.items.push(it); else lines.push({ top: it.top, items: [it] }); }
+  const cjk = /[　-ヿ一-鿿々ー]/;
+  return lines.map((l) => l.items.sort((a, b2) => a.x0 - b2.x0).map((i) => i.s).join("")).reduce((s, l) => !s ? l : /\p{Ll}-$/u.test(s) ? `${s}\n${l}` : cjk.test(s.slice(-1)) && cjk.test(l[0]) ? s + l : `${s} ${l}`, "").replace(/\s+(?=\n)|[ \t]+/g, (m) => (m.includes("\n") ? "" : " ")).trim();
+}
+
+function render() {
+  if (!doc) return;
+  const flagged = doc.elements.filter((e) => e.flagged).length;
+  $("progress").textContent = `要確認 残り ${flagged}・要素 ${doc.elements.length}${dirty ? "・未保存" : ""}`;
+  $("pageLabel").textContent = `${pageNo} / ${pdf?.numPages ?? "?"}`;
+  // boxes
+  const ov = $("overlay"); ov.innerHTML = "";
+  doc.elements.forEach((e, i) => e.boxes.forEach((b) => {
+    if (b.page !== pageNo) return;
+    const d = document.createElement("div");
+    d.className = `box${e.flagged ? " flag" : ""}${e.id === sel ? " sel" : ""}`;
+    const [x0, y0, x1, y1] = b.bbox;
+    Object.assign(d.style, { left: `${x0 * scale}px`, top: `${y0 * scale}px`, width: `${(x1 - x0) * scale}px`, height: `${(y1 - y0) * scale}px`, borderColor: COLORS[e.kind] || "#000", background: e.id === sel ? "rgba(47,111,237,.10)" : "transparent" });
+    d.innerHTML = `<span class="num" style="background:${COLORS[e.kind] || "#000"}">${i + 1} ${NAMES[e.kind] || e.kind}${e.kind === "heading" ? e.level ?? "" : ""}</span>`;
+    d.onmousedown = (ev) => { if (!drawMode) { ev.stopPropagation(); select(e.id, false); } };
+    ov.appendChild(d);
+  }));
+  // list
+  if (tab === "meta") return;
+  const rows = doc.elements.map((e, i) => ({ e, i })).filter(({ e }) => (tab === "flagged" ? e.flagged || e.id === sel : elPage(e) === pageNo || (!elPage(e) && e.id === sel)));
+  $("list").innerHTML = rows.map(({ e, i }) => `<div class="row${e.id === sel ? " sel" : ""}" data-id="${e.id}"><div class="o">${i + 1}<br>p${elPage(e) ?? "—"}</div><div class="k" style="color:${COLORS[e.kind]}">${NAMES[e.kind] || e.kind}${e.kind === "heading" ? ` ${e.level ?? ""}` : ""}</div><div class="t">${esc(e.kind === "table" && e.cells ? e.cells.map((r) => r.join(" | ")).join("\n") : e.text || (e.kind === "figure" ? "（図）" : ""))}</div>${e.flagged ? `<div class="f">⚠ ${esc(e.flagged)}</div>` : ""}</div>`).join("") || `<div class="row"><div></div><div></div><div class="t">${tab === "flagged" ? "要確認はありません。ページを順に見て、枠と順番を確かめてください。" : "このページに要素はありません"}</div></div>`;
+  $("list").querySelectorAll(".row[data-id]").forEach((r) => (r.onclick = () => select(r.dataset.id)));
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+function nextFlagged(fromId) {
+  const i = doc.elements.findIndex((e) => e.id === fromId);
+  const rest = doc.elements.slice(i + 1).concat(doc.elements.slice(0, i + 1));
+  return rest.find((e) => e.flagged)?.id;
+}
+function move(delta) {
+  const i = doc.elements.findIndex((e) => e.id === sel); const j = i + delta;
+  if (i < 0 || j < 0 || j >= doc.elements.length) return;
+  [doc.elements[i], doc.elements[j]] = [doc.elements[j], doc.elements[i]]; touch();
+}
+function newId() { let k = doc.elements.length + 1; while (elById(`r${k}`)) k++; return `r${k}`; }
+function openEditor() {
+  const e = elById(sel); if (!e) return;
+  $("editor").style.display = "block";
+  $("edText").value = e.kind === "table" && e.cells ? e.cells.map((r) => r.join("\t")).join("\n") : e.text;
+  $("edText").focus();
+}
+function closeEditor() { $("editor").style.display = "none"; }
+$("edSave").onclick = () => {
+  const e = elById(sel); const v = $("edText").value;
+  if (e.kind === "table") e.cells = v.split("\n").filter((l) => l.trim()).map((l) => l.split("\t")); else e.text = v;
+  closeEditor(); touch();
+};
+$("edCancel").onclick = closeEditor;
+$("edSplit").onclick = () => {
+  const e = elById(sel); const ta = $("edText"); const at = ta.selectionStart; const v = ta.value;
+  if (at <= 0 || at >= v.length) return toast("分割する位置にカーソルを置いてください");
+  e.text = v.slice(0, at).trim();
+  const twin = { ...e, id: newId(), text: v.slice(at).trim(), boxes: e.boxes.length > 1 ? e.boxes.slice(1) : [] };
+  if (e.boxes.length > 1) e.boxes = e.boxes.slice(0, 1);
+  doc.elements.splice(doc.elements.indexOf(e) + 1, 0, twin);
+  closeEditor(); touch(); toast("分割しました。後半の枠が無ければ B で描いてください");
+};
+$("edText").addEventListener("keydown", (ev) => { if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); $("edSave").click(); } if (ev.key === "Escape") closeEditor(); ev.stopPropagation(); });
+
+addEventListener("keydown", (ev) => {
+  if (!doc || ev.target.closest("#meta") || ev.target.tagName === "SELECT") return;
+  const e = elById(sel); const k = ev.key.toLowerCase();
+  if (ev.key === "ArrowRight" && !ev.altKey) { pageNo++; renderPage(); return; }
+  if (ev.key === "ArrowLeft" && !ev.altKey) { pageNo--; renderPage(); return; }
+  if ((ev.metaKey || ev.ctrlKey) && k === "s") { ev.preventDefault(); save(); return; }
+  if (ev.metaKey || ev.ctrlKey) return;
+  if (!e && !["n"].includes(k)) return;
+  if (ev.key === "Enter") { delete e.flagged; const nx = nextFlagged(e.id); touch(); select(nx ?? e.id); }
+  else if (k === "j" || k === "k") { const list = tab === "flagged" ? doc.elements.filter((x) => x.flagged || x.id === sel) : doc.elements; const i = list.indexOf(e) + (k === "j" ? 1 : -1); if (list[i]) select(list[i].id); }
+  else if (ev.altKey && ev.key === "ArrowUp") move(-1);
+  else if (ev.altKey && ev.key === "ArrowDown") move(1);
+  else if (ev.key === "Delete" || ev.key === "Backspace") { const i = doc.elements.indexOf(e); doc.elements.splice(i, 1); touch(); select(doc.elements[Math.min(i, doc.elements.length - 1)]?.id, false); }
+  else if (k === "m") { const i = doc.elements.indexOf(e); const nx = doc.elements[i + 1]; if (!nx) return; const cjk = /[　-ヿ一-鿿]/; e.text = !e.text ? nx.text : !nx.text ? e.text : /\p{Ll}-$/u.test(e.text) ? `${e.text}\n${nx.text}` : cjk.test(e.text.slice(-1)) && cjk.test(nx.text[0]) ? e.text + nx.text : `${e.text} ${nx.text}`; e.boxes.push(...nx.boxes); doc.elements.splice(i + 1, 1); touch(); }
+  else if (k === "i") { ev.preventDefault(); openEditor(); }
+  else if (k === "b") { drawMode = "box"; toast("枠をドラッグで描いてください（このページの枠を置き換えます）"); }
+  else if (k === "n") { drawMode = "new"; toast("新しい要素の枠をドラッグで描いてください"); }
+  else if (/^[1-4]$/.test(k) && e.kind === "heading") { e.level = Number(k); touch(); }
+  else if (KEYS[k]) { e.kind = KEYS[k]; if (e.kind === "heading" && !e.level) e.level = 1; if (e.kind === "table" && !e.cells) e.cells = [[e.text]]; touch(); }
+  else return;
+  ev.preventDefault();
+});
+
+// drawing boxes
+let start = null;
+$("stage").addEventListener("mousedown", (ev) => {
+  if (!drawMode) return;
+  const r = $("stage").getBoundingClientRect(); start = [ev.clientX - r.left, ev.clientY - r.top];
+  Object.assign($("drawRect").style, { display: "block", left: `${start[0]}px`, top: `${start[1]}px`, width: "0px", height: "0px" });
+});
+addEventListener("mousemove", (ev) => {
+  if (!start) return; const r = $("stage").getBoundingClientRect(); const x = ev.clientX - r.left, y = ev.clientY - r.top;
+  Object.assign($("drawRect").style, { left: `${Math.min(x, start[0])}px`, top: `${Math.min(y, start[1])}px`, width: `${Math.abs(x - start[0])}px`, height: `${Math.abs(y - start[1])}px` });
+});
+addEventListener("mouseup", (ev) => {
+  if (!start) return; const r = $("stage").getBoundingClientRect(); const x = ev.clientX - r.left, y = ev.clientY - r.top;
+  const bbox = [Math.min(x, start[0]) / scale, Math.min(y, start[1]) / scale, Math.max(x, start[0]) / scale, Math.max(y, start[1]) / scale].map((v) => Math.round(v * 10) / 10);
+  start = null; $("drawRect").style.display = "none";
+  if (bbox[2] - bbox[0] < 3 || bbox[3] - bbox[1] < 3) { drawMode = null; return; }
+  const text = textInBox(pageNo, bbox);
+  if (drawMode === "box") {
+    const e = elById(sel); e.boxes = e.boxes.filter((b) => b.page !== pageNo).concat([{ page: pageNo, bbox }]).sort((a, b) => a.page - b.page);
+    if (!e.text && text && !["figure", "table", "equation"].includes(e.kind)) e.text = text;
+  } else {
+    const e = elById(sel); const at = e ? doc.elements.indexOf(e) + 1 : doc.elements.length;
+    const fresh = { id: newId(), kind: "paragraph", text, boxes: [{ page: pageNo, bbox }], source: "draft" };
+    doc.elements.splice(at, 0, fresh); sel = fresh.id;
+  }
+  drawMode = null; touch();
+});
+
+// meta
+function fillMeta() {
+  const m = doc.meta;
+  $("mTitle").value = m.title || ""; $("mAlt").value = (m.altTitles || []).join("\n");
+  $("mAuthors").value = m.authors.map((a) => `${a.name}${a.affiliations?.length ? ` | ${a.affiliations.map((x) => x + 1).join(",")}` : ""}`).join("\n");
+  $("mAffs").value = m.affiliations.join("\n"); $("mVenue").value = m.venue || ""; $("mDoi").value = m.doi || "";
+}
+$("mApply").onclick = () => {
+  const m = doc.meta; const lines = (v) => v.split("\n").map((s) => s.trim()).filter(Boolean);
+  m.title = $("mTitle").value.trim(); m.altTitles = lines($("mAlt").value);
+  m.authors = lines($("mAuthors").value).map((l) => { const [name, aff] = l.split("|").map((s) => s.trim()); return { name, affiliations: aff ? aff.split(/[,\s]+/).filter(Boolean).map((x) => Number(x) - 1) : [] }; });
+  m.affiliations = lines($("mAffs").value); m.venue = $("mVenue").value.trim() || null; m.doi = $("mDoi").value.trim() || null;
+  touch(); toast("表題・著者を反映しました");
+};
+
+document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => {
+  tab = b.dataset.tab; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  $("list").style.display = tab === "meta" ? "none" : "block"; $("meta").style.display = tab === "meta" ? "block" : "none"; render();
+}));
+$("prevPage").onclick = () => { pageNo--; renderPage(); };
+$("nextPage").onclick = () => { pageNo++; renderPage(); };
+$("docSel").onchange = () => openDoc($("docSel").value);
+$("saveBtn").onclick = () => save();
+$("doneBtn").onclick = async () => {
+  const left = doc.elements.filter((e) => e.flagged).length;
+  if (left && !confirm(`要確認が ${left} 件残っています。確認を終えますか？`)) return;
+  if (!doc.meta.title || !doc.meta.authors.length) { toast("表題・著者のタブで題名と著者を入れてください"); return; }
+  doc.review.push({ by: "reviewer", date: new Date().toISOString().slice(0, 10), minutes: Math.round(activeMs / 60000), changes });
+  await save(); toast(`確認を記録しました（${Math.round(activeMs / 60000)} 分）`); loadDocs();
+};
+addEventListener("beforeunload", (ev) => { if (dirty) { save(true); ev.preventDefault(); } });
+loadDocs();
+</script>
+</body>
+</html>
