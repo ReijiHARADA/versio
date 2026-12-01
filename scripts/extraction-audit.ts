@@ -154,7 +154,8 @@ for (const [n, doc] of docs.entries()) {
         ...(b.type === "paragraph" && lastLineShort(b.boundingBoxes) ? { shortEnd: true } : {}),
         ...(spacedIds.has(b.id) ? { spaced: true } : {}),
         ...(Array.isArray(b.metadata.tableRows) ? { cells: (b.metadata.tableRows as Array<Array<{ text: string }>>).flat().map((c) => c.text) } : {}),
-        boxes: b.boundingBoxes.map((r) => ({ page: r.page, bbox: [r.x, r.y, r.x + r.width, r.y + r.height] as [number, number, number, number] })),
+        // figures / tables: the crop region (what the Reader shows), not the caption lines
+        boxes: ((Array.isArray(b.metadata.regionBoundingBoxes) && b.metadata.regionBoundingBoxes.length ? b.metadata.regionBoundingBoxes : b.boundingBoxes) as typeof b.boundingBoxes).map((r) => ({ page: r.page, bbox: [r.x, r.y, r.x + r.width, r.y + r.height] as [number, number, number, number] })),
       }));
     fs.writeFileSync(path.join(outDir, "docs", `${doc.id}.json`), JSON.stringify({ id: doc.id, language: doc.language ?? null, split: auditSplit(doc.id), pages: pages.length, paper: { title: result.paper.titleOriginal, authors: result.paper.authors, affiliations: (result.paper.affiliations ?? []).map((a) => a.name), publication: result.paper.publication, doi: result.paper.doi ?? null }, blocks }, null, 1));
     const paragraphs = blocks.filter((b) => b.type === "paragraph");
