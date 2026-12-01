@@ -48,8 +48,13 @@ export function lockToLayoutModel(nodes: CanonicalNode[]): CanonicalNode[] {
       const box = figureBox(node, map.get(node.pageStart) ?? [], textNodes);
       if (box) return { ...node, boundingBoxes: [box] };
     }
+    // A bare panel label (`(a)`) is figure text.
+    if (node.role === "paragraph" && /^\s*\([a-z]\)\s*$/.test(node.text ?? "")) return asFigureText(node);
     if (!hit) return node;
     const label = hit.region.label;
+    // Axis titles and labels inside a vector figure are figure text, not body paragraphs.
+    if (label === "picture" && (node.role === "paragraph" || node.role === "copyright" || node.role === "heading") &&
+      (node.text ?? "").length <= 200 && !/^(?:fig(?:ure)?\.?|table)\s*\d/i.test(node.text ?? "")) return asFigureText(node);
     const shared = rolesInRegion.get(`${node.pageStart}:${hit.index}`) ?? new Set();
     if ((label === "page_header" || label === "page_footer") && node.role !== "title" && node.role !== "heading") {
       return { ...node, role: "header" };
@@ -95,4 +100,9 @@ function figureBox(node: CanonicalNode, regions: ModelRegion[], textNodes: Canon
     }
   }
   return { ...own, x: box.x0, y: box.y0, width: box.x1 - box.x0, height: box.y1 - box.y0 };
+}
+
+/** Text painted inside a figure: projection keeps it out of the reader (`vector-figure-label-cluster`). */
+function asFigureText(node: CanonicalNode): CanonicalNode {
+  return { ...node, role: "other", evidence: [...node.evidence, { source: "geometry", label: "vector-figure-label-cluster", confidence: 0.9, reason: "inside a layout-model picture region" }] };
 }
