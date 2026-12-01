@@ -114,7 +114,7 @@ for (const [n, doc] of docs.entries()) {
     const started = performance.now();
     const pages = await extractPdfPages(doc.pdf);
     if (process.env.LAYOUT_MODEL) {
-      const f = path.join(root, "test-data/extraction-audit/layout-regions/heron", `${doc.id}.json`);
+      const f = path.join(root, "test-data/extraction-audit/layout-regions", process.env.LAYOUT_MODEL_DIR ?? "heron", `${doc.id}.json`);
       const data = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) as { pages: Array<Array<{ label: string; score: number; box: number[] }>> } : { pages: [] };
       (globalThis as Record<string, unknown>).__layoutModelRegions = new Map(data.pages.map((r, i) => [i + 1, r]));
     }

@@ -2743,7 +2743,9 @@ function orderWithRegions(
       index = ordered.indexOf(caption);
     } else {
       anchor = [...ordered]
-        .filter((line) => line.y < region.rect.y && (!caption || line.column === caption.column))
+        .filter((line) => line.y < region.rect.y && (!caption || line.column === caption.column ||
+          // SPIKE: a model region's caption wraps onto lines of another column class right below it.
+          (region.evidence === "model" && line.y > caption.y && line.y - caption.y <= 40 && line.x < caption.x + caption.width && line.x + line.width > caption.x)))
         .sort((a, b) => b.y - a.y || b.x - a.x)[0];
       index = anchor ? ordered.indexOf(anchor) + 1 + (insertedAt.get(anchor) ?? 0) : 0;
     }
@@ -2962,8 +2964,17 @@ function buildPageLines(
   const modelRegions = (globalThis as { __layoutModelRegions?: Map<number, Array<{ label: string; score: number; box: number[] }>> }).__layoutModelRegions?.get(page.pageNumber) ?? [];
   const modelMin = Number(layoutEnv("LAYOUT_MODEL_MIN") ?? 0.5);
   const modelPageRegions: PageRegion[] = modelRegions
-    .filter((r) => (r.label === "table" || r.label === "picture") && r.score >= modelMin)
-    .map((r) => ({ kind: r.label === "table" ? "table" : "figure", rect: { x: r.box[0], y: r.box[1], width: r.box[2] - r.box[0], height: r.box[3] - r.box[1] }, evidence: "vector" }));
+    .filter((r) => (layoutEnv("LAYOUT_MODEL_KINDS") ?? "table,picture").split(",").includes(r.label) && r.score >= modelMin)
+    .map((r): PageRegion => {
+      const kind = r.label === "table" ? "table" : "figure";
+      const rect = { x: r.box[0], y: r.box[1], width: r.box[2] - r.box[0], height: r.box[3] - r.box[1] };
+      const isCaption = kind === "table" ? isTableCaption : isFigureCaption;
+      const gap = (line: LayoutLine) => line.y >= rect.y + rect.height ? line.y - (rect.y + rect.height) : rect.y - (line.y + line.height);
+      const captionLine = visible
+        .filter((line) => isCaption(line.text) && line.x < rect.x + rect.width && line.x + line.width > rect.x && gap(line) >= -2 && gap(line) <= Math.max(36, bodyFontSize * 4))
+        .sort((a, b) => gap(a) - gap(b))[0];
+      return { kind, rect, evidence: "model", captionLine };
+    });
   if (layoutEnv("LAYOUT_MODEL") === "first") regions.unshift(...modelPageRegions);
   else if (layoutEnv("LAYOUT_MODEL") === "after") regions.push(...modelPageRegions);
   const splitCandidates = visible.filter((line) => isBodyStartHeading(line.text));

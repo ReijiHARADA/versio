@@ -5,7 +5,7 @@ import { captionAnchoredGraphicsGrids, isGraphicsRule } from "../generic/tableRe
 export type PageRegion = {
   kind: "table" | "figure";
   rect: LayoutRect;
-  evidence: "ruled-grid" | "rule-bands" | "image" | "vector";
+  evidence: "ruled-grid" | "rule-bands" | "image" | "vector" | "model";
   captionLine?: LayoutLine;
 };
 
