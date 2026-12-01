@@ -3860,7 +3860,10 @@ function groupLinesIntoBlocks(
     const lead = layoutEnv("LAYOUT_MODEL_LEAD");
     const prevLine = current[current.length - 1];
     const modelSplit = !!lead && !!prevLine && prevLine.page === line.page && !!prevLine.modelRegion && !!line.modelRegion &&
-      prevLine.modelRegion !== line.modelRegion;
+      prevLine.modelRegion !== line.modelRegion &&
+      // Two body text blocks of the model may still be one paragraph (a column break, an inline formula); split only
+      // where a heading, title, caption or page chrome meets other text.
+      [prevLine.modelRegion, line.modelRegion].some((key) => /:(?:section_header|title)$/.test(key ?? ""));
     const modelJoin = lead === "join" && !!prevLine && prevLine.page === line.page && !!line.modelRegion &&
       prevLine.modelRegion === line.modelRegion && /:(?:text|list_item|footnote|caption)$/.test(line.modelRegion) &&
       currentRole === forcedRole;
