@@ -2718,7 +2718,9 @@ function orderWithRegions(
   for (const [region, memberLines] of members) {
     if (region.kind !== "figure") continue;
     const prose = memberLines.filter((line) => line.fontSize >= pageFont * 0.92 && line.width >= 150 &&
-      /\p{Ll}{3,}[,;]?\s+\p{Ll}{2,}\s+\p{Ll}{3,}/u.test(line.text));
+      (/\p{Ll}{3,}[,;]?\s+\p{Ll}{2,}\s+\p{Ll}{3,}/u.test(line.text) ||
+        // (or a reference entry, `[44] Wang, D., & Zhou, L., Zhao, Y.. Frame Synchronization for …`)
+        /^\[\d{1,3}\]\s+\p{Lu}/u.test(line.text.trim())));
     if (prose.length >= 6 && prose.length >= memberLines.length * 0.5) members.set(region, []);
   }
   const ordered = orderPageLines(lines.filter((line) => ![...members.values()].some((memberLines) => memberLines.includes(line))), layout);
