@@ -45,22 +45,8 @@
   text-decoration: underline;
 }
 
-.current {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--color-text);
-  font-weight: 700;
-}
 
-.md {
-  font-size: var(--font-size-title);
-}
 
-.md .sep {
-  font-size: var(--font-size-subtitle);
-}
 
 /* Small path line above a title ("A / B /"). Earlier folders give way first. */
 .prefix {
@@ -80,4 +66,19 @@
 
 .prefix > .sep {
   margin-right: 0;
+}
+
+/* Path line stacked over a screen title. */
+.titleStack {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px; /* spacing-literal-ok: 1px between path and title lines */
+  min-width: 0;
+  overflow: hidden;
+}
+
+span.ancestor:hover {
+  color: var(--color-text-tertiary);
+  text-decoration: none;
 }
