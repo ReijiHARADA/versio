@@ -79,6 +79,8 @@ export type LayoutLine = {
   regionId?: number;
   /** Repeated multi-column geometry indicates a table row; never merge it into neighboring prose rows. */
   isGridRow?: boolean;
+  /** SPIKE: key of the layout-model region holding the line's centre (`page:index:label`). */
+  modelRegion?: string;
 };
 
 export type LayoutBlock = {
@@ -3839,6 +3841,24 @@ function groupLinesIntoBlocks(
       (/^(?:key\s?words?|key terms|index terms)\b/i.test(line.text.trim()) ||
         // A structured-abstract label on a line of its own (`Trial registration`), not an inline `Conclusions:`.
         /^(?:background|objectives?|aims?|purpose|methods?|results?|conclusions?|trial registration|design|setting|participants|interventions?|findings|interpretation)$/i.test(line.text.trim()));
+    // SPIKE: the layout model leads the in-page block boundary.
+    const lead = layoutEnv("LAYOUT_MODEL_LEAD");
+    const prevLine = current[current.length - 1];
+    const modelSplit = !!lead && !!prevLine && prevLine.page === line.page && !!prevLine.modelRegion && !!line.modelRegion &&
+      prevLine.modelRegion !== line.modelRegion;
+    const modelJoin = lead === "join" && !!prevLine && prevLine.page === line.page && !!line.modelRegion &&
+      prevLine.modelRegion === line.modelRegion && /:(?:text|list_item|footnote|caption)$/.test(line.modelRegion) &&
+      currentRole === forcedRole;
+    if (modelSplit) {
+      flush();
+      current = [line];
+      currentRole = forcedRole;
+      continue;
+    }
+    if (modelJoin) {
+      current.push(line);
+      continue;
+    }
     if (!keywordLabel && (mergeable || affiliationContinue || captionContinue || grantContinue || keywordContinuation || titleContinue || footnoteContinue || headingContinue || headingWrapContinue || headingFaceWrapContinue)) {
       current.push(line);
       continue;
@@ -7048,6 +7068,23 @@ export function reconstructDocument(inputPages: ExtractedPage[]): {
 
   for (let i = 0; i < pages.length; i++) {
     lines.push(...commaAtSuperscriptMarkers(joinMastheadGutterSplitLines(joinAccentSplitLines(buildPageLines(pages[i], layouts[i], patterns, docLayout)))));
+  }
+  // SPIKE: tag each line with the smallest layout-model region holding its centre.
+  const modelMap = (globalThis as { __layoutModelRegions?: Map<number, Array<{ label: string; score: number; box: number[] }>> }).__layoutModelRegions;
+  if (modelMap && layoutEnv("LAYOUT_MODEL_LEAD")) {
+    const kinds = new Set(["text", "list_item", "section_header", "caption", "footnote", "formula", "page_header", "page_footer", "title", "code"]);
+    for (const line of lines) {
+      const cx = line.bbox.x + line.bbox.width / 2, cy = line.bbox.y + line.bbox.height / 2;
+      let best: { key: string; area: number } | undefined;
+      for (const [index, r] of (modelMap.get(line.page) ?? []).entries()) {
+        if (!kinds.has(r.label) || r.score < 0.5) continue;
+        const [x0, y0, x1, y1] = r.box;
+        if (cx < x0 - 1 || cx > x1 + 1 || cy < y0 - 1 || cy > y1 + 1) continue;
+        const area = (x1 - x0) * (y1 - y0);
+        if (!best || area < best.area) best = { key: `${line.page}:${index}:${r.label}`, area };
+      }
+      line.modelRegion = best?.key;
+    }
   }
 
   // Long lines outside table rows: a review with many pages of small-type tables otherwise takes the table's size
