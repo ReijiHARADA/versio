@@ -61,6 +61,14 @@ function documents(): Doc[] {
     const list = JSON.parse(fs.readFileSync(path.join(root, "test-data/element-gold/index.json"), "utf8")) as Array<{ id: string }>;
     return list.map((d) => ({ id: d.id, pdf: path.join(root, "test-data/element-gold", d.id, "source.pdf"), language: "en" }));
   }
+  if (corpus === "coregold") {
+    // Reviewed core gold v2 (private repo ReijiHARADA/versio-gold cloned to test-data/core-gold; PDFs gitignored there).
+    const dir = path.join(root, "test-data/core-gold");
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")) as { papers: Array<{ id: string; lang?: string }> };
+    return manifest.papers
+      .filter((d) => fs.existsSync(path.join(dir, d.id, "source.pdf")))
+      .map((d) => ({ id: d.id, pdf: path.join(dir, d.id, "source.pdf"), language: d.lang ?? "en" }));
+  }
   throw new Error(`unknown corpus ${corpus}`);
 }
 
@@ -75,6 +83,8 @@ export type AuditBlock = {
   translatable: boolean;
   /** Table blocks: native cell texts (metadata.tableRows) the Reader can show. */
   cells?: string[];
+  /** Page boxes [x0, y0, x1, y1] in the extractor's page coordinates (core gold v2 scores figure crops with these). */
+  boxes?: Array<{ page: number; bbox: [number, number, number, number] }>;
   /** The first line starts indented against the block's other lines on its page (a typeset paragraph start). */
   indent?: boolean;
   /** The last line ends well short of the block's line width (a typeset paragraph end). */
@@ -144,8 +154,10 @@ for (const [n, doc] of docs.entries()) {
         ...(b.type === "paragraph" && lastLineShort(b.boundingBoxes) ? { shortEnd: true } : {}),
         ...(spacedIds.has(b.id) ? { spaced: true } : {}),
         ...(Array.isArray(b.metadata.tableRows) ? { cells: (b.metadata.tableRows as Array<Array<{ text: string }>>).flat().map((c) => c.text) } : {}),
+        // figures / tables: the crop region (what the Reader shows), not the caption lines
+        boxes: ((Array.isArray(b.metadata.regionBoundingBoxes) && b.metadata.regionBoundingBoxes.length ? b.metadata.regionBoundingBoxes : b.boundingBoxes) as typeof b.boundingBoxes).map((r) => ({ page: r.page, bbox: [r.x, r.y, r.x + r.width, r.y + r.height] as [number, number, number, number] })),
       }));
-    fs.writeFileSync(path.join(outDir, "docs", `${doc.id}.json`), JSON.stringify({ id: doc.id, language: doc.language ?? null, split: auditSplit(doc.id), pages: pages.length, paper: { title: result.paper.titleOriginal, authors: result.paper.authors, publication: result.paper.publication, doi: result.paper.doi ?? null }, blocks }, null, 1));
+    fs.writeFileSync(path.join(outDir, "docs", `${doc.id}.json`), JSON.stringify({ id: doc.id, language: doc.language ?? null, split: auditSplit(doc.id), pages: pages.length, paper: { title: result.paper.titleOriginal, authors: result.paper.authors, affiliations: (result.paper.affiliations ?? []).map((a) => a.name), publication: result.paper.publication, doi: result.paper.doi ?? null }, blocks }, null, 1));
     const paragraphs = blocks.filter((b) => b.type === "paragraph");
     summary.push({
       id: doc.id,
