@@ -1150,6 +1150,21 @@ const isDownloadStamp = (t: string) => /^downloaded from\b/i.test(t) &&
   (/https?:|www\.|\.(?:org|com|net|edu)\b|by guest|\bon \d{1,2}\b/i.test(t) || t.length <= 40);
 const PUBLISHER_DOWNLOAD_CHROME = /downloaded from\s+https?:/i;
 
+/**
+ * The vertical arXiv stamp in the left margin (`arXiv:2608.17297v1 [cs.HC] 18 Aug 2026`) sits beside the
+ * abstract's first lines; read in order it lands right after the `Abstract` heading. It is page chrome: left
+ * as text it becomes the abstract's first slice, and the abstract it then heads is dropped as chrome.
+ */
+export function demoteArxivSideStamp(node: CanonicalNode): CanonicalNode {
+  if (node.role === "header" || node.role === "title" || node.role === "heading") return node;
+  if (!/^arXiv:\d{4}\.\d{4,5}(?:v\d+)?\s+\[[^\]]+\]\s+\d{1,2}\s+\p{L}{3,9}\s+\d{4}$/u.test((node.text ?? "").trim())) return node;
+  return {
+    ...node,
+    role: "header",
+    evidence: [...node.evidence, { source: "generic-heuristic", label: "arxiv-side-stamp", confidence: 0.95, page: node.pageStart }],
+  };
+}
+
 export function markAbstracts(nodes: CanonicalNode[]): CanonicalNode[] {
   let inAbstract = false;
   let sawStructuredConclusion = false;
@@ -4314,7 +4329,7 @@ export function resolveCanonicalDocument(input: {
     };
     return [authorNode, abstractNode];
   });
-  nodes = markAbstracts(nodes);
+  nodes = markAbstracts(nodes.map(demoteArxivSideStamp));
   nodes = markColonStructuredFrontAbstracts(nodes);
   nodes = markUnlabeledFrontAbstracts(nodes);
   // Numbered affiliation dumps painted as abstract
