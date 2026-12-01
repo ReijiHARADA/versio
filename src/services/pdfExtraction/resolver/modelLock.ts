@@ -40,7 +40,14 @@ export function lockToLayoutModel(nodes: CanonicalNode[]): CanonicalNode[] {
     if (!rolesInRegion.has(key)) rolesInRegion.set(key, new Set());
     rolesInRegion.get(key)!.add(node.role);
   }
+  // Body text and other figures' captions bound a figure; its own panel labels (`(a) How many …`) do not.
+  const textNodes = nodes.filter((node) => (node.role === "paragraph" || node.role === "heading" || node.role === "caption") &&
+    !/^\s*\([a-z]\)\s/.test(node.text ?? ""));
   return placed.map(({ node, hit }) => {
+    if (node.role === "figure") {
+      const box = figureBox(node, map.get(node.pageStart) ?? [], textNodes);
+      if (box) return { ...node, boundingBoxes: [box] };
+    }
     if (!hit) return node;
     const label = hit.region.label;
     const shared = rolesInRegion.get(`${node.pageStart}:${hit.index}`) ?? new Set();
@@ -55,4 +62,37 @@ export function lockToLayoutModel(nodes: CanonicalNode[]): CanonicalNode[] {
     }
     return node;
   });
+}
+
+type Rect = { x0: number; y0: number; x1: number; y1: number };
+const overlapX = (a: Rect, b: Rect) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0;
+
+/**
+ * A vector figure's crop: the model's picture boxes that meet the resolver's figure box, grown by stacked panels
+ * (`(a)` above `(b)`) with no body text between them.
+ */
+function figureBox(node: CanonicalNode, regions: ModelRegion[], textNodes: CanonicalNode[]): CanonicalNode["boundingBoxes"][number] | undefined {
+  const own = node.boundingBoxes[0];
+  if (!own) return undefined;
+  const target: Rect = { x0: own.x, y0: own.y - 4, x1: own.x + own.width, y1: own.y + own.height + 4 };
+  const pictures = regions.filter((r) => r.label === "picture" && r.score >= 0.5).map((r) => ({ x0: r.box[0], y0: r.box[1], x1: r.box[2], y1: r.box[3] }));
+  const meets = (a: Rect, b: Rect) => overlapX(a, b) && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > -2;
+  const picked = pictures.filter((p) => meets(p, target));
+  if (picked.length === 0) return undefined;
+  const union = (rs: Rect[]): Rect => ({ x0: Math.min(...rs.map((r) => r.x0)), y0: Math.min(...rs.map((r) => r.y0)), x1: Math.max(...rs.map((r) => r.x1)), y1: Math.max(...rs.map((r) => r.y1)) });
+  let box = union(picked);
+  const textBetween = (a: Rect, b: Rect) => textNodes.some((t) => t.pageStart === node.pageStart && t.boundingBoxes.some((tb) => {
+    const r = { x0: tb.x, y0: tb.y, x1: tb.x + tb.width, y1: tb.y + tb.height };
+    const top = Math.min(a.y1, b.y1), bottom = Math.max(a.y0, b.y0);
+    return overlapX(r, union([a, b])) && r.y0 >= top - 1 && r.y1 <= bottom + 1;
+  }));
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const p of pictures) {
+      if (p.x0 >= box.x0 && p.x1 <= box.x1 && p.y0 >= box.y0 && p.y1 <= box.y1) continue;
+      const gap = Math.max(p.y0 - box.y1, box.y0 - p.y1);
+      if (overlapX(p, box) && gap < 90 && !textBetween(p, box)) { box = union([box, p]); grown = true; }
+    }
+  }
+  return { ...own, x: box.x0, y: box.y0, width: box.x1 - box.x0, height: box.y1 - box.y0 };
 }
