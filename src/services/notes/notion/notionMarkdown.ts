@@ -318,6 +318,14 @@ export function planPageUpdate(old: Chunk[], next: NewChunk[]): PageOp[] {
     else ops.push({ op: "insert", after: anchorFromInsert ? "previous" : anchor, blocks: [chunkToBlock(md)] });
     anchorFromInsert = true;
   };
+  // A block Versio shows read-only (child page, database, toggle with children, table, …) is never
+  // deleted, even when its placeholder left the editor (a paste over a selected placeholder does
+  // that): deleting a child_page block sends the whole page to Notion's trash.
+  const remove = (chunk: Chunk) => {
+    if (chunk.editable) return void ops.push({ op: "delete", id: chunk.id });
+    anchor = chunk.id;
+    anchorFromInsert = false;
+  };
   const flush = (oldU: Chunk[], newU: NewChunk[]) => {
     const pairs = Math.min(oldU.length, newU.length);
     for (let k = 0; k < pairs; k++) {
@@ -327,11 +335,11 @@ export function planPageUpdate(old: Chunk[], next: NewChunk[]): PageOp[] {
         anchor = oldU[k].id;
         anchorFromInsert = false;
       } else {
-        ops.push({ op: "delete", id: oldU[k].id });
+        remove(oldU[k]);
         if (!newU[k].placeholderId) insert(newU[k].md);
       }
     }
-    for (const chunk of oldU.slice(pairs)) ops.push({ op: "delete", id: chunk.id });
+    for (const chunk of oldU.slice(pairs)) remove(chunk);
     for (const chunk of newU.slice(pairs)) if (!chunk.placeholderId) insert(chunk.md);
   };
 

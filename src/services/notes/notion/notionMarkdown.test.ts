@@ -68,6 +68,17 @@ describe("Notion page as Markdown", () => {
     ]);
   });
 
+  it("never deletes a read-only block whose placeholder left the editor", () => {
+    const withChild = [...chunks, blockToChunk(block("cp", "child_page", { title: "2026-12-01" }))];
+    const text = chunksToMarkdown(withChild);
+    const toggle = "<!-- notion:t toggle\n開閉\n-->\n\n";
+    const child = text.slice(text.indexOf("<!-- notion:cp"));
+    const edited = text.replace(toggle, "").replace(child, "[online test]\n");
+    const ops = planPageUpdate(withChild, markdownToChunks(edited));
+    expect(ops.some((op) => op.op === "delete")).toBe(false);
+    expect(ops).toEqual([{ op: "insert", after: "cp", blocks: [expect.objectContaining({ type: "paragraph" })] }]);
+  });
+
   it("turns inline Markdown into Notion rich text", () => {
     expect(chunkToBlock("**a** *b* `c` [d](https://x.y) ~~e~~")).toMatchObject({
       type: "paragraph",
