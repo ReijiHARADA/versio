@@ -334,11 +334,15 @@ export function detectPageColumns(page: ExtractedPage): PageColumnLayout {
       item.width >= 8 && Math.abs(item.rotation ?? 0) < 5
     );
     // Line-level native items (PLOS) give ~30 right items per page, word-level ones far more.
-    if (left.length < 15 || right.length < 20) return null;
+    // (Page 2's rail can be a few lines long, `Funding:` / `Competing interests:` at the top beside the body:
+    // short is enough when the rail itself carries the label.)
+    const shortRail = page.pageNumber === 2 &&
+      left.some((item) => /^(?:competing interests|funding|data availability)\b[^:]{0,20}:/i.test(item.text.trim()));
+    if (left.length < (shortRail ? 4 : 15) || right.length < 20) return null;
     const leftY = { min: Math.min(...left.map((item) => item.y)), max: Math.max(...left.map((item) => item.y)) };
     const rightY = { min: Math.min(...right.map((item) => item.y)), max: Math.max(...right.map((item) => item.y)) };
     const overlap = Math.min(leftY.max, rightY.max) - Math.max(leftY.min, rightY.min);
-    if (overlap < 100 || leftY.max - leftY.min < 140 || rightY.max - rightY.min < 100) return null;
+    if (overlap < (shortRail ? 20 : 100) || leftY.max - leftY.min < (shortRail ? 20 : 140) || rightY.max - rightY.min < 100) return null;
     // The wide column starts where several lines start; a lone rail fragment past the rail's edge does not count.
     const startCounts = new Map<number, number>();
     for (const item of right) startCounts.set(Math.round(item.x / 2), (startCounts.get(Math.round(item.x / 2)) ?? 0) + 1);
@@ -370,6 +374,7 @@ export function detectPageColumns(page: ExtractedPage): PageColumnLayout {
       bridgesMidpoint: plosRail || reviewRail || continuedRail,
       mastheadRail: reviewRail,
       leftCount: left.length,
+      shortRail,
       rightCount: right.length,
     };
   })();
@@ -553,7 +558,7 @@ export function detectPageColumns(page: ExtractedPage): PageColumnLayout {
         return (leftLong.length >= 8 && narrowRight >= 40) || (asymmetricWordColumns.justified && leftLong.length >= 5 && narrowRight >= 25);
       })()
     : asymmetricRail
-      ? rightX - leftX >= page.width * 0.15 && asymmetricRail.leftCount >= 15 && asymmetricRail.rightCount >= 20
+      ? rightX - leftX >= page.width * 0.15 && asymmetricRail.leftCount >= (asymmetricRail.shortRail ? 4 : 15) && asymmetricRail.rightCount >= 20
     // Eight or more rows starting at each of two x positions are columns even when a figure or an equation
     // leaves one of them with few text items.
     : rowStartPeaks != null && leftShare >= 0.08 && rightShare >= 0.08 && rightX - leftX >= page.width * 0.22 ? true
