@@ -4112,12 +4112,39 @@ function joinFullLineBreaks(blocks: LayoutBlock[]): LayoutBlock[] {
   const indentStyle = indents.length >= 4 && indents.filter((x) => x >= font * 0.8 && x <= font * 4).length >= indents.length * 0.4;
   const result = [...blocks];
   const repeated = new Set<string>();
+  // A one-line run is measured against its column's own body lines.
+  const columnLines = (l: LayoutLine) => bodyColumnLines.get(`${l.page}:${l.column}`) ?? [];
+  // A one-line B could be a heading or a note: only a lower-case start continues. (A longer B whose first run is
+  // one line, the rest in the next column, is measured like any other.)
+  // (A one-line B that fills its column with running text is a line out of the middle of a paragraph, as in
+  // double-spaced manuscripts where every line is a block of its own; not after a lead-in, which a display set
+  // as an image may follow.)
+  const fillsColumn = (l: LayoutLine) => {
+    const peers = columnLines(l);
+    const letters = l.text.match(/\p{L}/gu)?.length ?? 0;
+    const digits = l.text.match(/\p{N}/gu)?.length ?? 0;
+    return peers.length >= 6 && l.width >= Math.max(...peers.map((p) => p.width)) * 0.92 &&
+      (l.text.match(/\p{L}{3,}/gu)?.length ?? 0) >= 4 && digits < (letters + digits) * 0.3 &&
+      // (a table header is capitalised words only: `Variable N Mean Std. Min Max`)
+      (l.text.match(/(?:^|\s)\p{Ll}{3,}/gu)?.length ?? 0) >= 2;
+  };
+  // The next block starts on the next line of the same column (every line its own block, as in a double-spaced
+  // manuscript; a first line indented past the rest).
+  const doubleSpacedNext = (a: LayoutBlock, b: LayoutBlock | undefined) => {
+    const l = a.lines[0];
+    const n = b?.lines[0];
+    return Boolean(l && n && n.page === l.page && n.column === l.column && n.x - l.x <= l.fontSize * 0.5 && l.x - n.x <= l.fontSize * 3 &&
+      n.y - l.y >= l.fontSize * 1.1 && n.y - l.y <= l.fontSize * 2.3);
+  };
   for (let i = 0; i < result.length; i += 1) {
     const a = result[i];
     // Text in another size than the body (an abstract set larger) breaks the same way: A and B in one size.
     const sizeOf = (x: LayoutBlock) => median(x.lines.map(textSize));
     const otherSize = !isBody(a) && a.role === "paragraph" && a.lines.length > 0 && sizeOf(a) >= font * 0.92;
-    if ((!isBody(a) && !otherSize) || a.text.trim().length < 80) continue;
+    // (A one-line block that fills its column, as every line in a double-spaced manuscript, is measured from 40 characters.)
+    if ((!isBody(a) && !otherSize) || (a.text.trim().length < 80 &&
+      !(a.lines.length === 1 && a.text.trim().length >= 40 && fillsColumn(a.lines[0]) &&
+        (a.text.match(/(?:^|\s)\p{Ll}{3,}/gu)?.length ?? 0) >= 4 && doubleSpacedNext(a, result[i + 1])))) continue;
     // A display equation ending in its number (`RMSE = …, (5)`, `ð5Þ` in some fonts) runs on into no paragraph.
     if (/=/.test(a.text) && /(?:\(\d{1,3}[a-z]?\)|ð\d{1,3}[a-z]?Þ)\s*$/.test(a.text.trim())) continue;
     let j = i + 1;
@@ -4144,22 +4171,6 @@ function joinFullLineBreaks(blocks: LayoutBlock[]): LayoutBlock[] {
     const head = run(b, 0, 1);
     const last = tail[0];
     const first = head[0];
-    // A one-line run is measured against its column's own body lines.
-    const columnLines = (l: LayoutLine) => bodyColumnLines.get(`${l.page}:${l.column}`) ?? [];
-    // A one-line B could be a heading or a note: only a lower-case start continues. (A longer B whose first run is
-    // one line, the rest in the next column, is measured like any other.)
-    // (A one-line B that fills its column with running text is a line out of the middle of a paragraph, as in
-    // double-spaced manuscripts where every line is a block of its own; not after a lead-in, which a display set
-    // as an image may follow.)
-    const fillsColumn = (l: LayoutLine) => {
-      const peers = columnLines(l);
-      const letters = l.text.match(/\p{L}/gu)?.length ?? 0;
-      const digits = l.text.match(/\p{N}/gu)?.length ?? 0;
-      return peers.length >= 6 && l.width >= Math.max(...peers.map((p) => p.width)) * 0.92 &&
-        (l.text.match(/\p{L}{3,}/gu)?.length ?? 0) >= 4 && digits < (letters + digits) * 0.3 &&
-        // (a table header is capitalised words only: `Variable N Mean Std. Min Max`)
-        (l.text.match(/(?:^|\s)\p{Ll}{3,}/gu)?.length ?? 0) >= 2;
-    };
     const oneLineRest = fillsColumn(head[0]) && !/[,:;]\s*$/.test(a.text.trim());
     if (head.length < 2 && (columnLines(head[0]).length < 6 || (b.lines.length < 2 && !/^\p{Ll}/u.test(b.text.trim()) && !oneLineRest))) continue;
     if (tail.length < 2 && (head[0].column !== last.column || head[0].page !== last.page) && columnLines(last).length < 6) continue;
