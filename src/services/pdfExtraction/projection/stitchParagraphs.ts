@@ -50,7 +50,9 @@ const hasOpenParenthesis = (text: string) => (text.match(/\(/g)?.length ?? 0) > 
  */
 function looseContinuation(open: string, text: string, anyStart = false): boolean {
   if (words(text) < 3 || !/\p{L}{4,}/u.test(text)) return false;
-  if (/^(?:[•‣▪∙*–-]\s|\(?\d{1,2}[.)]\s|\(?[a-z]{1,3}\)\s|\d{1,2}\s+(?:\p{Lu}|https?:)|(?:Fig\.?|Figure|Table|TABLE|FIGURE|Supplementary)\s*\d)/u.test(text)) return false;
+  // (A date, `1 January 2013, and focused …`, is no numbered item.)
+  const date = /^\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}\b/.test(text);
+  if (!date && /^(?:[•‣▪∙*–-]\s|\(?\d{1,2}[.)]\s|\(?[a-z]{1,3}\)\s|\d{1,2}\s+(?:\p{Lu}|https?:)|(?:Fig\.?|Figure|Table|TABLE|FIGURE|Supplementary)\s*\d)/u.test(text)) return false;
   if (!/^\p{L}/u.test(text) || anyStart) return true;
   const head = text.slice(0, 120);
   const close = head.indexOf(")");
@@ -277,7 +279,11 @@ export function stitchParagraphContinuations(blocks: PaperBlock[], sections: Arr
         // goes on in the first paragraph past the floats, whatever its first letter.
         const cutAtSubordinator = sawFloat && !skippedParagraph && !skippedFragment &&
           /\s(?:because|although|though|while|whereas|since|unless|if|when)$/i.test(currentText);
-        if (!listItem && hardOpen && !skippedParagraph && !(skippedFragment && /^[,;:.]/.test(candidateText)) && eligible(candidate) && looseContinuation(currentText, candidateText, afterReferenceCaption || cutAtSubordinator)) {
+        // A citation or an abbreviation in parentheses cannot open a paragraph (`… including the face` | `[18], forehead
+        // [11, 19-21], …`, `… neuroplasticity-based` | `(nCCR) produced greater …`).
+        const citedStart = /^(?:\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\](?:\s*[,.;:)]|\s+\p{Ll})|\([\p{L}\d-]{2,12}\)\s+\p{Ll})/u.test(candidateText) &&
+          /[\p{L}\d]$/u.test(currentText);
+        if (!listItem && (hardOpen || citedStart) && !skippedParagraph && !(skippedFragment && /^[,;:.]/.test(candidateText)) && eligible(candidate) && looseContinuation(currentText, candidateText, afterReferenceCaption || cutAtSubordinator)) {
           target = j;
           break;
         }

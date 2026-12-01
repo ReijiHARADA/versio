@@ -223,6 +223,22 @@ describe("stitchParagraphContinuations through a short inline formula", () => {
     expect(out).toHaveLength(3);
   });
 
+  it("continues a sentence whose rest opens with a citation", () => {
+    const out = stitchParagraphContinuations([
+      block("a", "paragraph", "Several non-invasive alternatives to serum testing exist for jaundice detection, including the face", 4),
+      block("b", "paragraph", "[18], forehead [11, 19-21], sternum [11-13, 20], and sclera images.", 4),
+    ], []);
+    expect(out).toHaveLength(1);
+  });
+
+  it("continues a sentence cut before a date", () => {
+    const out = stitchParagraphContinuations([
+      block("a", "paragraph", "We searched three databases for studies that were in English, peer-reviewed and published after", 5),
+      block("b", "paragraph", "1 January 2013, and focused on technologies measuring trust in robots.", 5),
+    ], []);
+    expect(out).toHaveLength(1);
+  });
+
   it("takes a heading-like line inside a sentence back into it", () => {
     const out = stitchParagraphContinuations([
       block("a", "paragraph", "PID parameter optimization is an important factor; however, little work addresses the coordinated optimization of the", 3),
