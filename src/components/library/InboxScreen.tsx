@@ -1,4 +1,3 @@
-import { LIBRARY_SEGMENT, TitleWithPath } from "../workspace/PathPrefix";
 import { useMemo, useRef } from "react";
 import { usePaneSearchQuery } from "../shell/splitPaneContext";
 import {
@@ -55,9 +54,7 @@ export function InboxScreen() {
       <header className={styles.header} data-tauri-drag-region>
         <div className={styles.headerLeft}>
           <Inbox size={20} style={{ color: "var(--color-accent)" }} />
-          <TitleWithPath segments={[LIBRARY_SEGMENT]}>
-            <h1 className={styles.title}>インボックス</h1>
-          </TitleWithPath>
+          <h1 className={styles.title}>インボックス</h1>
         </div>
         <div className={styles.headerRight}>
           <LibrarySortMenu />

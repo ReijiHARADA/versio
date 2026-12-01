@@ -14,7 +14,7 @@ import { resolveNote } from "../../services/notes/noteService";
 import { useNoteStore } from "../../stores/noteStore";
 import { useNoteDocument } from "./useNoteDocument";
 import styles from "./NoteScreen.module.css";
-import { NOTES_SEGMENT, TitleWithPath, type PathSegment } from "../workspace/PathPrefix";
+import { TitleWithPath, type PathSegment } from "../workspace/PathPrefix";
 import { isImeComposing } from "../../utils/ime";
 
 // The editor (Tiptap / ProseMirror) loads with the first note opened, not with the app.
@@ -33,7 +33,7 @@ export function NoteScreen({ noteId: paneId }: { noteId?: string } = {}) {
 function NoteEditor({ noteId }: { noteId: string }) {
   const title = useNoteStore((state) => state.notes.find((note) => note.id === noteId)?.title);
   const notes = useNoteStore((state) => state.notes);
-  // Parent pages above this note (Notion child pages), or the sidebar section for a top-level note.
+  // Parent pages above this note (Notion child pages), (none for a top-level note).
   const parentSegments = useMemo((): PathSegment[] => {
     const byId = new Map(notes.map((note) => [note.id, note]));
     const chain: PathSegment[] = [];
@@ -46,7 +46,7 @@ function NoteEditor({ noteId }: { noteId: string }) {
       chain.unshift({ key: parent.id, label: parent.title, to: tabPath(noteTab(parent.id)) });
       parentId = parent.parentId;
     }
-    return chain.length > 0 ? chain : [NOTES_SEGMENT];
+    return chain;
   }, [notes, noteId]);
   const { state, edit, flush, keepMine, takeTheirs } = useNoteDocument(noteId);
   const location = useLocation();

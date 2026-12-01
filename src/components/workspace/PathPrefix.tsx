@@ -6,7 +6,7 @@ export type PathSegment = { key: string; label: string; to?: string };
 
 /**
  * Small "A / B /" line shown above a screen title, so every screen says where it sits
- * (folders above a folder or paper, parent notes above a note, the sidebar section otherwise).
+ * (folders above a folder or paper, parent pages above a note). Nothing when there is no parent.
  */
 export function PathPrefix({ segments }: { segments: PathSegment[] }) {
   if (segments.length === 0) return null;
@@ -54,8 +54,3 @@ export function TitleWithPath({
     </div>
   );
 }
-
-/** The sidebar section a top-level screen belongs to. */
-export const LIBRARY_SEGMENT: PathSegment = { key: "library", label: "ライブラリ" };
-export const WORKSPACE_SEGMENT: PathSegment = { key: "workspace", label: "ワークスペース" };
-export const NOTES_SEGMENT: PathSegment = { key: "notes", label: "ノート" };

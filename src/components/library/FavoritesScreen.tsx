@@ -1,4 +1,3 @@
-import { LIBRARY_SEGMENT, TitleWithPath } from "../workspace/PathPrefix";
 import { useMemo } from "react";
 import { usePaneSearchQuery } from "../shell/splitPaneContext";
 import {
@@ -27,9 +26,7 @@ export function FavoritesScreen() {
       <header className={styles.header} data-tauri-drag-region>
         <div className={styles.headerLeft}>
           <Star size={20} style={{ color: "var(--color-favorite)" }} fill="currentColor" />
-          <TitleWithPath segments={[LIBRARY_SEGMENT]}>
-            <h1 className={styles.title}>お気に入り</h1>
-          </TitleWithPath>
+          <h1 className={styles.title}>お気に入り</h1>
         </div>
         <div className={styles.headerRight}>
           <LibrarySortMenu />
