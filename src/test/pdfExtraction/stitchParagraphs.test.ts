@@ -231,6 +231,15 @@ describe("stitchParagraphContinuations through a short inline formula", () => {
     expect(out).toHaveLength(1);
   });
 
+  it("continues a list of names cut after a comma past a figure", () => {
+    const out = stitchParagraphContinuations([
+      block("a", "paragraph", "The 11 included studies were published between 2020 and 2025, with five conducted in China, and one each in Japan, Denmark,", 2),
+      block("f", "figure", "FIGURE 1 Flow diagram of study selection.", 3),
+      block("b", "paragraph", "France, Canada, and Norway. All included studies used a cross-sectional design.", 3),
+    ], []);
+    expect(out.map((x) => x.id)).toEqual(["a", "f"]);
+  });
+
   it("continues a sentence cut before a date", () => {
     const out = stitchParagraphContinuations([
       block("a", "paragraph", "We searched three databases for studies that were in English, peer-reviewed and published after", 5),

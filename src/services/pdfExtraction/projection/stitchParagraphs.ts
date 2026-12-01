@@ -54,6 +54,10 @@ function looseContinuation(open: string, text: string, anyStart = false): boolea
   const date = /^\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}\b/.test(text);
   if (!date && /^(?:[•‣▪∙*–-]\s|\(?\d{1,2}[.)]\s|\(?[a-z]{1,3}\)\s|\d{1,2}\s+(?:\p{Lu}|https?:)|(?:Fig\.?|Figure|Table|TABLE|FIGURE|Supplementary)\s*\d)/u.test(text)) return false;
   if (!/^\p{L}/u.test(text) || anyStart) return true;
+  // A list of names cut after a comma goes on with the next name (`… in Japan, Denmark,` | `France, Canada, and …`).
+  if (/,$/.test(open) && /^\p{Lu}\p{Ll}[\p{L}'’.-]*(?:\s+\p{Lu}[\p{L}'’.-]+){0,2}(?:,\s|\s+(?:and|or)\s)/u.test(text) &&
+    // (not an abbreviation list, `AI, artificial intelligence; BP, blood pressure; …`)
+    !/;/.test(text.slice(0, 60))) return true;
   const head = text.slice(0, 120);
   const close = head.indexOf(")");
   return hasOpenParenthesis(open) && close >= 0 && (head.indexOf("(") < 0 || head.indexOf("(") > close);
