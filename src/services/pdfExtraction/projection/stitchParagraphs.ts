@@ -84,13 +84,15 @@ function isProseLineEquation(block: PaperBlock, next: PaperBlock | undefined): b
  * displays are set narrower and centred, this one fills the paragraph's width.
  */
 function isFullWidthProseEquation(current: PaperBlock, block: PaperBlock): boolean {
-  if (block.type !== "equation" || block.boundingBoxes.length !== 1) return false;
+  // (Up to three such lines in a row, `compared to FA (level 3) [t(27) = 2.43, …]` / `between AT and SA [t(27) = …`.)
+  if (block.type !== "equation" || block.boundingBoxes.length < 1 || block.boundingBoxes.length > 3) return false;
   // (A line of reported statistics alone, `29.2, SD = 7.0; Mpost = 30.6, SD = 6.8;`, has no words but is no display either.)
   if (((block.original ?? "").match(/\b\p{Ll}{3,}\b/gu)?.length ?? 0) < 2 && ((block.original ?? "").match(STATISTIC) ?? []).length < 2) return false;
-  const line = block.boundingBoxes[0];
-  const body = current.boundingBoxes.filter((box) => box.page === line.page && box.width > 0);
-  const widest = body.reduce((a, b) => (b.width > a.width ? b : a), body[0]);
-  return Boolean(widest) && Math.abs(line.x - widest.x) <= 6 && line.width >= widest.width * 0.9;
+  return block.boundingBoxes.every((line) => {
+    const body = current.boundingBoxes.filter((box) => box.page === line.page && box.width > 0);
+    const widest = body.reduce((a, b) => (b.width > a.width ? b : a), body[0]);
+    return Boolean(widest) && Math.abs(line.x - widest.x) <= 6 && line.width >= widest.width * 0.9;
+  });
 }
 /**
  * A sentence that refers to a table or figure at a line start, read as its
