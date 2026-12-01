@@ -26,6 +26,10 @@ export type UiE2eMarker = {
 
 let started = false;
 let selectionTried = false;
+const activeLabel = () => {
+  const el = document.activeElement as HTMLElement | null;
+  return el ? el.dataset.testid || el.tagName.toLowerCase() : "none";
+};
 let selectionTriedAt = 0;
 /** The Library card unmounts once the Reader opens; remember that it was shown. */
 let paperCardSeen = false;
@@ -343,7 +347,7 @@ export async function maybeStartUiE2eWatcher(): Promise<void> {
       exportedPath,
       paperTitleHint,
       tableSurfaceVisible,
-      detail: `cards=${document.querySelectorAll('[data-testid="paper-card"]').length} hits=${searchHits.length} tables=${tableSurfaceVisible ? 1 : 0} exportBytes=${exportBytes}`,
+      detail: `cards=${document.querySelectorAll('[data-testid="paper-card"]').length} hits=${searchHits.length} tables=${tableSurfaceVisible ? 1 : 0} exportBytes=${exportBytes} focus=${document.hasFocus() ? 1 : 0} active=${activeLabel()} memoLen=${memoInput?.value.length ?? -1}`,
       at: new Date().toISOString(),
     });
   };

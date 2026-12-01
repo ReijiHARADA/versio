@@ -53,6 +53,7 @@ fail() {
   if [[ -n "$RESULT" && -f "$RESULT" ]]; then
     echo "--- ui-result ---" >>"$LOG_FILE"
     cat "$RESULT" >>"$LOG_FILE" || true
+    grep -E '"(step|detail)"' "$RESULT" || true # job log, in case artifacts are unavailable
     cp "$RESULT" "$ARTIFACT_DIR/ui-result.json" 2>/dev/null || true
   fi
   osascript <<'OSA' >"$AX_DUMP" 2>>"$LOG_FILE" || true
@@ -472,7 +473,7 @@ for attempt in 1 2 3; do
   sleep 1
   type_memo
   if wait_ui_step "ui_annotation_visible" 20 soft; then memo_saved=1; break; fi
-  echo "memo attempt $attempt did not save; retrying" >>"$LOG_FILE"
+  echo "memo attempt $attempt did not save; retrying ($(grep -o '"detail": *"[^"]*"' "$(find_ui_result)" 2>/dev/null))" | tee -a "$LOG_FILE"
 done
 [[ "$memo_saved" == 1 ]] || wait_ui_step "ui_annotation_visible" 30
 
