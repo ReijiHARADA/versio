@@ -41,6 +41,9 @@ export function lockToLayoutModel(nodes: CanonicalNode[]): CanonicalNode[] {
     rolesInRegion.get(key)!.add(node.role);
   }
   // Body text and other figures' captions bound a figure; its own panel labels (`(a) How many …`) do not.
+  const headingAbove = (node: CanonicalNode) => nodes.some((other) => other.role === "heading" && other.pageStart === node.pageStart &&
+    (other.boundingBoxes[0]?.y ?? Infinity) < (node.boundingBoxes[0]?.y ?? 0) &&
+    Math.abs((other.boundingBoxes[0]?.x ?? 0) - (node.boundingBoxes[0]?.x ?? 0)) < 40);
   const textNodes = nodes.filter((node) => (node.role === "paragraph" || node.role === "heading" || node.role === "caption") &&
     !/^\s*\([a-z]\)\s/.test(node.text ?? ""));
   return placed.map(({ node, hit }) => {
@@ -56,13 +59,16 @@ export function lockToLayoutModel(nodes: CanonicalNode[]): CanonicalNode[] {
     if (label === "picture" && (node.role === "paragraph" || node.role === "copyright" || node.role === "heading") &&
       (node.text ?? "").length <= 200 && !/^(?:fig(?:ure)?\.?|table)\s*\d/i.test(node.text ?? "")) return asFigureText(node);
     const shared = rolesInRegion.get(`${node.pageStart}:${hit.index}`) ?? new Set();
-    if ((label === "page_header" || label === "page_footer") && node.role !== "title" && node.role !== "heading") {
+    if ((label === "page_header" || label === "page_footer") && node.role !== "title" && node.role !== "heading" && node.role !== "footnote") {
       return { ...node, role: "header" };
     }
-    if ((node.role === "author" || node.role === "affiliation") && label === "text" && shared.has("paragraph")) {
+    // Below a heading (`ACM Reference Format:` after `KEYWORDS`), a text block that also holds paragraphs is no byline.
+    if ((node.role === "author" || node.role === "affiliation") && label === "text" && shared.has("paragraph") &&
+      headingAbove(node)) {
       return { ...node, role: "paragraph" };
     }
-    if (label === "section_header" && (node.role === "paragraph" || node.role === "other") && (node.text ?? "").length <= 120) {
+    if (label === "section_header" && (node.role === "paragraph" || node.role === "other") && (node.text ?? "").length <= 120 &&
+      /^(?:\d+(?:\.\d+)*\.?|[A-Z]\.?|[IVX]+\.)\s+\S/.test((node.text ?? "").trim())) {
       return { ...node, role: "heading" };
     }
     return node;

@@ -2990,7 +2990,7 @@ function buildPageLines(
     const modelBlocks = modelRegions;
     const runsBelow = (line: LayoutLine) => {
       const cx = line.bbox.x + line.bbox.width / 2, cy = line.bbox.y + line.bbox.height / 2;
-      return modelBlocks.some((r) => r.score >= 0.5 && /^(?:text|list_item)$/.test(r.label) && r.box[3] > splitAt.y + 20 &&
+      return modelBlocks.some((r) => r.score >= 0.5 && /^(?:text|list_item)$/.test(r.label) && r.box[3] > splitAt.y + 20 && r.box[1] >= splitAt.y - 15 &&
         cx >= r.box[0] && cx <= r.box[2] && cy >= r.box[1] - 2 && cy <= r.box[3]);
     };
     const masthead = visible.filter((line) => line.y < splitAt.y && !runsBelow(line));
@@ -7093,7 +7093,10 @@ export function reconstructDocument(inputPages: ExtractedPage[]): {
       }
       line.modelRegion = best?.key;
       // Running heads, page numbers and side stamps (`arXiv:2302.11845v2 [cs.HC] 26 Feb 2023`) are page chrome.
-      if (layoutEnv("LAYOUT_MODEL_CHROME") && best && /:(?:page_header|page_footer)$/.test(best.key)) line.roleHint = "chrome";
+      const pw = line.pageWidth ?? 612, ph = line.pageHeight ?? 792;
+      const marginal = (b: number[]) => b[3] < ph * 0.08 || b[1] > ph * 0.94 || b[2] < pw * 0.08 || b[0] > pw * 0.92;
+      if (layoutEnv("LAYOUT_MODEL_CHROME") && best && /:(?:page_header|page_footer)$/.test(best.key) &&
+        marginal((modelMap.get(line.page) ?? [])[Number(best.key.split(":")[1])].box)) line.roleHint = "chrome";
     }
   }
 
