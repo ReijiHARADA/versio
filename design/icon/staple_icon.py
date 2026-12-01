@@ -14,6 +14,19 @@ LAYER = len(argv) > 4 and argv[4] == "layer"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scn = bpy.context.scene
 
+# hairline finish (env overrides for exploration): across-wire density, bump strength, anisotropy
+import os
+HL_ACROSS = float(os.environ.get("HL_ACROSS", 8))
+HL_BUMP = float(os.environ.get("HL_BUMP", 0.5))
+HL_ANISO = float(os.environ.get("HL_ANISO", 0.6))
+HL_DETAIL = float(os.environ.get("HL_DETAIL", 5))
+HL_NROUGH = float(os.environ.get("HL_NROUGH", 0.7))
+HL_DISTORT = float(os.environ.get("HL_DISTORT", 0.4))
+HL_RLO = float(os.environ.get("HL_RLO", 0.25))  # roughness range the streaks span
+HL_RHI = float(os.environ.get("HL_RHI", 0.6))
+HL_DIST = float(os.environ.get("HL_DIST", 0.018))
+HL_TINT = float(os.environ.get("HL_TINT", 0.4))  # how much the streaks darken the zinc colour
+
 # --- materials -------------------------------------------------------------
 def mat_paper():
     # plain matte plate
@@ -28,13 +41,15 @@ def mat_steel():
     nt = m.node_tree; b = nt.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (0.50, 0.52, 0.55, 1)  # electro-galvanized (zinc-plated) steel: dull grey, faint blue
     b.inputs["Metallic"].default_value = 1.0
-    b.inputs["Anisotropic"].default_value = 0.3
-    # fine drawn-wire streaks along the wire (local X of each leg)
+    b.inputs["Anisotropic"].default_value = HL_ANISO
+    # coarse hairline finish: streaks run along the wire (UV u = length), dense across it (v = around the section)
     tc = nt.nodes.new("ShaderNodeTexCoord")
-    mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (0.4, 72, 1)  # UV: u = length, v = around the ~1.2-unit perimeter
-    nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 6; nz.inputs["Detail"].default_value = 6
-    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])  # follows the wire through the bend (no seam in finish); nt.links.new(mp.outputs["Vector"], nz.inputs["Vector"])
-    rr = nt.nodes.new("ShaderNodeMapRange"); rr.inputs["To Min"].default_value = 0.36; rr.inputs["To Max"].default_value = 0.50
+    mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (0.15, HL_ACROSS, 1)
+    nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 6; nz.inputs["Detail"].default_value = HL_DETAIL
+    nz.inputs["Roughness"].default_value = HL_NROUGH; nz.inputs["Distortion"].default_value = HL_DISTORT  # uneven line widths
+    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])  # follows the wire through the bend (no seam in finish)
+    nt.links.new(mp.outputs["Vector"], nz.inputs["Vector"])
+    rr = nt.nodes.new("ShaderNodeMapRange"); rr.inputs["To Min"].default_value = HL_RLO; rr.inputs["To Max"].default_value = HL_RHI
     nt.links.new(nz.outputs["Fac"], rr.inputs["Value"]); nt.links.new(rr.outputs["Result"], b.inputs["Roughness"])
     # mottled zinc coating: fine blotches between two greys
     mo = nt.nodes.new("ShaderNodeTexNoise"); mo.inputs["Scale"].default_value = 40; mo.inputs["Detail"].default_value = 10
@@ -43,11 +58,18 @@ def mat_steel():
     cr = nt.nodes.new("ShaderNodeValToRGB")
     cr.color_ramp.elements[0].position = 0.35; cr.color_ramp.elements[0].color = (0.40, 0.42, 0.45, 1)
     cr.color_ramp.elements[1].position = 0.7; cr.color_ramp.elements[1].color = (0.56, 0.58, 0.61, 1)
-    nt.links.new(mo.outputs["Fac"], cr.inputs["Fac"]); nt.links.new(cr.outputs["Color"], b.inputs["Base Color"])
+    nt.links.new(mo.outputs["Fac"], cr.inputs["Fac"])
+    # streaks tint the colour too, so the hairline reads at icon size, not only in highlights
+    hs = nt.nodes.new("ShaderNodeMapRange"); hs.inputs["From Min"].default_value = 0.35; hs.inputs["From Max"].default_value = 0.65
+    hs.inputs["To Min"].default_value = 1 - HL_TINT; hs.inputs["To Max"].default_value = 1.0
+    nt.links.new(nz.outputs["Fac"], hs.inputs["Value"])
+    mx = nt.nodes.new("ShaderNodeMix"); mx.data_type = "RGBA"; mx.blend_type = "MULTIPLY"; mx.inputs["Factor"].default_value = 1.0
+    nt.links.new(cr.outputs["Color"], mx.inputs["A"]); nt.links.new(hs.outputs["Result"], mx.inputs["B"])
+    nt.links.new(mx.outputs["Result"], b.inputs["Base Color"])
     tg = nt.nodes.new("ShaderNodeTangent"); tg.direction_type = "RADIAL"; tg.axis = "Z"
     tg2 = nt.nodes.new("ShaderNodeTangent"); tg2.direction_type = "UV_MAP"
     nt.links.new(tg2.outputs["Tangent"], b.inputs["Tangent"])
-    bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.3; bump.inputs["Distance"].default_value = 0.005
+    bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = HL_BUMP; bump.inputs["Distance"].default_value = HL_DIST
     nt.links.new(nz.outputs["Fac"], bump.inputs["Height"]); nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
     return m
 
