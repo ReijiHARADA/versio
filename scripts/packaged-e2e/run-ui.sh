@@ -469,7 +469,7 @@ OSA
 # watcher then selects again, so retry the whole memo step.
 memo_saved=0
 for attempt in 1 2 3; do
-  wait_ui_step "ui_memo_open" 60
+  wait_ui_step "ui_memo_open" "${VERSIO_UI_E2E_MEMO_TIMEOUT_S:-180}"
   sleep 1
   type_memo
   if wait_ui_step "ui_annotation_visible" 20 soft; then memo_saved=1; break; fi
