@@ -32,7 +32,7 @@ function regionOf(node: CanonicalNode, regions: ModelRegion[]): { index: number;
 export function lockToLayoutModel(input: CanonicalNode[]): CanonicalNode[] {
   const map = modelRegions();
   if (!map) return input;
-  const nodes = mergeWrappedHeadings(input.flatMap(splitCapsByline), map);
+  const nodes = mergeWrappedHeadings(input.flatMap(splitCapsByline).map(stripSideStamp), map);
   const placed = nodes.map((node) => ({ node, hit: regionOf(node, map.get(node.pageStart) ?? []) }));
   const rolesInRegion = new Map<string, Set<string>>();
   for (const { node, hit } of placed) {
@@ -62,7 +62,9 @@ export function lockToLayoutModel(input: CanonicalNode[]): CanonicalNode[] {
     const shared = rolesInRegion.get(`${node.pageStart}:${hit.index}`) ?? new Set();
     // A title's wrapped last line (`Tactile Maps`) read as a byline row.
     if (label === "title" && (node.role === "author" || node.role === "affiliation" || node.role === "other")) return { ...node, role: "title" };
-    if ((label === "page_header" || label === "page_footer") && node.role !== "title" && node.role !== "heading" && node.role !== "footnote") {
+    // Only a node that lies wholly in the page margin is chrome (not an abstract that merely starts beside the stamp).
+    const allInMargin = node.boundingBoxes.every((box) => regionOf({ ...node, boundingBoxes: [box], overlayBoundingBoxes: undefined }, map.get(node.pageStart) ?? [])?.region.label === label);
+    if ((label === "page_header" || label === "page_footer") && allInMargin && node.role !== "title" && node.role !== "heading" && node.role !== "footnote") {
       return { ...node, role: "header" };
     }
     // Below a heading (`ACM Reference Format:` after `KEYWORDS`), a text block that also holds paragraphs is no byline.
@@ -166,4 +168,13 @@ function mergeWrappedHeadings(nodes: CanonicalNode[], map: Map<number, ModelRegi
     open = key && node.role === "heading" ? { node, key } : undefined;
   }
   return out;
+}
+
+/** The arXiv side stamp (`arXiv:2608.17297v1 [cs.HC] 18 Aug 2026`) glued in front of the text beside it. */
+function stripSideStamp(node: CanonicalNode): CanonicalNode {
+  const text = node.text ?? "";
+  const match = text.match(/^arXiv:\d{4}\.\d{4,5}(?:v\d+)?\s+\[[^\]]+\]\s+\d{1,2}\s+\p{L}{3,9}\s+\d{4}\s+(?=\S)/u);
+  if (!match) return node;
+  const boxes = node.boundingBoxes.length > 1 && node.boundingBoxes[0].height > node.boundingBoxes[0].width * 4 ? node.boundingBoxes.slice(1) : node.boundingBoxes;
+  return { ...node, text: text.slice(match[0].length), boundingBoxes: boxes, overlayBoundingBoxes: node.overlayBoundingBoxes && boxes !== node.boundingBoxes ? node.overlayBoundingBoxes.slice(1) : node.overlayBoundingBoxes };
 }
