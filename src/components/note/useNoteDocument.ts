@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onNotesChanged, registerNoteFlusher, resolveNote } from "../../services/notes/noteService";
 import { invalidateNoteBacklinks } from "../../services/notes/noteBacklinks";
+import { clearNoteDraft, readNoteDraft, writeNoteDraft } from "../../services/notes/noteDrafts";
 import type { NoteContent, NoteId } from "../../services/notes/types";
 
 export const NOTE_SAVE_DELAY_MS = 800;
+/** After a failed save (offline, revoked token), retry this often while the note is open. */
+const SAVE_RETRY_MS = 10_000;
 
 export type NoteDocState =
   | { status: "loading" }
@@ -24,7 +27,8 @@ export type NoteDocState =
 /**
  * Loads a note and saves edits on a debounce. A save only lands while the note's revision is the
  * one we last read or wrote; otherwise it stops and reports the conflict (nothing is overwritten).
- * Pending edits are written when the note closes.
+ * Pending edits are written when the note closes. An edit that cannot be written (offline, token
+ * revoked, conflict left open) is kept as a draft on this device and restored when the note opens.
  */
 export function useNoteDocument(noteId: NoteId) {
   const [state, setState] = useState<NoteDocState>({ status: "loading" });
@@ -35,6 +39,9 @@ export function useNoteDocument(noteId: NoteId) {
   /** Newer version found on save; autosave pauses until the user picks a side. */
   const conflictRef = useRef<NoteContent | null>(null);
   const textRef = useRef("");
+  const mountedRef = useRef(true);
+  /** The current `save`, for the retry timer that `save` itself schedules. */
+  const saveRef = useRef<() => Promise<void>>(async () => {});
 
   const save = useCallback(async () => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -50,6 +57,7 @@ export function useNoteDocument(noteId: NoteId) {
         const result = await provider.write(ref, text, revisionRef.current);
         if (result.ok) {
           revisionRef.current = result.revision;
+          if (pendingRef.current == null) clearNoteDraft(noteId);
           invalidateNoteBacklinks(noteId);
           setState((s) => (s.status === "ready" ? { ...s, saving: false, dirty: pendingRef.current != null, saveError: null } : s));
         } else {
@@ -57,12 +65,15 @@ export function useNoteDocument(noteId: NoteId) {
           pendingRef.current = pendingRef.current ?? text;
           const conflict = result.conflict ?? { markdown: "", revision: "" };
           conflictRef.current = conflict;
+          writeNoteDraft(noteId, pendingRef.current, revisionRef.current);
           setState((s) => (s.status === "ready" ? { ...s, saving: false, dirty: true, conflict } : s));
         }
       } catch (error) {
         // Keep the text on screen; the next edit (or close) retries.
         pendingRef.current = pendingRef.current ?? text;
-        const saveError = error instanceof Error ? error.message : "保存に失敗しました";
+        writeNoteDraft(noteId, pendingRef.current, revisionRef.current);
+        if (mountedRef.current && !timerRef.current) timerRef.current = setTimeout(() => void saveRef.current(), SAVE_RETRY_MS);
+        const saveError = `${error instanceof Error ? error.message : "保存に失敗しました"}（自動で再試行します）`;
         setState((s) => (s.status === "ready" ? { ...s, saving: false, dirty: true, saveError } : s));
       }
     })();
@@ -79,9 +90,21 @@ export function useNoteDocument(noteId: NoteId) {
         const content = await provider.read(ref);
         if (cancelled) return;
         if (!content) return setState({ status: "missing" });
+        conflictRef.current = null;
+        const draft = readNoteDraft(noteId);
+        if (draft && draft.text !== content.markdown) {
+          // An edit that never reached the store: show it and save it on top of the revision it
+          // was based on (a newer version there turns into the usual conflict).
+          revisionRef.current = draft.baseRevision;
+          textRef.current = draft.text;
+          pendingRef.current = draft.text;
+          setState({ status: "ready", text: draft.text, loaded: draft.text, generation: 0, saving: false, dirty: true, conflict: null, saveError: null });
+          void save();
+          return;
+        }
+        if (draft) clearNoteDraft(noteId);
         revisionRef.current = content.revision;
         textRef.current = content.markdown;
-        conflictRef.current = null;
         setState({ status: "ready", text: content.markdown, loaded: content.markdown, generation: 0, saving: false, dirty: false, conflict: null, saveError: null });
       } catch (error) {
         if (!cancelled) setState({ status: "error", message: error instanceof Error ? error.message : "ノートを開けません" });
@@ -92,6 +115,18 @@ export function useNoteDocument(noteId: NoteId) {
       void save();
     };
   }, [noteId, save]);
+
+  // Retry as soon as the network is back.
+  useEffect(() => {
+    saveRef.current = save;
+    mountedRef.current = true;
+    const retry = () => void save();
+    window.addEventListener("online", retry);
+    return () => {
+      mountedRef.current = false;
+      window.removeEventListener("online", retry);
+    };
+  }, [save]);
 
   useEffect(() => registerNoteFlusher(save), [save]);
 
@@ -162,6 +197,7 @@ export function useNoteDocument(noteId: NoteId) {
     if (!conflict) return;
     conflictRef.current = null;
     pendingRef.current = null;
+    clearNoteDraft(noteId);
     revisionRef.current = conflict.revision || null;
     textRef.current = conflict.markdown;
     setState((s) => ({
@@ -174,7 +210,7 @@ export function useNoteDocument(noteId: NoteId) {
       conflict: null,
       saveError: null,
     }));
-  }, []);
+  }, [noteId]);
 
   return { state, edit, flush: save, keepMine, takeTheirs };
 }
