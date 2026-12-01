@@ -5,6 +5,7 @@ import "./styles/variables.css";
 import "./styles/squircle.css";
 import App from "./App";
 import { isBenignWindowError } from "./utils/benignWindowError";
+import { isBooted } from "./utils/bootState";
 
 function showBootError(error: unknown) {
   const message = error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error);
@@ -17,12 +18,23 @@ function showBootError(error: unknown) {
   }
 }
 
+/** After the first render, a failed background task is reported without tearing down the UI. */
+function reportBackgroundError(error: unknown) {
+  console.error("Uncaught background error:", error);
+  const message = error instanceof Error ? error.message : String(error);
+  void import("./stores/toastStore").then(({ showToast }) =>
+    showToast({ kind: "error", message: `処理に失敗しました: ${message}` })
+  );
+}
+
 window.addEventListener("error", (event) => {
   if (isBenignWindowError(event.message)) return;
-  showBootError(event.error ?? event.message);
+  if (isBooted()) reportBackgroundError(event.error ?? event.message);
+  else showBootError(event.error ?? event.message);
 });
 window.addEventListener("unhandledrejection", (event) => {
-  showBootError(event.reason);
+  if (isBooted()) reportBackgroundError(event.reason);
+  else showBootError(event.reason);
 });
 
 try {
