@@ -5,7 +5,7 @@ import path from "node:path";
 import { citationFeatureRows } from "../src/services/pdfExtraction/crf/citationFeatures";
 import { loadNodeCrfRuntime } from "../src/services/pdfExtraction/crf/nodeRuntime";
 import { decode } from "../src/services/pdfExtraction/crf/wapiti";
-import { isGrobidWhitespace, tokenizeGrobid } from "../src/services/pdfExtraction/crf/tokenize";
+import { tokenizeGrobid } from "../src/services/pdfExtraction/crf/tokenize";
 
 const root = path.resolve(import.meta.dirname, "..");
 const runtime = await loadNodeCrfRuntime();

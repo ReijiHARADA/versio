@@ -9,7 +9,7 @@ const scaling = (pos: number, total: number, bins: number) => pos >= total ? bin
 const DOI = /(10\.\d{4,5}\/[^\s]+[^;,.\s])/g;
 const ARXIV = /(arXiv\s?(\.org)?\s?:\s?\d{4}\s?\.\s?\d{4,5}(v\d+)?)|(arXiv\s?(\.org)?\s?:\s?[ a-zA-Z\-.]*\s?\/\s?\d{7}(v\d+)?)/g;
 const URL1 = /(https?|ftp)\s{0,2}:\s{0,2}\/\/\s{0,2}[-A-Z0-9+&@#/%?=~_()|!:.;]*[-A-Z0-9+&@#/%=~_()]|www\s{0,2}\.\s{0,2}[-A-Z0-9+&@#/%?=~_()|!:.;]*[-A-Z0-9+&@#/%=~_()]/gi;
-const punctuation = (s: string) => s === "(" || s === "[" ? "OPENBRACKET" : s === ")" || s === "]" ? "ENDBRACKET" : s === "." ? "DOT" : s === "," ? "COMMA" : s === "-" ? "HYPHEN" : /^[\"'`]$/.test(s) ? "QUOTE" : /^[,:;?.]+$/.test(s) ? "PUNCT" : "NOPUNCT";
+const punctuation = (s: string) => s === "(" || s === "[" ? "OPENBRACKET" : s === ")" || s === "]" ? "ENDBRACKET" : s === "." ? "DOT" : s === "," ? "COMMA" : s === "-" ? "HYPHEN" : /^["'`]$/.test(s) ? "QUOTE" : /^[,:;?.]+$/.test(s) ? "PUNCT" : "NOPUNCT";
 
 /** Exact printVector column order (without the trailing training label). */
 export function citationFeatureRows(tokens: string[], lex: Lexicons): string[][] {

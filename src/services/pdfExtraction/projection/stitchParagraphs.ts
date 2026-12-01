@@ -29,7 +29,7 @@ const TERMINAL = /[.!?。！？][”"’')\]]*\s*$/;
 const ABBREVIATION_END = /\b(?:et al|e\.g|i\.e|cf|vs)\.$/i;
 // A keyword list glued to an abstract (`…, Feature fusion, Computer-aided diagnosis`) ends without a full stop but is finished.
 const KEYWORD_TAIL = /(?:,\s*\p{Lu}[\p{L}-]*(?:\s+[\p{L}-]+){0,3}){3,}$/u;
-const TERM_START = /^(?:\p{Lu}{2,}|\p{Lu}[\p{L}\d]*[\d+(\-]|\p{Lu}\p{Ll}+\p{Lu})/u;
+const TERM_START = /^(?:\p{Lu}{2,}|\p{Lu}[\p{L}\d]*[\d+(-]|\p{Lu}\p{Ll}+\p{Lu})/u;
 // (A colon inside an unclosed parenthesis, `(β = −0.247: M = 2.856:`, ends no lead-in.)
 const isOpenEnded = (text: string) => (!TERMINAL.test(text) || ABBREVIATION_END.test(text)) && (!/:\s*$/.test(text) || hasOpenParenthesis(text));
 const CONTINUATION_START = /^(?:[a-z]|(?:which|that|and|or|but|where|while|whereas|because|although|including|with|for|of|to|in)\b)/;

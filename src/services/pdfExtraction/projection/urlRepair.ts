@@ -10,7 +10,7 @@ const OPEN_END = /[/.\-_=&?#:~%+]$/;
 const URL_PIECE = /^[\p{L}\p{N}/.\-_=&?#:~%+]+$/u;
 // A DOI suffix keeps its parentheses (`10.1016/s0024-6301(00)00064-9`).
 const DOI = /\b10\.\d{4,9}\//;
-const URL_PUNCT = /[/_=&?#~%]|[.\-](?=[\p{L}\p{N}])/u;
+const URL_PUNCT = /[/_=&?#~%]|[.-](?=[\p{L}\p{N}])/u;
 const NOT_URL = /^(?:e\.g|i\.e|et|al|vs|cf|and|or|the|in|at|of|to|for|on|is|are|was|were)\b/i;
 
 function isContinuation(previous: string, piece: string): boolean {

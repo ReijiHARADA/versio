@@ -5,7 +5,7 @@ import { citationFeatureRows } from "./citationFeatures";
 import { tokenizeGrobid, isGrobidWhitespace } from "./tokenize";
 
 export type Citation = { raw: string; title?: string; year?: string; doi?: string; authors?: string; journal?: string; rejected?: true };
-const clean = (value: string) => value.replace(/\s+([,.;:)\]])/g, "$1").replace(/([\[(])\s+/g, "$1").replace(/\s+/g, " ").trim();
+const clean = (value: string) => value.replace(/\s+([,.;:)\]])/g, "$1").replace(/([[(])\s+/g, "$1").replace(/\s+/g, " ").trim();
 
 export function parseCitation(raw: string): Citation {
   const all = tokenizeGrobid(raw); const tokens = all.filter((token) => !isGrobidWhitespace(token));

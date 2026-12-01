@@ -2,6 +2,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { isTauriApp } from "../utils/serverReady";
 import { getStorage } from "../data/runtime";
 import { startBackgroundImport } from "./import/startBackgroundImport";
+import { hasSeenIntro, markIntroSeen } from "../components/intro/introSeen";
+import { readTranslationSelection } from "../components/reader/selection/selectionAnchor";
+import { hasAcceptedTerms, markTermsAccepted } from "../data/termsOfUse";
 
 export type UiE2ePhase = "initial" | "relaunch";
 
@@ -24,6 +27,13 @@ export type UiE2eMarker = {
 
 let started = false;
 let selectionTried = false;
+const activeLabel = () => {
+  const el = document.activeElement as HTMLElement | null;
+  return el ? el.dataset.testid || el.tagName.toLowerCase() : "none";
+};
+let selectionTriedAt = 0;
+let selectionAttempts = 0;
+let lastSelectionKind = "-";
 /** The Library card unmounts once the Reader opens; remember that it was shown. */
 let paperCardSeen = false;
 let phase: UiE2ePhase = "initial";
@@ -89,6 +99,16 @@ export async function maybeStartUiE2eWatcher(): Promise<void> {
     return;
   }
   if (!enabled) return;
+  // A fresh WebKit profile (CI) opens the intro and terms over the app, and
+  // they swallow the harness's keystrokes. Mark both seen and remount once.
+  if (!hasSeenIntro() || !hasAcceptedTerms()) {
+    markIntroSeen();
+    markTermsAccepted();
+    if (hasSeenIntro() && hasAcceptedTerms()) {
+      window.location.reload();
+      return;
+    }
+  }
   let smokeOnly = false;
   try {
     smokeOnly = await invoke<boolean>("ui_e2e_smoke_only");
@@ -240,6 +260,21 @@ export async function maybeStartUiE2eWatcher(): Promise<void> {
       step = "ui_relaunch_annotation_visible";
     }
 
+    // The harness types the memo as OS keystrokes. Keep them landing in the
+    // memo field: CI runners do not expose it to AX, so it cannot focus it.
+    const memoInput = memo?.querySelector<HTMLTextAreaElement>('[data-testid="memo-note-input"]');
+    if (phase === "initial" && memoInput && document.activeElement !== memoInput) memoInput.focus();
+    // If the memo closed without saving, select again so the harness can retry.
+    if (
+      phase === "initial" &&
+      selectionTried &&
+      !memo &&
+      !annotationMark &&
+      Date.now() - selectionTriedAt > 8000
+    ) {
+      selectionTried = false;
+    }
+
     // Initial-phase selection synthesis (not used on relaunch).
     if (
       phase === "initial" &&
@@ -256,6 +291,10 @@ export async function maybeStartUiE2eWatcher(): Promise<void> {
       while (textNode && !(textNode.textContent || "").trim()) textNode = walker?.nextNode() ?? null;
       if (target && textNode) {
         selectionTried = true;
+        selectionTriedAt = Date.now();
+        // Any translated block may come first; bring it into view like a reader would.
+        target.scrollIntoView({ block: "center" });
+        selectionAttempts += 1;
         const range = document.createRange();
         const len = Math.min(12, (textNode.textContent || "").length);
         range.setStart(textNode, 0);
@@ -263,6 +302,7 @@ export async function maybeStartUiE2eWatcher(): Promise<void> {
         const sel = window.getSelection();
         sel?.removeAllRanges();
         sel?.addRange(range);
+        lastSelectionKind = readTranslationSelection(sel).kind;
         target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
       }
     }
@@ -314,7 +354,7 @@ export async function maybeStartUiE2eWatcher(): Promise<void> {
       exportedPath,
       paperTitleHint,
       tableSurfaceVisible,
-      detail: `cards=${document.querySelectorAll('[data-testid="paper-card"]').length} hits=${searchHits.length} tables=${tableSurfaceVisible ? 1 : 0} exportBytes=${exportBytes}`,
+      detail: `cards=${document.querySelectorAll('[data-testid="paper-card"]').length} hits=${searchHits.length} tables=${tableSurfaceVisible ? 1 : 0} exportBytes=${exportBytes} focus=${document.hasFocus() ? 1 : 0} active=${activeLabel()} memoLen=${memoInput?.value.length ?? -1} tr=${document.querySelectorAll("[data-text-role='translation']").length} sel=${selectionAttempts}:${lastSelectionKind}`,
       at: new Date().toISOString(),
     });
   };

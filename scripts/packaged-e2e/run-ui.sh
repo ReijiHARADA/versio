@@ -16,11 +16,12 @@ if [[ ! -f "$FIXTURE_PDF" ]]; then
   FIXTURE_PDF="$ROOT/scripts/packaged-e2e/fixture-tiny.pdf"
 fi
 ACCEPTANCE_HOME="${VERSIO_UI_E2E_HOME:-${VERSIO_ACCEPTANCE_HOME:-$ARTIFACT_DIR/app-data-$$}}"
-# The UI harness isolates application data by replacing HOME. Keep the model
-# cache outside that isolated home so every run does not redownload PLaMo
-# before it can exercise the import UI. This is cache-only: library data,
-# packages, exports, and acceptance markers remain under ACCEPTANCE_HOME.
-HOST_HF_HOME="${VERSIO_UI_E2E_HF_HOME:-${HF_HOME:-$HOME/.cache/huggingface}}"
+# The UI harness isolates application data by replacing HOME. The memo step
+# needs translated text, so put the PLaMo model into the isolated app data up
+# front instead of letting the app download 1.8 GB mid-test. Defaults to the
+# everyday Versio's model; CI downloads it into the same place first.
+PLAMO_MODEL_FILE="plamo-3-translate-2b-Q4_K_M.gguf"
+HOST_PLAMO_MODEL="${VERSIO_UI_E2E_MODEL:-$HOME/Library/Application Support/com.harada.versio/models/$PLAMO_MODEL_FILE}"
 LOG_FILE="$ARTIFACT_DIR/app.log"
 STEP_FILE="$ARTIFACT_DIR/step.txt"
 AX_DUMP="$ARTIFACT_DIR/ax-tree.txt"
@@ -30,6 +31,15 @@ mkdir -p "$ARTIFACT_DIR"
 rm -rf "$ACCEPTANCE_HOME"
 mkdir -p "$ACCEPTANCE_HOME"
 : >"$LOG_FILE"
+if [[ -f "$HOST_PLAMO_MODEL" ]]; then
+  mkdir -p "$ACCEPTANCE_HOME/$SUPPORT_REL/models"
+  # Hard link: no extra disk. Copy-on-write clone when on another volume.
+  ln "$HOST_PLAMO_MODEL" "$ACCEPTANCE_HOME/$SUPPORT_REL/models/$PLAMO_MODEL_FILE" 2>/dev/null ||
+    cp -c "$HOST_PLAMO_MODEL" "$ACCEPTANCE_HOME/$SUPPORT_REL/models/$PLAMO_MODEL_FILE"
+else
+  echo "FAIL: PLaMo model not found at $HOST_PLAMO_MODEL (set VERSIO_UI_E2E_MODEL)." | tee -a "$LOG_FILE"
+  exit 1
+fi
 echo "init" >"$STEP_FILE"
 
 fail() {
@@ -43,6 +53,7 @@ fail() {
   if [[ -n "$RESULT" && -f "$RESULT" ]]; then
     echo "--- ui-result ---" >>"$LOG_FILE"
     cat "$RESULT" >>"$LOG_FILE" || true
+    grep -E '"(step|detail)"' "$RESULT" || true # job log, in case artifacts are unavailable
     cp "$RESULT" "$ARTIFACT_DIR/ui-result.json" 2>/dev/null || true
   fi
   osascript <<'OSA' >"$AX_DUMP" 2>>"$LOG_FILE" || true
@@ -174,6 +185,8 @@ PY
     fi
     sleep 1
   done
+  # A third argument "soft" returns 1 instead of failing, so the caller can retry.
+  [[ "${3:-}" == "soft" ]] && return 1
   fail "timeout waiting for UI step=$want"
 }
 
@@ -184,7 +197,7 @@ ax_click_by_label() {
   # `entire contents` returns references that fail inside the WKWebView web
   # area, so walk UI elements recursively and AXPress the first match.
   osascript - "$label" "${PROC_NAME:-}" "$mode" <<'OSA' || return 1
-global targetLabel, found, clickMode
+global targetLabel, found, clickMode, targetProc
 on walk(el, depth)
   if found or depth > 40 then return
   tell application "System Events"
@@ -212,7 +225,12 @@ on walk(el, depth)
           try
             set value of attribute "AXFocused" of k to true
             delay 0.3
-            if clickMode is "enter" then key code 36
+            if clickMode is "enter" then
+              -- Key events go to the frontmost app; the terminal may have taken focus back.
+              set frontmost of targetProc to true
+              delay 0.2
+              key code 36
+            end if
             set found to true
             return
           end try
@@ -246,6 +264,7 @@ on run argv
       end if
       -- The window is only exposed to AX while Versio is frontmost, and the
       -- terminal running this script can take focus back at any time.
+      set targetProc to proc
       set frontmost of proc to true
       repeat 40 times
         if (count of windows of proc) > 0 then exit repeat
@@ -273,7 +292,8 @@ open_paper_card() {
   local attempt
   for attempt in 1 2 3; do
     # Cards are labelled "論文 <title>"; a bare "論文" also matches the sidebar.
-    ax_click_by_label "論文 " enter || ax_click_by_label "Acceptance" enter || true
+    # Prefer the fixture over the bundled Introduction paper, which may sort first.
+    ax_click_by_label "論文 SINGLECOL" enter || ax_click_by_label "論文 " enter || true
     for _ in $(seq 1 10); do
       local result
       result="$(find_ui_result)"
@@ -296,7 +316,6 @@ launch_app() {
     acceptance_enabled=0
   fi
   HOME="$ACCEPTANCE_HOME" \
-  HF_HOME="$HOST_HF_HOME" \
   VERSIO_ACCEPTANCE="$acceptance_enabled" \
   VERSIO_ACCEPTANCE_HOME="$ACCEPTANCE_HOME" \
   VERSIO_ACCEPTANCE_FIXTURE="$SHORT_FIXTURE" \
@@ -425,10 +444,10 @@ fi
 
 step "save memo via UI"
 # The watcher synthesizes the selection once the translation text renders.
-wait_ui_step "ui_memo_open" 60
-sleep 1
-ax_click_by_label "メモを入力" focus || true
-osascript - "$PROC_NAME" <<'OSA' || true
+type_memo() {
+  # The watcher keeps the memo field focused; AX focus is a best effort.
+  ax_click_by_label "メモを入力" focus || true
+  osascript - "$PROC_NAME" <<'OSA' || true
 on run argv
   tell application "System Events"
     -- The memo textarea is focused on open; make sure Versio gets the keys
@@ -438,17 +457,31 @@ on run argv
     key code 102
     keystroke "ui-e2e-note"
     delay 0.2
+    -- Enter saves the memo (MemoPopover). CI runners do not expose the
+    -- popover's buttons to AX, so do not rely on clicking "メモを保存".
+    key code 36
+    delay 0.2
   end tell
 end run
 OSA
-ax_click_by_label "メモを保存" || ax_click_by_label "保存" || true
-sleep 2
-wait_ui_step "ui_annotation_visible" 60
+}
+# The memo can close before the keys land (focus races on CI runners); the
+# watcher then selects again, so retry the whole memo step.
+memo_saved=0
+for attempt in 1 2 3; do
+  wait_ui_step "ui_memo_open" "${VERSIO_UI_E2E_MEMO_TIMEOUT_S:-180}"
+  sleep 1
+  type_memo
+  if wait_ui_step "ui_annotation_visible" 20 soft; then memo_saved=1; break; fi
+  echo "memo attempt $attempt did not save; retrying ($(grep -o '"detail": *"[^"]*"' "$(find_ui_result)" 2>/dev/null))" | tee -a "$LOG_FILE"
+done
+[[ "$memo_saved" == 1 ]] || wait_ui_step "ui_annotation_visible" 30
 
 step "open search UI and query"
 # ⌘F opens in-paper search ("検索" alone would also match library search).
 QUERY="${VERSIO_UI_E2E_SEARCH_QUERY:-SINGLECOL}"
-osascript - "$PROC_NAME" "$QUERY" <<'OSA' || true
+type_search_query() {
+  osascript - "$PROC_NAME" "$QUERY" <<'OSA' || true
 on run argv
   tell application "System Events"
     set frontmost of process (item 1 of argv) to true
@@ -460,8 +493,14 @@ on run argv
   end tell
 end run
 OSA
-sleep 2
-wait_ui_step "ui_search_hits_visible" 60
+  sleep 2
+}
+# ⌘F can land while another app holds focus; retry once before failing.
+type_search_query
+wait_ui_step "ui_search_hits_visible" 30 soft || {
+  type_search_query
+  wait_ui_step "ui_search_hits_visible" 60
+}
 
 step "open export UI and run export"
 ax_click_by_label "書き出す" || true
