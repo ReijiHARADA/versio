@@ -14,7 +14,7 @@ if (process.env.LAYOUT_MODEL) {
 const r = extractFromPages({ pages, paperId: id, filePath: pdf, fileHash: id, metadata: { pageCount: pages.length } });
 if (process.env.CANON) for (const n of r.canonical.nodes) if (n.pageStart >= lo && n.pageStart <= hi) console.log(`C p${n.pageStart} ${n.role.padEnd(14)} ${String(n.confidence).slice(0, 4).padEnd(5)} ${(n.text ?? "").replace(/\s+/g, " ").slice(0, 80)}`);
 const p = r.paper as unknown as Record<string, unknown>;
-console.log("KEYS", Object.keys(p).join(","), "TITLE", p.title ?? p.originalTitle ?? (p.metadata as Record<string, unknown> | undefined)?.title, "| AUTHORS", JSON.stringify(p.authors).slice(0, 300), "| AFFS", JSON.stringify(p.affiliations ?? null).slice(0, 300));
+console.log("KEYS", Object.keys(p).join(","), "TITLE", p.titleOriginal ?? p.title ?? (p.metadata as Record<string, unknown> | undefined)?.title, "| AUTHORS", JSON.stringify(p.authors).slice(0, 300), "| AFFS", JSON.stringify(p.affiliations ?? null).slice(0, 300));
 for (const b of r.blocks) {
   if (b.pageStart < lo || b.pageStart > hi) continue;
   const m = b.metadata as Record<string, unknown>;
@@ -22,3 +22,4 @@ for (const b of r.blocks) {
   const t = (b.original ?? "").replace(/\s+/g, " ");
   console.log(`p${b.pageStart} ${b.type.padEnd(12)} ${b.translationStatus === "skipped" ? "SK " : "   "}${String(b.extractionConfidence ?? "").slice(0, 4).padEnd(5)}${warn.slice(0, 16).padEnd(17)}${process.env.FULL ? t : t.slice(0, 90)}`);
 }
+if (process.env.FIGS) for (const b of r.blocks.filter((b) => b.type === "figure" || b.type === "table")) console.log("F", b.type, b.pageStart, JSON.stringify(b.boundingBoxes.map((x) => [Math.round(x.x), Math.round(x.y), Math.round(x.width), Math.round(x.height), x.page])), JSON.stringify((b.metadata.regionBoundingBoxes as Array<{ x: number; y: number; width: number; height: number }> | undefined)?.map((x) => [Math.round(x.x), Math.round(x.y), Math.round(x.x + x.width), Math.round(x.y + x.height)])), String(b.metadata.imageUrl ?? "").slice(0, 30), (b.original ?? "").slice(0, 40));
