@@ -2958,6 +2958,14 @@ function buildPageLines(
   const bodyFontSize = median(visible.filter((line) => line.text.length > 40).map((line) => line.fontSize)) ||
     median(visible.map((line) => line.fontSize)) || 10;
   const regions = detectPageRegions(page, visible, bodyFontSize);
+  // SPIKE: layout-model regions (docling heron) injected by the audit script.
+  const modelRegions = (globalThis as { __layoutModelRegions?: Map<number, Array<{ label: string; score: number; box: number[] }>> }).__layoutModelRegions?.get(page.pageNumber) ?? [];
+  const modelMin = Number(layoutEnv("LAYOUT_MODEL_MIN") ?? 0.5);
+  const modelPageRegions: PageRegion[] = modelRegions
+    .filter((r) => (r.label === "table" || r.label === "picture") && r.score >= modelMin)
+    .map((r) => ({ kind: r.label === "table" ? "table" : "figure", rect: { x: r.box[0], y: r.box[1], width: r.box[2] - r.box[0], height: r.box[3] - r.box[1] }, evidence: "vector" }));
+  if (layoutEnv("LAYOUT_MODEL") === "first") regions.unshift(...modelPageRegions);
+  else if (layoutEnv("LAYOUT_MODEL") === "after") regions.push(...modelPageRegions);
   const splitCandidates = visible.filter((line) => isBodyStartHeading(line.text));
   const splitAt =
     splitCandidates.length > 0

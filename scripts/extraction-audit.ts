@@ -113,6 +113,11 @@ for (const [n, doc] of docs.entries()) {
   try {
     const started = performance.now();
     const pages = await extractPdfPages(doc.pdf);
+    if (process.env.LAYOUT_MODEL) {
+      const f = path.join(root, "test-data/extraction-audit/layout-regions/heron", `${doc.id}.json`);
+      const data = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) as { pages: Array<Array<{ label: string; score: number; box: number[] }>> } : { pages: [] };
+      (globalThis as Record<string, unknown>).__layoutModelRegions = new Map(data.pages.map((r, i) => [i + 1, r]));
+    }
     const result = extractFromPages({ pages, paperId: doc.id, filePath: doc.pdf, fileHash: doc.id, metadata: { pageCount: pages.length } });
     await enhanceReferencesWithCrf(result, pages, loadNodeCrfRuntime);
     const sectionTitle = new Map(result.sections.map((s) => [s.id, `${s.normalizedKind}:${s.originalTitle ?? ""}`]));
