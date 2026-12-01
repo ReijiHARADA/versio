@@ -29,9 +29,10 @@ function regionOf(node: CanonicalNode, regions: ModelRegion[]): { index: number;
  * The resolver re-decides roles in many places (a side stamp revived as abstract text, a reference-format line
  * read as an author row). Where the page-image model is decisive, its call stands.
  */
-export function lockToLayoutModel(nodes: CanonicalNode[]): CanonicalNode[] {
+export function lockToLayoutModel(input: CanonicalNode[]): CanonicalNode[] {
   const map = modelRegions();
-  if (!map) return nodes;
+  if (!map) return input;
+  const nodes = input.flatMap(splitCapsByline);
   const placed = nodes.map((node) => ({ node, hit: regionOf(node, map.get(node.pageStart) ?? []) }));
   const rolesInRegion = new Map<string, Set<string>>();
   for (const { node, hit } of placed) {
@@ -59,6 +60,8 @@ export function lockToLayoutModel(nodes: CanonicalNode[]): CanonicalNode[] {
     if (label === "picture" && (node.role === "paragraph" || node.role === "copyright" || node.role === "heading") &&
       (node.text ?? "").length <= 200 && !/^(?:fig(?:ure)?\.?|table)\s*\d/i.test(node.text ?? "")) return asFigureText(node);
     const shared = rolesInRegion.get(`${node.pageStart}:${hit.index}`) ?? new Set();
+    // A title's wrapped last line (`Tactile Maps`) read as a byline row.
+    if (label === "title" && (node.role === "author" || node.role === "affiliation" || node.role === "other")) return { ...node, role: "title" };
     if ((label === "page_header" || label === "page_footer") && node.role !== "title" && node.role !== "heading" && node.role !== "footnote") {
       return { ...node, role: "header" };
     }
@@ -111,4 +114,20 @@ function figureBox(node: CanonicalNode, regions: ModelRegion[], textNodes: Canon
 /** Text painted inside a figure: projection keeps it out of the reader (`vector-figure-label-cluster`). */
 function asFigureText(node: CanonicalNode): CanonicalNode {
   return { ...node, role: "other", evidence: [...node.evidence, { source: "geometry", label: "vector-figure-label-cluster", confidence: 0.9, reason: "inside a layout-model picture region" }] };
+}
+
+const titleCase = (name: string) => name.toLowerCase().replace(/(^|[\s\-'.])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+
+/**
+ * ACM journal bylines put each author on a row of its own: `CHENCHEN MAO, Lehigh University, United States`.
+ * The row is an author name in capitals followed by that author's affiliation.
+ */
+function splitCapsByline(node: CanonicalNode): CanonicalNode[] {
+  if (node.pageStart !== 1 || (node.role !== "affiliation" && node.role !== "author")) return [node];
+  const match = (node.text ?? "").trim().match(/^((?:\p{Lu}[\p{Lu}.'\-]*\s+){1,4}\p{Lu}[\p{Lu}'\-]+),\s+(.{4,})$/u);
+  if (!match) return [node];
+  return [
+    { ...node, role: "author", text: titleCase(match[1]) },
+    { ...node, id: `${node.id}-aff`, role: "affiliation", text: match[2] },
+  ];
 }

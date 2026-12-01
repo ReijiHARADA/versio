@@ -2958,7 +2958,14 @@ function buildPageLines(
     }
   }
 
-  const visible = figureSeparated.filter((line) => !isEdgeChrome(line, layout, patterns));
+  // SPIKE: a line the page-image model places in a title, heading or text block is never page-edge chrome.
+  const pageModel = (globalThis as { __layoutModelRegions?: Map<number, Array<{ label: string; score: number; box: number[] }>> }).__layoutModelRegions?.get(page.pageNumber) ?? [];
+  const inModelContent = (line: LayoutLine) => {
+    const cx = line.bbox.x + line.bbox.width / 2, cy = line.bbox.y + line.bbox.height / 2;
+    return pageModel.some((r) => r.score >= 0.8 && /^(?:title|section_header|text)$/.test(r.label) &&
+      cx >= r.box[0] && cx <= r.box[2] && cy >= r.box[1] - 3 && cy <= r.box[3] + 3);
+  };
+  const visible = figureSeparated.filter((line) => !isEdgeChrome(line, layout, patterns) || (layoutEnv("LAYOUT_MODEL_LOCK") && inModelContent(line)));
   const bodyFontSize = median(visible.filter((line) => line.text.length > 40).map((line) => line.fontSize)) ||
     median(visible.map((line) => line.fontSize)) || 10;
   const regions = detectPageRegions(page, visible, bodyFontSize);

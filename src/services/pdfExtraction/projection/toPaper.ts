@@ -2613,8 +2613,14 @@ function projectFrontMatter(input: ProjectCanonicalToPaperInput): FrontMatterPro
   const candidates = [...labelledPageOne, ...pageOneDois];
   const doiMatch = candidates.find((doi) => !isRepositoryDoi(doi)) ?? candidates[0] ?? null;
 
+  // The title's wrapped last line read as a byline name (`… Annotation of` / `Tactile Maps`): a name that ends the title is not an author.
+  const titleTail = (titleNode?.text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+  const endsTitle = (name: string) => name.trim().length >= 4 && titleTail.endsWith(name.replace(/\s+/g, " ").trim().toLowerCase());
+  authorNames = authorNames.filter((name) => !endsTitle(name));
+  const titleTailAuthors = new Set(authorsStructured.filter((author) => endsTitle(author.name)).map((author) => author.id));
+  const keptAuthorsStructured = authorsStructured.filter((author) => !titleTailAuthors.has(author.id));
 
-  return { titleNode, firstBodyY, hasSidebarBody, authorNames, authorsStructured, affiliations, doiMatch };
+  return { titleNode, firstBodyY, hasSidebarBody, authorNames, authorsStructured: keptAuthorsStructured, affiliations, doiMatch };
 }
 
 function buildStructuredAuthors(

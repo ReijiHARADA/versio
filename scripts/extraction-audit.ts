@@ -58,7 +58,7 @@ function documents(): Doc[] {
     return list.map((d) => ({ id: d.id, pdf: path.join(root, d.pdf), language: "en" }));
   }
   if (corpus === "elementgold") {
-    const list = JSON.parse(fs.readFileSync(path.join(root, "test-data/element-gold/index.json"), "utf8")) as Array<{ id: string }>;
+    const list = JSON.parse(fs.readFileSync(path.join(root, "test-data", process.env.GOLD_DIR ?? "element-gold", "index.json"), "utf8")) as Array<{ id: string }>;
     return list.map((d) => ({ id: d.id, pdf: path.join(root, "test-data", process.env.GOLD_DIR ?? "element-gold", d.id, "source.pdf"), language: "en" }));
   }
   throw new Error(`unknown corpus ${corpus}`);
