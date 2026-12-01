@@ -443,10 +443,10 @@ fi
 
 step "save memo via UI"
 # The watcher synthesizes the selection once the translation text renders.
-wait_ui_step "ui_memo_open" 60
-sleep 1
-ax_click_by_label "メモを入力" focus || true
-osascript - "$PROC_NAME" <<'OSA' || true
+type_memo() {
+  # The watcher keeps the memo field focused; AX focus is a best effort.
+  ax_click_by_label "メモを入力" focus || true
+  osascript - "$PROC_NAME" <<'OSA' || true
 on run argv
   tell application "System Events"
     -- The memo textarea is focused on open; make sure Versio gets the keys
@@ -463,8 +463,18 @@ on run argv
   end tell
 end run
 OSA
-sleep 2
-wait_ui_step "ui_annotation_visible" 60
+}
+# The memo can close before the keys land (focus races on CI runners); the
+# watcher then selects again, so retry the whole memo step.
+memo_saved=0
+for attempt in 1 2 3; do
+  wait_ui_step "ui_memo_open" 60
+  sleep 1
+  type_memo
+  if wait_ui_step "ui_annotation_visible" 20 soft; then memo_saved=1; break; fi
+  echo "memo attempt $attempt did not save; retrying" >>"$LOG_FILE"
+done
+[[ "$memo_saved" == 1 ]] || wait_ui_step "ui_annotation_visible" 30
 
 step "open search UI and query"
 # ⌘F opens in-paper search ("検索" alone would also match library search).

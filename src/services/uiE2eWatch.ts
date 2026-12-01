@@ -26,6 +26,7 @@ export type UiE2eMarker = {
 
 let started = false;
 let selectionTried = false;
+let selectionTriedAt = 0;
 /** The Library card unmounts once the Reader opens; remember that it was shown. */
 let paperCardSeen = false;
 let phase: UiE2ePhase = "initial";
@@ -252,6 +253,21 @@ export async function maybeStartUiE2eWatcher(): Promise<void> {
       step = "ui_relaunch_annotation_visible";
     }
 
+    // The harness types the memo as OS keystrokes. Keep them landing in the
+    // memo field: CI runners do not expose it to AX, so it cannot focus it.
+    const memoInput = memo?.querySelector<HTMLTextAreaElement>('[data-testid="memo-note-input"]');
+    if (phase === "initial" && memoInput && document.activeElement !== memoInput) memoInput.focus();
+    // If the memo closed without saving, select again so the harness can retry.
+    if (
+      phase === "initial" &&
+      selectionTried &&
+      !memo &&
+      !annotationMark &&
+      Date.now() - selectionTriedAt > 8000
+    ) {
+      selectionTried = false;
+    }
+
     // Initial-phase selection synthesis (not used on relaunch).
     if (
       phase === "initial" &&
@@ -268,6 +284,7 @@ export async function maybeStartUiE2eWatcher(): Promise<void> {
       while (textNode && !(textNode.textContent || "").trim()) textNode = walker?.nextNode() ?? null;
       if (target && textNode) {
         selectionTried = true;
+        selectionTriedAt = Date.now();
         const range = document.createRange();
         const len = Math.min(12, (textNode.textContent || "").length);
         range.setStart(textNode, 0);
