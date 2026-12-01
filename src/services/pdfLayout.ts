@@ -2961,7 +2961,7 @@ function buildPageLines(
   // SPIKE: a line the page-image model places in a title, heading or text block is never page-edge chrome.
   const pageModel = (globalThis as { __layoutModelRegions?: Map<number, Array<{ label: string; score: number; box: number[] }>> }).__layoutModelRegions?.get(page.pageNumber) ?? [];
   const inModelContent = (line: LayoutLine) => {
-    const cx = line.bbox.x + line.bbox.width / 2, cy = line.bbox.y + line.bbox.height / 2;
+    const vbox = line.overlayBbox ?? line.bbox; const cx = vbox.x + vbox.width / 2, cy = vbox.y + vbox.height / 2;
     return pageModel.some((r) => r.score >= 0.8 && /^(?:title|section_header)$/.test(r.label) &&
       cx >= r.box[0] && cx <= r.box[2] && cy >= r.box[1] - 3 && cy <= r.box[3] + 3);
   };
@@ -2996,7 +2996,7 @@ function buildPageLines(
     // `ABSTRACT`) is body text, not masthead.
     const modelBlocks = modelRegions;
     const runsBelow = (line: LayoutLine) => {
-      const cx = line.bbox.x + line.bbox.width / 2, cy = line.bbox.y + line.bbox.height / 2;
+      const vbox = line.overlayBbox ?? line.bbox; const cx = vbox.x + vbox.width / 2, cy = vbox.y + vbox.height / 2;
       return modelBlocks.some((r) => r.score >= 0.5 && /^(?:text|list_item)$/.test(r.label) && r.box[3] > splitAt.y + 20 && r.box[1] >= splitAt.y - 15 &&
         cx >= r.box[0] && cx <= r.box[2] && cy >= r.box[1] - 2 && cy <= r.box[3]);
     };
@@ -7089,14 +7089,18 @@ export function reconstructDocument(inputPages: ExtractedPage[]): {
   if (modelMap) {
     const kinds = new Set(["text", "list_item", "section_header", "caption", "footnote", "formula", "page_header", "page_footer", "title", "code"]);
     for (const line of lines) {
-      const cx = line.bbox.x + line.bbox.width / 2, cy = line.bbox.y + line.bbox.height / 2;
-      let best: { key: string; area: number } | undefined;
+      // Match the page image on the glyphs' visual box; layout boxes are baseline-based and sit a few points low.
+      const vb = line.overlayBbox ?? line.bbox;
+      const cx = vb.x + vb.width / 2, cy = vb.y + vb.height / 2;
+      let best: { key: string; area: number; share: number } | undefined;
       for (const [index, r] of (modelMap.get(line.page) ?? []).entries()) {
         if (!kinds.has(r.label) || r.score < 0.5) continue;
         const [x0, y0, x1, y1] = r.box;
-        if (cx < x0 - 1 || cx > x1 + 1 || cy < y0 - 1 || cy > y1 + 1) continue;
+        const overlapY = Math.min(y1, vb.y + vb.height) - Math.max(y0, vb.y);
+        if (cx < x0 - 1 || cx > x1 + 1 || (overlapY < vb.height * 0.4 && (cy < y0 - 1 || cy > y1 + 1))) continue;
         const area = (x1 - x0) * (y1 - y0);
-        if (!best || area < best.area) best = { key: `${line.page}:${index}:${r.label}`, area };
+        const share = Math.max(0, overlapY) / Math.max(1, vb.height);
+        if (!best || share > best.share + 0.15 || (Math.abs(share - best.share) <= 0.15 && area < best.area)) best = { key: `${line.page}:${index}:${r.label}`, area, share };
       }
       line.modelRegion = best?.key;
       // Running heads, page numbers and side stamps (`arXiv:2302.11845v2 [cs.HC] 26 Feb 2023`) are page chrome.

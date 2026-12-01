@@ -12,7 +12,7 @@ if (process.env.LAYOUT_MODEL) {
   (globalThis as Record<string, unknown>).__layoutModelRegions = new Map(data.pages.map((r, i) => [i + 1, r]));
 }
 const r = extractFromPages({ pages, paperId: id, filePath: pdf, fileHash: id, metadata: { pageCount: pages.length } });
-if (process.env.CANON) for (const n of r.canonical.nodes) if (n.pageStart >= lo && n.pageStart <= hi) console.log(`C p${n.pageStart} ${n.role.padEnd(14)} ${String(n.confidence).slice(0, 4).padEnd(5)} ${(n.text ?? "").replace(/\s+/g, " ").slice(0, 80)}`);
+if (process.env.CANON) for (const n of r.canonical.nodes) if (n.pageStart >= lo && n.pageStart <= hi) console.log(`C p${n.pageStart} ${n.role.padEnd(14)} ${JSON.stringify(n.boundingBoxes.slice(0, 2).map((b) => [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]))} ${String(n.confidence).slice(0, 4).padEnd(5)} ${(n.text ?? "").replace(/\s+/g, " ").slice(0, 80)}`);
 const p = r.paper as unknown as Record<string, unknown>;
 console.log("KEYS", Object.keys(p).join(","), "TITLE", p.titleOriginal ?? p.title ?? (p.metadata as Record<string, unknown> | undefined)?.title, "| AUTHORS", JSON.stringify(p.authors).slice(0, 300), "| AFFS", JSON.stringify(p.affiliations ?? null).slice(0, 300));
 for (const b of r.blocks) {

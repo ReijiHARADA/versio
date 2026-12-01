@@ -125,7 +125,15 @@ export function scoreElements(gold: ElementGold, blocks: ScoredBlock[], paper: S
     doi: ratio([gold.doi].filter((d): d is string => !!d), (d) => d.toLowerCase() === (paper.doi ?? "").toLowerCase()),
     venue: ratio([gold.venue].filter((v): v is string => !!v && isPrinted(v)), (v) => !!paper.publication && (similarity(v, paper.publication) >= 0.8 || containment(v, setOf([paper.publication])) >= 0.8)),
     headings: ratio(goldHeadings, headingHit),
-    headingPrecision: { predicted: headingBlocks.length, correct: headingBlocks.filter((b) => goldHeadings.some((h) => similarity(b, h) >= 0.85)).length },
+    // HEADING_STRUCTURAL_EXEMPT=1: LaTeX drafts lack printed unnumbered heads (`Abstract`, `CCS Concepts`, `References`);
+    // leave those out of the precision denominator when the gold does not list them.
+    headingPrecision: (() => {
+      const exempt = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.HEADING_STRUCTURAL_EXEMPT;
+      const structural = (b: string) => !!exempt && /^(?:abstract|ccs concepts|keywords|acm reference format|acknowledge?ments?|references|appendix|supplementary material)$/i.test(b.trim()) &&
+        !goldHeadings.some((h) => similarity(b, h) >= 0.85);
+      const counted = headingBlocks.filter((b) => !structural(b));
+      return { predicted: counted.length, correct: counted.filter((b) => goldHeadings.some((h) => similarity(b, h) >= 0.85)).length };
+    })(),
     paragraphs: { gold: aligned.paragraphs.length, found: aligned.paragraphs.filter(isIntact).length },
     footnotes: ratio(gold.footnotes.filter((f) => tokens(f).length >= 4 && isPrinted(f)), (f) =>
       containment(f, footSet) >= 0.8 || (DECLARATION_NOTE.test(f) && containment(f, paraSet) >= 0.8)),

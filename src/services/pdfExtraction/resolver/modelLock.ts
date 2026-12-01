@@ -10,7 +10,7 @@ function modelRegions(): Map<number, ModelRegion[]> | undefined {
 }
 
 function regionOf(node: CanonicalNode, regions: ModelRegion[]): { index: number; region: ModelRegion } | undefined {
-  const box = node.boundingBoxes[0];
+  const box = node.overlayBoundingBoxes?.[0] ?? node.boundingBoxes[0];
   if (!box) return undefined;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -32,7 +32,7 @@ function regionOf(node: CanonicalNode, regions: ModelRegion[]): { index: number;
 export function lockToLayoutModel(input: CanonicalNode[]): CanonicalNode[] {
   const map = modelRegions();
   if (!map) return input;
-  const nodes = input.flatMap(splitCapsByline);
+  const nodes = mergeWrappedHeadings(input.flatMap(splitCapsByline), map);
   const placed = nodes.map((node) => ({ node, hit: regionOf(node, map.get(node.pageStart) ?? []) }));
   const rolesInRegion = new Map<string, Set<string>>();
   for (const { node, hit } of placed) {
@@ -130,4 +130,40 @@ function splitCapsByline(node: CanonicalNode): CanonicalNode[] {
     { ...node, role: "author", text: titleCase(match[1]) },
     { ...node, id: `${node.id}-aff`, role: "affiliation", text: match[2] },
   ];
+}
+
+/**
+ * A heading wrapped onto a second line (`2.2 Exploratory Task Execution and Interaction` / `Behavior`) is one
+ * section header in the page image: join the nodes that share one model section_header region.
+ */
+function mergeWrappedHeadings(nodes: CanonicalNode[], map: Map<number, ModelRegion[]>): CanonicalNode[] {
+  const out: CanonicalNode[] = [];
+  let open: { node: CanonicalNode; key: string } | undefined;
+  for (const node of nodes) {
+    const hit = regionOf(node, map.get(node.pageStart) ?? []);
+    const key = hit && hit.region.label === "section_header" ? `${node.pageStart}:${hit.index}` : "";
+    const prev = out[out.length - 1];
+    const pb = prev?.boundingBoxes.at(-1), nb = node.boundingBoxes[0];
+    // (or, when the model is unsure, an unnumbered short heading right under a numbered one in the same column)
+    const wrappedUnder = !!prev && prev.role === "heading" && node.role === "heading" && prev.pageStart === node.pageStart &&
+      !!pb && !!nb && /^\d+(?:\.\d+)*\.?\s/.test((prev.text ?? "").trim()) && !/^\d/.test((node.text ?? "").trim()) &&
+      (node.text ?? "").trim().split(/\s+/).length <= 6 && nb.y - (pb.y + pb.height) < pb.height * 0.8 && nb.y >= pb.y &&
+      nb.x >= pb.x - 2 && nb.x <= pb.x + pb.width;
+    if (((open && key && key === open.key) || wrappedUnder) && (node.role === "heading" || node.role === "paragraph" || node.role === "other") &&
+      (node.text ?? "").length <= 120) {
+      if (!open) open = { node: prev, key };
+      const merged: CanonicalNode = {
+        ...open.node,
+        role: "heading",
+        text: `${(open.node.text ?? "").trim()} ${(node.text ?? "").trim()}`,
+        boundingBoxes: [...open.node.boundingBoxes, ...node.boundingBoxes],
+      };
+      out[out.length - 1] = merged;
+      open = { node: merged, key };
+      continue;
+    }
+    out.push(node);
+    open = key && node.role === "heading" ? { node, key } : undefined;
+  }
+  return out;
 }
