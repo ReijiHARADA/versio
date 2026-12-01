@@ -3,6 +3,7 @@ import { isTauriApp } from "../utils/serverReady";
 import { getStorage } from "../data/runtime";
 import { startBackgroundImport } from "./import/startBackgroundImport";
 import { hasSeenIntro, markIntroSeen } from "../components/intro/introSeen";
+import { readTranslationSelection } from "../components/reader/selection/selectionAnchor";
 import { hasAcceptedTerms, markTermsAccepted } from "../data/termsOfUse";
 
 export type UiE2ePhase = "initial" | "relaunch";
@@ -31,6 +32,8 @@ const activeLabel = () => {
   return el ? el.dataset.testid || el.tagName.toLowerCase() : "none";
 };
 let selectionTriedAt = 0;
+let selectionAttempts = 0;
+let lastSelectionKind = "-";
 /** The Library card unmounts once the Reader opens; remember that it was shown. */
 let paperCardSeen = false;
 let phase: UiE2ePhase = "initial";
@@ -291,6 +294,7 @@ export async function maybeStartUiE2eWatcher(): Promise<void> {
         selectionTriedAt = Date.now();
         // Any translated block may come first; bring it into view like a reader would.
         target.scrollIntoView({ block: "center" });
+        selectionAttempts += 1;
         const range = document.createRange();
         const len = Math.min(12, (textNode.textContent || "").length);
         range.setStart(textNode, 0);
@@ -298,6 +302,7 @@ export async function maybeStartUiE2eWatcher(): Promise<void> {
         const sel = window.getSelection();
         sel?.removeAllRanges();
         sel?.addRange(range);
+        lastSelectionKind = readTranslationSelection(sel).kind;
         target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
       }
     }
@@ -349,7 +354,7 @@ export async function maybeStartUiE2eWatcher(): Promise<void> {
       exportedPath,
       paperTitleHint,
       tableSurfaceVisible,
-      detail: `cards=${document.querySelectorAll('[data-testid="paper-card"]').length} hits=${searchHits.length} tables=${tableSurfaceVisible ? 1 : 0} exportBytes=${exportBytes} focus=${document.hasFocus() ? 1 : 0} active=${activeLabel()} memoLen=${memoInput?.value.length ?? -1}`,
+      detail: `cards=${document.querySelectorAll('[data-testid="paper-card"]').length} hits=${searchHits.length} tables=${tableSurfaceVisible ? 1 : 0} exportBytes=${exportBytes} focus=${document.hasFocus() ? 1 : 0} active=${activeLabel()} memoLen=${memoInput?.value.length ?? -1} tr=${document.querySelectorAll("[data-text-role='translation']").length} sel=${selectionAttempts}:${lastSelectionKind}`,
       at: new Date().toISOString(),
     });
   };
