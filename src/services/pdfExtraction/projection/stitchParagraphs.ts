@@ -22,6 +22,8 @@ const words = (text: string) => text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)?.
 const PAGE_NUMBER = /^\d{1,4}(?:\s*\/\s*\d{1,4})?$/;
 // A long table's running label on each page it fills (`TABLE 3 (Continued)`).
 const CONTINUED_FLOAT = /^(?:table|figure|fig\.)\s*\d+[a-z]?\.?\s*\(continued\)$/i;
+// A reported statistic (`t(27) = 2.43`, `p < 0.001`, `SD = 7.0`, `ρ = −0.212`, `22.03 ± 9.97`).
+const STATISTIC = /(?:\b(?:p|t|F|SD|M|r|n|N|z|U|OR|HR|RR|CI|df|pFDR|MPre|Mpost)|[βρχη]2?)\s*(?:\([^()]{0,12}\))?\s*[=<>≤≥]|\d\s*±\s*\d/gu;
 const TERMINAL = /[.!?。！？][”"’')\]]*\s*$/;
 // `(Rapport et al.` + `2022). …`: an abbreviation's period does not end the sentence.
 const ABBREVIATION_END = /\b(?:et al|e\.g|i\.e|cf|vs)\.$/i;
@@ -81,7 +83,8 @@ function isProseLineEquation(block: PaperBlock, next: PaperBlock | undefined): b
  */
 function isFullWidthProseEquation(current: PaperBlock, block: PaperBlock): boolean {
   if (block.type !== "equation" || block.boundingBoxes.length !== 1) return false;
-  if (((block.original ?? "").match(/\b\p{Ll}{3,}\b/gu)?.length ?? 0) < 2) return false;
+  // (A line of reported statistics alone, `29.2, SD = 7.0; Mpost = 30.6, SD = 6.8;`, has no words but is no display either.)
+  if (((block.original ?? "").match(/\b\p{Ll}{3,}\b/gu)?.length ?? 0) < 2 && ((block.original ?? "").match(STATISTIC) ?? []).length < 2) return false;
   const line = block.boundingBoxes[0];
   const body = current.boundingBoxes.filter((box) => box.page === line.page && box.width > 0);
   const widest = body.reduce((a, b) => (b.width > a.width ? b : a), body[0]);
