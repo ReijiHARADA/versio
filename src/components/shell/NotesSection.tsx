@@ -54,6 +54,19 @@ export function NotesSection({ panePath }: { panePath: string }) {
     if (!loaded) void useNoteStore.getState().refresh();
   }, [loaded]);
 
+  // Pages shared with the Notion integration later (or notes made in another app) show up when
+  // Versio comes back to the front, at most every 30 seconds.
+  useEffect(() => {
+    let last = Date.now();
+    const onFocus = () => {
+      if (Date.now() - last < 30_000) return;
+      last = Date.now();
+      void useNoteStore.getState().refresh();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
+
   useEffect(() => {
     if (!menu) return;
     const close = () => setMenu(null);

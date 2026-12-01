@@ -22,6 +22,11 @@ export const useNoteStore = create<NoteState>()((set, get) => ({
   notes: [],
   loaded: false,
   refresh: async () => {
+    if (!get().loaded) {
+      // Show the app's own notes right away: connecting Notion can wait on a Keychain prompt.
+      const local = await Promise.all(noteProviders().map((provider) => provider.list().catch(() => [])));
+      set({ notes: local.flat(), loaded: true });
+    }
     await connectNoteVaults();
     void listenNoteVaultChanges(() => void get().refresh());
     const lists = await Promise.all(noteProviders().map((provider) => provider.list().catch(() => [])));
