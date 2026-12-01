@@ -3896,7 +3896,34 @@ function groupLinesIntoBlocks(
   // parallel table band.
   const postSplitMerged = mergeColumnContinuations(split);
   const ordered = repairInterleavedContinuationOrder(repairPageBoundaryContinuations(repairDetachedMarginContinuations(postSplitMerged)));
-  return trimInterleavedHyphenFragments(trimOrphanTailBeforeChrome(joinFullLineBreaks(absorbTableTailRows(rejoinCaptionTails(ordered)))));
+  return trimInterleavedHyphenFragments(trimOrphanTailBeforeChrome(joinFullLineBreaks(demoteProseTableCaptions(absorbTableTailRows(rejoinCaptionTails(ordered))))));
+}
+
+/**
+ * A body line that opens on a table reference (`Table 9. The data from the two tables showed that the most`) is read as
+ * a table caption, and the running text after it (`successful GPT-4.1 configuration formed …`) as its table. When the
+ * caption line is cut mid-sentence in body type and the "table" below goes on in lower-case prose, both are text.
+ */
+function demoteProseTableCaptions(blocks: LayoutBlock[]): LayoutBlock[] {
+  const bodySizes = blocks.filter((b) => b.role === "paragraph").flatMap((b) => b.lines.map((l) => l.fontSize));
+  if (bodySizes.length === 0) return blocks;
+  const body = median(bodySizes);
+  const lowerShare = (text: string) => {
+    const tokens = text.split(/\s+/).filter(Boolean);
+    return tokens.length ? tokens.filter((t) => /^\p{Ll}{2,}[,.;:]?$/u.test(t)).length / tokens.length : 0;
+  };
+  return blocks.map((block, i) => {
+    const next = blocks[i + 1];
+    if (block.role !== "table_caption" || block.lines.length !== 1 || !next || (next.role !== "table" && next.role !== "paragraph")) return block;
+    const line = block.lines[0];
+    const first = next.lines[0];
+    const text = block.text.trim();
+    if (!first || first.page !== line.page || /[.!?:]$/.test(text) || Math.abs(line.fontSize - body) > 0.5) return block;
+    if (!/^\p{Ll}/u.test(next.text.trim()) || Math.abs(first.fontSize - body) > 0.5 || lowerShare(next.text) < 0.5 ||
+      (text.match(/(?:^|\s)\p{Ll}{3,}/gu)?.length ?? 0) < 4) return block;
+    if (next.role === "table") blocks[i + 1] = { ...next, role: "paragraph" };
+    return { ...block, role: "paragraph" };
+  });
 }
 
 /**
