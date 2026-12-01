@@ -1,7 +1,7 @@
 /**
  * Element-gold drafts for papers outside Europe PMC (local evaluation only, never redistributed).
  *
- *   npx vite-node --script scripts/fetch-element-gold.ts -- [--arxiv 20] [--acl 20] [--redraft [--ids a,b]]
+ *   npx vite-node --script scripts/fetch-element-gold.ts -- [--arxiv 20] [--acl 20] [--redraft [--ids a,b]] [--arxiv-ids 2302.11845,...]
  *
  * - arXiv: CC BY 4.0 papers (license from the arXiv OAI-PMH record) across subject
  *   sets; the PDF is compiled from the same LaTeX source, so the versions match.
@@ -184,6 +184,18 @@ if (args.includes("--redraft")) {
   for (const entry of index.filter((e) => !only || only.includes(e.id))) {
     const pdf = fs.readFileSync(path.join(outRoot, entry.id, "source.pdf"));
     if (!(await draft(entry, pdf))) console.log(`  ! ${entry.id} no longer passes; left as before`);
+  }
+} else if (args.includes("--arxiv-ids")) {
+  // Named papers (core gold candidates): only when the arXiv page states CC BY 4.0.
+  for (const arxivId of args[args.indexOf("--arxiv-ids") + 1].split(",")) {
+    const abs = (await get(`https://arxiv.org/abs/${arxivId}`))?.toString("utf8") ?? "";
+    if (!abs.includes("creativecommons.org/licenses/by/4.0")) {
+      console.log(`  ! ${arxivId}: not CC BY 4.0, skipped`);
+      continue;
+    }
+    const pdf = await cached(`pdf/arxiv-${arxivId.replace(/\//g, "_")}.pdf`, `https://arxiv.org/pdf/${arxivId}`);
+    const id = `arxiv-${arxivId}`;
+    if (!pdf || !(await draft({ id, source: "arxiv", license: "CC BY 4.0", sourceUrl: `https://arxiv.org/abs/${arxivId}`, pdfUrl: `https://arxiv.org/pdf/${arxivId}`, arxivId, discipline: "named" }, pdf))) console.log(`  ! ${arxivId}: no draft`, excluded);
   }
 } else {
   await arxiv();
