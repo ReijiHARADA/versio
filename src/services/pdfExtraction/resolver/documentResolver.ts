@@ -4762,7 +4762,11 @@ export function resolveCanonicalDocument(input: {
   const continuesInLowercase = (node: CanonicalNode, next: CanonicalNode | undefined) =>
     (next?.role === "paragraph" || next?.role === "footnote") && next.pageStart === node.pageEnd &&
     /^[a-z]/.test(next.text?.trim() ?? "") && !/^\d+\.\d/.test(node.text?.trim() ?? "") &&
-    wordCount(node.text) >= 4 && wordCount(next.text) >= 4 && startsJustBelow(node, next);
+    wordCount(node.text) >= 4 && wordCount(next.text) >= 4 &&
+    (startsJustBelow(node, next) || (runInLabel(node.text ?? "") && startsJustBelow(node, next, true)));
+  // `Mitigation: While maintaining spatial` (an indented run-in label line) + `separation, organizations …` back at the
+  // column's left edge.
+  const runInLabel = (text: string) => /^\p{Lu}[\p{L}\d ()&/-]{1,40}:\s+\S+\s+\S+/u.test(text.trim()) && !/[.!?]$/.test(text.trim());
   // `… the “New Humanities` + `Education: The 100 New` + `Textbooks” in Kazakh …`: a quotation open across the line
   // (from the paragraph above or the line itself) closes in the next block.
   const opensUnclosedQuote = (node: CanonicalNode, next: CanonicalNode | undefined, previous: CanonicalNode | undefined) => {
@@ -4774,12 +4778,12 @@ export function resolveCanonicalDocument(input: {
   // A lone wrapped tail (`major`) under a long title is the title's own line, not prose.
   const wordCount = (text: string | null | undefined) => (text ?? "").trim().split(/\s+/).length;
   // The canonical neighbour is not always the next printed line (a figure label can sit between).
-  const startsJustBelow = (node: CanonicalNode, next: CanonicalNode) => {
+  const startsJustBelow = (node: CanonicalNode, next: CanonicalNode, leftOfIndent = false) => {
     const a = node.boundingBoxes.at(-1);
     const b = next.boundingBoxes[0];
     if (!a || !b || a.page !== b.page) return false;
     const gap = b.y - (a.y + a.height);
-    return gap > -2 && gap < a.height * 1.5 && Math.abs(b.x - a.x) < 30;
+    return gap > -2 && gap < a.height * 1.5 && (Math.abs(b.x - a.x) < 30 || (leftOfIndent && b.x < a.x && a.x - b.x < a.width));
   };
   nodes = nodes.map((node, index) => node.role !== "heading" ||
     !(/[,–—]\s*$/.test(node.text ?? "") || continuesInLowercase(node, nodes[index + 1]) || isProseRowAsHeading(node.text?.trim() ?? "") ||
