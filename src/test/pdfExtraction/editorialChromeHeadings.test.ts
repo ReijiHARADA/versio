@@ -386,6 +386,8 @@ describe("isNumberedLineInSentence", () => {
 describe("isBackMatterDeclaration", () => {
   it("reads a run-in back-matter label with its sentences", () => {
     expect(isBackMatterDeclaration("Competing interests The authors declare that they have no known competing financial interests or personal relationships.")).toBe(true);
+    expect(isBackMatterDeclaration("Acknowledgements This work was supported in part by the EPSRC under the Human-centred Machine Intelligence project.")).toBe(true);
+    expect(isBackMatterDeclaration("Generative AI and AI-assisted technologies in the writing process The authors declare that no generative AI was used in this manuscript.")).toBe(true);
     expect(isBackMatterDeclaration("Author contributionsNourhan Helmy (N.H.) contributed to investigation, methodology, and writing of the original draft.")).toBe(true);
     expect(isBackMatterDeclaration("Funding: None.")).toBe(false);
     expect(isBackMatterDeclaration("Fundings were distributed among the partners of the consortium in equal shares across the years.")).toBe(false);
