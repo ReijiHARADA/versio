@@ -4015,7 +4015,12 @@ function rejoinCaptionTails(blocks: LayoutBlock[]): LayoutBlock[] {
       if (!last || !first || first.page !== last.page || first.y <= last.y || first.y - last.y > Math.max(last.fontSize, first.fontSize) * 3) break;
       if (median(note.lines.map((l) => l.fontSize)) > body * 0.9) break;
       const noteLike = /^(?:Notes?\b|Values?\b|Data\b|Abbreviations?\b|[*†‡§#]|[a-h]\s|[A-Z][A-Za-z0-9-]{1,10}\s*[,=:]\s)/.test(note.text.trim()) ||
-        (note.text.match(/;/g)?.length ?? 0) >= 2 || /\s=\s/.test(note.text);
+        (note.text.match(/;/g)?.length ?? 0) >= 2 || /\s=\s/.test(note.text) ||
+        // (A sentence in much smaller type than the body, `This table categorizes …` at 6.5 pt under 9 pt text, is a note;
+        // rows of the table running on below it are not sentences.)
+        (median(note.lines.map((l) => l.fontSize)) <= body * 0.8 && /^[A-Z][a-z]+\s+[a-z]+\b/.test(note.text.trim()) && /[.!?)]$/.test(note.text.trim()) &&
+          (note.text.match(/(?:^|\s)[a-z]{2,}\b/g)?.length ?? 0) >= note.text.split(/\s+/).length * 0.5 &&
+          (note.text.match(/\d+(?:\.\d+)?/g)?.length ?? 0) <= note.text.split(/\s+/).length * 0.15);
       if (!noteLike) break;
       result[k] = { ...note, role: "footnote" };
     }
