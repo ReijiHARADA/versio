@@ -3,6 +3,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit } from "@tiptap/extension-table";
 import Image from "@tiptap/extension-image";
+import { NOTE_LINK_SCHEME } from "../types";
 
 /**
  * Markdown the editor does not model (HTML, callouts, math, footnote definitions, front matter).
@@ -30,6 +31,12 @@ export const RawBlock = Node.create({
     if (notion?.[1] === "image" && /^https:\/\/\S+$/.test(notion[2])) {
       const label = "Notion の画像（Versio では編集できません）";
       return ["figure", { "data-raw-block": "notion-image", contenteditable: "false", title: label }, ["img", { src: notion[2], alt: "" }]];
+    }
+    if (notion?.[1] === "child_page") {
+      // A child page: a link that opens it as a note (Notion block ids are the page ids).
+      const id = /^<!-- notion:(\S+) /.exec(text)?.[1] ?? "";
+      const title = notion[2] || "無題";
+      return ["a", { "data-raw-block": "notion-page", contenteditable: "false", href: `${NOTE_LINK_SCHEME}notion:${id}`, title: `「${title}」を開く` }, title];
     }
     if (notion) {
       const label = `Notion の ${notion[1]}（Versio では編集できません）`;

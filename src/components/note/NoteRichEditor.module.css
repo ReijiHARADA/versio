@@ -168,6 +168,30 @@
   margin: var(--spacing-sm) 0;
 }
 
+/* A Notion child page inside its parent: a page link, like Notion shows it. */
+.prose a[data-raw-block="notion-page"] {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  margin: var(--spacing-2xs) 0;
+  color: var(--color-text-primary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--color-separator);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.prose a[data-raw-block="notion-page"]::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  opacity: 0.6;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5'%3E%3Cpath d='M14 3H8a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
 /* An uploaded Notion image: shown, but kept as Notion's block. */
 .prose figure[data-raw-block="notion-image"] {
   margin: 0;
