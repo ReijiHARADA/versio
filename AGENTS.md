@@ -29,6 +29,7 @@
 
 - Versio の基本動作確認は **Tauri macOS 実機を基準**にする。ブラウザ／Playwright確認は補助であり、取り込み・PDF抽出・翻訳・永続化・書き出し・macOS固有UIは最新の `.app` または `tauri:dev` で最終確認する。
 - UI を変えたら `npm run dev` または preview を上げ、`npm run verify:browser` で Library / 設定 / Reader を実ブラウザ確認する。確認には Playwright（`@playwright/test`）を使う。
+- 確認はユーザーの画面を奪わない方法で行う。①見た目・UI 操作は headless Playwright（`npm run verify:browser` など）。②Tauri 固有（取り込み・抽出・翻訳・永続化・メニューなど）は `.app` を `open -g`（フォーカスを奪わない背面起動）で開き、`screencapture -l <windowID>` でそのウィンドウだけを撮る。②ではマウス・キーボードを操作せず、状態は `open -a Versio.app x.pdf` やデモ seed ビルドなどで作る。変更内容に合わせて①と②を使い分け、前面に出してクリックする確認はユーザーが頼んだときだけにする。
 - 新しい UI は [UI_INTERACTION_PRINCIPLES.md](./docs/UI_INTERACTION_PRINCIPLES.md) に従う。局所操作は Popover、一時的な大きい作業は Sheet / Overlay、論文全体の一覧は Inspector。本文操作で Notes を自動で開かない。別 route は Library / Reader / Workspace / Note / Settings だけ（Note は外部ノートを正本とするノート機能。設計は `docs/superpowers/specs/2026-11-30-notes-external-knowledge.md`、既存の注釈・Memo とは独立）。同一対象の場所・サイズ変化（図の拡大など）は Shared Element Transition でビューを切らない。
 - 角丸はクロソイド（`src/styles/squircle.module.css` の `surface` / `clip`、半径は `--sq-*`）。素の `border-radius: 8px` や `var(--radius-*)` は `src/styles/squircleGuard.test.ts` が落とす。円は `50%`。ピル（`999px`）は `composes: pill`（端が直線へ G2 で滑らかにつながる形）。円弧のままにする理由があればそのルール内に `/* squircle-exempt: 理由 */`。足りない半径は `scripts/generate-squircle-css.mjs` の `RADII` に足して再生成。SVG の角も `clothoidCorner()` で作る。
 - `src-tauri/` が Tauri v2 のシェル。`npm run tauri:dev` で開発。日常の `.app` 確認は `npm run tauri:build:fast`（`.app` のみ）。リリース確認は `npm run tauri:build:clean`（`.app` + `.dmg`）。`npm run tauri:build` は clean のエイリアス。
