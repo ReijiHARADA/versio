@@ -2309,6 +2309,17 @@ export function looksLikeMathOrDataFragment(text: string): boolean {
     /^\d+\s+(?:\S{1,2}(?:\s|$)|[a-z]\w{0,2}\()/.test(text); // `1 X kikj`, `1 u(s, x, l)`
 }
 
+/**
+ * An appendix section numbered by letter (`A.1 Screening Survey`, `A Study 1: Recommendation Preferences`, `Appendix B`)
+ * in heading type (larger than the body): short Title Case after the label, no sentence end.
+ */
+function looksLikeAppendixHeading(line: LayoutLine, baseFont: number): boolean {
+  const text = layoutPlain(line.text).trim();
+  if (text.length > 70 || /[.!?]$/.test(text) || text.split(/\s+/).length > 10) return false;
+  if (line.fontSize <= baseFont * 1.1 || /[[\]]/.test(text)) return false;
+  return /^(?:Appendix|APPENDIX|Appendices|APPENDICES)\b/.test(text) || /^[A-H](?:\.\d{1,2}){0,3}\.?\s+[A-Z][A-Za-z]/.test(text);
+}
+
 function isHeadingLine(line: LayoutLine, baseFont: number): boolean {
   const text = layoutPlain(line.text);
   if (!text || text.length > 90) return false;
@@ -2316,6 +2327,8 @@ function isHeadingLine(line: LayoutLine, baseFont: number): boolean {
     return false;
   }
   if (looksLikePaperCode(text)) return false;
+  // (before the subject-classification test: `A.1 Screening Survey` has the shape of a code such as `H.5.2`)
+  if (looksLikeAppendixHeading(line, baseFont)) return true;
   if (looksLikeSubjectClassification(text)) return false;
   if (isFigureCaption(text) || isTableCaption(text)) return false;
   if (looksLikeEmail(text) || looksLikeUrl(text) || looksLikeAffiliation(text)) {
@@ -3453,6 +3466,7 @@ function groupLinesIntoBlocks(
   let copyrightPage = -1;
   let copyrightColumn: LayoutColumn | null = null;
   let inReferences = false;
+  let inAppendix = false;
 
   const flush = () => {
     if (current.length === 0 || !currentRole) return;
@@ -3517,9 +3531,14 @@ function groupLinesIntoBlocks(
       line.y - noteLine.y > 0 && line.y - noteLine.y <= noteLine.fontSize * 1.8 ? "paragraph" : lineRole;
     if (isReferencesHeading(line.text)) {
       inReferences = true;
+    } else if ((inReferences || inAppendix) && role === "heading" && looksLikeAppendixHeading(line, baseFont)) {
+      // The appendices after the reference list keep their letter-numbered headings (`A Summary`, `B.1 Templates`);
+      // other heading-shaped lines there (numbered prompt lines, `1 You are asked to cook …:`) stay text.
+      inReferences = false;
+      inAppendix = true;
     }
     let forcedRole: LayoutRole =
-      inReferences &&
+      (inReferences || (inAppendix && !looksLikeAppendixHeading(line, baseFont))) &&
       role === "heading" &&
       !isReferencesHeading(line.text)
         ? "paragraph"
