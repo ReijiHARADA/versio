@@ -40,7 +40,7 @@ export const useNoteStore = create<NoteState>()((set, get) => ({
   },
   removeNote: async (id) => {
     const { provider, ref } = resolveNote(id);
-    if (!provider.remove) throw new Error("この保存先のノートは削除できません");
+    if (!provider.remove) throw new Error("この保存先のノートはゴミ箱に移動できません");
     await provider.remove(ref);
     set({ notes: get().notes.filter((n) => n.id !== id) });
     usePaperTabs.getState().closeTab(noteTab(id));

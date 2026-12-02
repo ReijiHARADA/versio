@@ -81,7 +81,7 @@ export function NotesSection({ panePath }: { panePath: string }) {
       open(note.id);
       setEditingId(note.id);
     } catch (error) {
-      showToast({ kind: "error", message: error instanceof Error ? error.message : "ノートを作成できませんでした" });
+      showToast({ kind: "error", message: error instanceof Error ? error.message : "ノートの作成に失敗しました" });
     }
   };
   const rename = async (note: NoteSummary, title: string) => {
@@ -93,7 +93,7 @@ export function NotesSection({ panePath }: { panePath: string }) {
       const newId = await useNoteStore.getState().renameNote(note.id, title.trim());
       if (newId !== note.id && tabForPath(location.pathname) === noteTab(note.id)) navigate(tabPath(noteTab(newId)), { replace: true });
     } catch (error) {
-      showToast({ kind: "error", message: error instanceof Error ? error.message : "名称を変更できませんでした" });
+      showToast({ kind: "error", message: error instanceof Error ? error.message : "名称の変更に失敗しました" });
     }
   };
   const remove = async (note: NoteSummary) => {
@@ -103,9 +103,9 @@ export function NotesSection({ panePath }: { panePath: string }) {
       const routed = tabForPath(location.pathname) === noteTab(note.id);
       await useNoteStore.getState().removeNote(note.id);
       if (routed) navigate("/");
-      showToast({ kind: "info", message: `「${note.title}」をゴミ箱に移しました` });
+      showToast({ kind: "info", message: `「${note.title}」をゴミ箱に移動しました` });
     } catch (error) {
-      showToast({ kind: "error", message: error instanceof Error ? error.message : "ノートを削除できませんでした" });
+      showToast({ kind: "error", message: error instanceof Error ? error.message : "ゴミ箱への移動に失敗しました" });
     }
   };
   const canRemove = (note: NoteSummary) => {
@@ -237,7 +237,7 @@ export function NotesSection({ panePath }: { panePath: string }) {
                   onClick={() => void remove(menu.note)}
                 >
                   <Trash2 size={14} />
-                  ゴミ箱に移す
+                  ゴミ箱に移動
                 </button>
               </>
             )}

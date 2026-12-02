@@ -113,7 +113,7 @@ async function restoreTrashedDuplicate(jobId: string, paperId: string, workspace
     useLibraryCache.getState().addPaper(restored);
     if (workspaceNodeId) await attachToWorkspace(workspaceNodeId, paperId);
     useImportJobStore.getState().removeJob(jobId);
-    showToast({ kind: "info", message: `「${displayPaperTitle(restored)}」をゴミ箱から戻しました` });
+    showToast({ kind: "info", message: `「${displayPaperTitle(restored)}」をゴミ箱から元に戻しました` });
   } catch (error) {
     console.error("Failed to restore trashed duplicate:", error);
     useImportJobStore.getState().patchJob(jobId, {
@@ -121,7 +121,7 @@ async function restoreTrashedDuplicate(jobId: string, paperId: string, workspace
       failureKind: "duplicate",
       existingPaperId: paperId,
       message: "同じ論文がゴミ箱にあります",
-      error: error instanceof Error ? error.message : "ゴミ箱からの復元に失敗しました",
+      error: error instanceof Error ? error.message : "ゴミ箱から元に戻すのに失敗しました",
     });
   }
 }

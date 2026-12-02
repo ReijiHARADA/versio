@@ -45,14 +45,14 @@ export function useImportJobRecovery(options?: {
             useLibraryCache.getState().addPaper(restored);
             showToast({
               kind: "info",
-              message: "ゴミ箱から復元しました",
+              message: "ゴミ箱から元に戻しました",
             });
           }
           navigate(`/reader/${paperId}`);
         } catch (error) {
           showToast({
             kind: "error",
-            message: error instanceof Error ? error.message : "復元に失敗しました",
+            message: error instanceof Error ? error.message : "元に戻すのに失敗しました",
           });
         }
       })();

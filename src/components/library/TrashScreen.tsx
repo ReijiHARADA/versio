@@ -190,7 +190,7 @@ export function TrashScreen() {
     } catch (error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : "復元に失敗しました",
+        message: error instanceof Error ? error.message : "元に戻すのに失敗しました",
       });
     } finally {
       setBusyId(null);
@@ -259,7 +259,7 @@ export function TrashScreen() {
     } catch (error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : "ゴミ箱を空にできませんでした",
+        message: error instanceof Error ? error.message : "ゴミ箱を空にするのに失敗しました",
       });
     } finally {
       setBusyId(null);
