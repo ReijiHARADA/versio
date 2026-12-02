@@ -63,6 +63,8 @@ export type GoldDoc = {
     altTitles?: string[];
     authors: Array<{ name: string; affiliations: number[] }>;
     affiliations: string[];
+    /** Contact e-mails printed on the paper (corresponding author etc.). */
+    emails?: string[];
     venue: string | null;
     doi: string | null;
     /** BCP 47 (en, ja, zh, ko, de, fr ...). */
@@ -87,4 +89,5 @@ export type OutputBlock = {
   translatable?: boolean;
   cells?: string[];
 };
-export type OutputPaper = { title: string | null; authors: string[]; affiliations?: string[]; doi?: string | null };
+/** Fields the extractor does not produce yet stay undefined and are reported as unmeasured, not as errors. */
+export type OutputPaper = { title: string | null; authors: string[]; affiliations?: string[]; emails?: string[]; doi?: string | null };
