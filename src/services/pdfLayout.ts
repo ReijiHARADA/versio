@@ -2628,7 +2628,19 @@ function joinLines(lines: LayoutLine[]): string {
     if (!next) continue;
     text = joinHyphenated(text, next);
   }
-  return normalizeNativeSpacing(text);
+  return closeUpLetterSpacedCjk(normalizeNativeSpacing(text));
+}
+
+/**
+ * Letter-spaced Japanese set as one character per span (`選 択 肢 回 答 数`): three or more single CJK characters in a
+ * row close up in block text. (Two-character words with a space, a name such as `塚越 駿`, stay; line roles are
+ * decided on the spaced line text, which the masthead rules read.)
+ */
+function closeUpLetterSpacedCjk(text: string): string {
+  return text.replace(
+    /(?<![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}](?: [\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}](?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])){2,}/gu,
+    (run) => run.replace(/ /g, ""),
+  );
 }
 
 /** Checks that block text is reproducible from its native lines. */
