@@ -9,7 +9,7 @@ import http from "node:http";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "../..");
-const goldDir = path.join(root, "test-data/core-gold");
+const goldDir = process.env.GOLD_DIR ?? path.join(root, "test-data/core-gold");
 const pdfjsDir = path.join(root, "node_modules/pdfjs-dist");
 const port = Number(process.env.PORT ?? 8790);
 const SAFE_ID = /^[A-Za-z0-9._-]+$/;
