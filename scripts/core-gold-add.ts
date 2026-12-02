@@ -1,6 +1,6 @@
 /**
  * Add one paper to core gold (test-data/core-gold = private repo ReijiHARADA/versio-gold).
- *   npx vite-node --script scripts/core-gold-add.ts -- --id <id> --pdf <file|url> --field info-hci --kind conference --script en \
+ *   npx vite-node --script scripts/core-gold-add.ts -- --id <id> --pdf <file|url> --field info-hci --kind conference --writing en \
  *     --split dev --license CC-BY-4.0 --source-url <url> --lang en [--ref jats|latex --ref-file <path>]
  * Refuses licenses outside ALLOWED_LICENSES (see the repo README for the rights policy).
  */
@@ -33,7 +33,7 @@ const manifestPath = path.join(goldDir, "manifest.json");
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as { version: number; papers: Array<Record<string, unknown>> };
 const entry = {
   id,
-  stratum: { field: need("field"), kind: need("kind"), script: need("script") },
+  stratum: { field: need("field"), kind: need("kind"), script: need("writing") },
   split: need("split"),
   license,
   sourceUrl: need("source-url"),
