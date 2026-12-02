@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
-import { collectGraphicsPrimitives, collectImagePlacements, dominantNativeTextRotation, textItemGeometry, type ExtractedPage, type ExtractedTextItem } from "../../services/pdfService";
+import { collectGraphicsPrimitives, collectImagePlacements, dominantNativeTextRotation, normalizeGlyphText, textItemGeometry, type ExtractedPage, type ExtractedTextItem } from "../../services/pdfService";
 
 const require = createRequire(import.meta.url);
 const pdfjsLib = require("pdfjs-dist/legacy/build/pdf.js") as typeof import("pdfjs-dist");
@@ -49,7 +49,7 @@ export async function extractPdfPages(pdfPath: string): Promise<ExtractedPage[]>
         dominantRotation
       );
       textItems.push({
-        text: item.str,
+        text: normalizeGlyphText(item.str),
         x: geometry.x,
         y: geometry.y,
         width: geometry.width,

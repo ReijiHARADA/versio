@@ -88,6 +88,15 @@ export function dominantNativeTextRotation(items: { transform: number[] }[]): nu
 }
 
 /** Convert a PDF.js text item into the page's displayed coordinate system. */
+/**
+ * Japanese fonts often map kanji glyphs to the Kangxi Radicals / CJK Radicals Supplement blocks (`⼈⽂情報学`,
+ * `⼀部該当`) instead of the unified ideographs a reader, search and translation expect (`人文情報学`). Their
+ * compatibility decomposition is the ideograph.
+ */
+export function normalizeGlyphText(text: string): string {
+  return /[\u2E80-\u2EFF\u2F00-\u2FDF]/u.test(text) ? text.replace(/[\u2E80-\u2EFF\u2F00-\u2FDF]/gu, (c) => c.normalize("NFKC")) : text;
+}
+
 export function textItemGeometry(
   item: { transform: number[]; width: number; height: number },
   viewport: { height: number; convertToViewportPoint: (x: number, y: number) => number[] },
@@ -378,7 +387,7 @@ export async function extractPDFContent(
       );
 
       textItems.push({
-        text: item.str,
+        text: normalizeGlyphText(item.str),
         x: geometry.x,
         y: geometry.y,
         width: geometry.width,
