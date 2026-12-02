@@ -7,6 +7,7 @@ import {
 import styles from "./InfoPopover.module.css";
 import { useMotionState } from "../ui/Presence";
 import motion from "../../styles/motion.module.css";
+import { useDismiss } from "../../hooks/useDismiss";
 
 type InfoPopoverProps = {
   anchor: AnchorBox;
@@ -15,6 +16,14 @@ type InfoPopoverProps = {
   onClose: () => void;
   footer?: ReactNode;
 };
+
+/** Clicks on these open or belong to the popover, so they do not dismiss it. */
+const INFO_POPOVER_KEEP_OPEN = [
+  "[data-info-popover]",
+  "[data-citation-trigger]",
+  "[data-glossary-term]",
+  "[data-confidence-trigger]",
+];
 
 /** Lightweight fixed popover shared by citation / glossary / confidence previews. */
 export function InfoPopover({
@@ -45,28 +54,12 @@ export function InfoPopover({
     };
   }, []);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    const onPointer = (event: PointerEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("[data-info-popover]")) return;
-      if (target?.closest("[data-citation-trigger]")) return;
-      if (target?.closest("[data-glossary-term]")) return;
-      if (target?.closest("[data-confidence-trigger]")) return;
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onPointer);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onPointer);
-    };
-  }, [onClose]);
+  useDismiss({
+    enabled: true,
+    onDismiss: onClose,
+    ignoreSelectors: INFO_POPOVER_KEEP_OPEN,
+    preventEscapeDefault: true,
+  });
 
   // Follow the trigger as the reader scrolls instead of staying pinned to the viewport.
   const [shift, setShift] = useState({ x: 0, y: 0 });

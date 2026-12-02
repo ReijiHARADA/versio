@@ -14,6 +14,7 @@ import styles from "./MemoPopover.module.css";
 import { isImeComposing } from "../../../utils/ime";
 import { useMotionState } from "../../ui/Presence";
 import motion from "../../../styles/motion.module.css";
+import { useDismiss } from "../../../hooks/useDismiss";
 
 type MemoPopoverMode = "compose" | "view" | "edit" | "cross-block";
 
@@ -40,6 +41,9 @@ function formatMemoDate(iso: string | undefined): string | null {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? null : dateFormat.format(date);
 }
+
+/** Clicks on these open or belong to the popover, so they do not dismiss it. */
+const MEMO_POPOVER_KEEP_OPEN = ["[data-memo-popover]", "[data-annotation-mark]", "[data-draft-highlight]"];
 
 export function MemoPopover({
   mode,
@@ -86,28 +90,12 @@ export function MemoPopover({
     }
   }, [mode]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onCancel();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
-
-  useEffect(() => {
-    const onPointer = (event: PointerEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("[data-memo-popover]")) return;
-      if (target?.closest("[data-annotation-mark]")) return;
-      if (target?.closest("[data-draft-highlight]")) return;
-      onCancel();
-    };
-    window.addEventListener("pointerdown", onPointer);
-    return () => window.removeEventListener("pointerdown", onPointer);
-  }, [onCancel]);
+  useDismiss({
+    enabled: true,
+    onDismiss: onCancel,
+    ignoreSelectors: MEMO_POPOVER_KEEP_OPEN,
+    preventEscapeDefault: true,
+  });
 
   const paneRect = boundsRef?.current?.getBoundingClientRect();
   const bounds: PopoverBounds | undefined = paneRect
