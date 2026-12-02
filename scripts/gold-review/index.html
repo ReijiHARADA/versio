@@ -120,8 +120,8 @@
 <script src="/pdfjs/pdf.min.js"></script>
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.js";
-const COLORS = { paragraph: "#5b8def", abstract: "#00897b", heading: "#e53935", "list-item": "#3949ab", caption: "#8e24aa", footnote: "#6d4c41", reference: "#546e7a", chrome: "#9e9e9e", figure: "#fb8c00", table: "#43a047", equation: "#c0ca33", author: "#ad1457", affiliation: "#d81b60", email: "#6a1b9a", keywords: "#00acc1", title: "#000" };
-const NAMES = { paragraph: "段落", abstract: "要旨", heading: "見出し", "list-item": "箇条書き", caption: "キャプション", footnote: "脚注", reference: "参考文献", chrome: "欄外", figure: "図", table: "表", equation: "数式", author: "著者", affiliation: "所属", email: "メール", keywords: "キーワード", title: "題名" };
+const COLORS = { paragraph: "#5b8def", abstract: "#00897b", heading: "#e53935", "list-item": "#3949ab", caption: "#8e24aa", subcaption: "#ba68c8", footnote: "#6d4c41", reference: "#546e7a", chrome: "#9e9e9e", figure: "#fb8c00", table: "#43a047", equation: "#c0ca33", author: "#ad1457", affiliation: "#d81b60", email: "#6a1b9a", keywords: "#00acc1", title: "#000" };
+const NAMES = { paragraph: "段落", abstract: "要旨", heading: "見出し", "list-item": "箇条書き", caption: "キャプション", subcaption: "サブキャプション", footnote: "脚注", reference: "参考文献", chrome: "欄外", figure: "図", table: "表", equation: "数式", author: "著者", affiliation: "所属", email: "メール", keywords: "キーワード", title: "題名" };
 const KEYS = { p: "paragraph", h: "heading", a: "abstract", l: "list-item", c: "caption", f: "footnote", r: "reference", x: "chrome", g: "figure", t: "table", e: "equation", w: "author", y: "affiliation" };
 const $ = (id) => document.getElementById(id);
 let doc = null, pdf = null, pageNo = 1, sel = null, tab = "flagged", scale = 1.3, dirty = false, changes = 0;

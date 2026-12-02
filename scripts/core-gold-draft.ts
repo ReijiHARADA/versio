@@ -318,6 +318,11 @@ for (const id of ids) {
     if (el.kind !== "paragraph" || !/^(figure|fig\.|table|図|表)\s*[\d０-９]+[.:：|\s]/i.test(el.text)) continue;
     if (elements.some((f) => (f.kind === "figure" || f.kind === "table") && f.boxes[0]?.page === el.boxes[0].page)) el.kind = "caption";
   }
+  // "(a) ..." under a panel is a sub-figure caption, not the figure's caption.
+  for (const el of elements) if ((el.kind === "caption" || el.kind === "paragraph") && /^\(?[a-z]\)\s*\S/.test(el.text) && el.text.length < 160 && elements.some((f) => f.kind === "figure" && f.boxes[0]?.page === el.boxes[0]?.page)) {
+    el.kind = "subcaption";
+    delete el.flagged;
+  }
   // Captions → nearest figure/table on the same page; panels of one figure become one element.
   const captions = elements.filter((e) => e.kind === "caption");
   for (const cap of captions) {

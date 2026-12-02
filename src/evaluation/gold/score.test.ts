@@ -154,6 +154,18 @@ describe("injected errors are caught by the right check", () => {
     only(kinds(blocks, paper).kinds, "caption-in-body");
   });
 
+  it("a sub-figure caption in the body is 'caption-in-body'; inside the figure it is fine", () => {
+    const gold = makeGold();
+    const fig = gold.elements.find((e) => e.kind === "figure")!;
+    gold.elements.splice(gold.elements.indexOf(fig) + 1, 0, { id: "sub", kind: "subcaption", text: "(a) Design stage collaboration", boxes: fig.boxes, captionOf: fig.id, source: "draft" });
+    const ok = goldAsOutput(gold);
+    expect(scoreDoc(gold, ok.blocks, ok.paper).errors).toEqual([]);
+    const bad = goldAsOutput(gold);
+    const i = bad.blocks.findIndex((b) => b.type === "figure");
+    bad.blocks.splice(i + 1, 0, { id: "x", type: "paragraph", text: "(a) Design stage collaboration" });
+    only(kinds(bad.blocks, bad.paper, gold).kinds, "caption-in-body");
+  });
+
   it("a shrunken figure crop is 'figure-crop'", () => {
     const { blocks, paper } = base();
     const fig = blocks.find((b) => b.type === "figure")!;

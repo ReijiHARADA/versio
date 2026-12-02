@@ -311,15 +311,15 @@ export function scoreDoc(gold: GoldDoc, blocks: OutputBlock[], paper: OutputPape
     else if (total) err("major", "false-heading", b.text.slice(0, 60), undefined, b);
   });
 
-  // 5. Page furniture inside body text.
+  // 5. Page furniture and sub-figure captions inside body text.
   for (const el of gold.elements) {
-    if (el.kind !== "chrome") continue;
+    if (el.kind !== "chrome" && el.kind !== "subcaption") continue;
     const g = tokenize(normalize(el.text));
-    if (g.filter(isWordToken).length < 3) continue;
+    if (g.filter(isWordToken).length < (el.kind === "chrome" ? 3 : 2)) continue;
     const loc = locate(stream, g, 0);
     if (!loc || loc.coverage < 0.8) continue;
     const b = blocks[stream.block[loc.start]];
-    if (b.type === "paragraph" || b.type === "heading") err("major", "chrome-in-body", el.text.slice(0, 60), el, b);
+    if (b.type === "paragraph" || b.type === "heading") err("major", el.kind === "chrome" ? "chrome-in-body" : "caption-in-body", el.text.slice(0, 60), el, b);
   }
 
   // 6. Figures, tables, equations by position.
