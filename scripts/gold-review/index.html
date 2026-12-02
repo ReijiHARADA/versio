@@ -88,6 +88,7 @@
       <button data-act="edit">文字を直す</button>
       <button data-act="merge">次と結合</button>
       <button data-act="box">枠を描き直す</button>
+      <button data-act="addbox">枠を足す</button>
       <button data-act="new">枠を描いて追加</button>
       <button data-act="up">↑</button><button data-act="down">↓</button>
       <button data-act="del">削除</button>
@@ -102,7 +103,7 @@
     </div>
     <div id="help"><b>使い方</b>: 右の一覧で要素を選ぶ → 左のページで枠と文字を見比べる → 正しければ「✓ 正しい」、違えば下のボタンで直す。全部見たら右上の「確認を終える」。キーボードでも操作できます:<br>
       <kbd>Enter</kbd> 確認済み（次の要確認へ） <kbd>J</kbd>/<kbd>K</kbd> 次/前 <kbd>I</kbd> 文字を直す <kbd>M</kbd> 次と結合 <kbd>Delete</kbd> 削除
-      <kbd>⌥↑</kbd>/<kbd>⌥↓</kbd> 順番を移動 <kbd>B</kbd> 枠を描き直す（ドラッグ） <kbd>N</kbd> 枠を描いて新しい要素（中の文字を自動で入れる）<br>
+      <kbd>⌥↑</kbd>/<kbd>⌥↓</kbd> 順番を移動 <kbd>B</kbd> 枠を描き直す（ドラッグ） <kbd>+</kbd> 枠を足す（段・ページをまたぐ段落の続き、図のもう一つのパネル） <kbd>N</kbd> 枠を描いて新しい要素（中の文字を自動で入れる）<br>
       種類: <kbd>P</kbd> 段落 <kbd>H</kbd> 見出し(<kbd>1</kbd>-<kbd>4</kbd> 階層) <kbd>A</kbd> 要旨 <kbd>L</kbd> 箇条書き <kbd>C</kbd> キャプション <kbd>F</kbd> 脚注 <kbd>R</kbd> 参考文献 <kbd>X</kbd> 欄外 <kbd>G</kbd> 図 <kbd>T</kbd> 表 <kbd>E</kbd> 数式 <kbd>W</kbd> 著者 <kbd>Y</kbd> 所属
     </div>
   </aside>
@@ -266,6 +267,7 @@ addEventListener("keydown", (ev) => {
   else if (ev.key === "Delete" || ev.key === "Backspace") { const i = doc.elements.indexOf(e); doc.elements.splice(i, 1); touch(); select(doc.elements[Math.min(i, doc.elements.length - 1)]?.id, false); }
   else if (k === "m") { const i = doc.elements.indexOf(e); const nx = doc.elements[i + 1]; if (!nx) return; const cjk = /[　-ヿ一-鿿]/; e.text = !e.text ? nx.text : !nx.text ? e.text : /\p{Ll}-$/u.test(e.text) ? `${e.text}\n${nx.text}` : cjk.test(e.text.slice(-1)) && cjk.test(nx.text[0]) ? e.text + nx.text : `${e.text} ${nx.text}`; e.boxes.push(...nx.boxes); doc.elements.splice(i + 1, 1); touch(); }
   else if (k === "i") { ev.preventDefault(); openEditor(); }
+  else if (k === "+" || k === "=") { drawMode = "add"; toast("足す枠をドラッグで描いてください（今の枠は残り、枠の中の文字が後ろに続きます）"); }
   else if (k === "b") { drawMode = "box"; toast("枠をドラッグで描いてください（このページの枠を置き換えます）"); }
   else if (k === "n") { drawMode = "new"; toast("新しい要素の枠をドラッグで描いてください"); }
   else if (/^[1-4]$/.test(k) && e.kind === "heading") { e.level = Number(k); touch(); }
@@ -275,7 +277,7 @@ addEventListener("keydown", (ev) => {
 });
 
 // buttons = the same actions as the keys
-const ACT_KEY = { ok: "Enter", edit: "i", merge: "m", box: "b", new: "n", del: "Delete" };
+const ACT_KEY = { ok: "Enter", edit: "i", merge: "m", box: "b", addbox: "+", new: "n", del: "Delete" };
 document.querySelectorAll("#actions button").forEach((b) => (b.onclick = () => {
   const a = b.dataset.act;
   if (a === "up" || a === "down") return dispatchEvent(new KeyboardEvent("keydown", { key: a === "up" ? "ArrowUp" : "ArrowDown", altKey: true }));
@@ -304,6 +306,14 @@ addEventListener("mouseup", (ev) => {
   if (drawMode === "box") {
     const e = elById(sel); e.boxes = e.boxes.filter((b) => b.page !== pageNo).concat([{ page: pageNo, bbox }]).sort((a, b) => a.page - b.page);
     if (!e.text && text && !["figure", "table", "equation"].includes(e.kind)) e.text = text;
+  } else if (drawMode === "add") {
+    // Boxes keep the order they were drawn in: that is the reading order of the parts.
+    const e = elById(sel); e.boxes.push({ page: pageNo, bbox });
+    if (text && !["figure", "table", "equation"].includes(e.kind)) {
+      const cjk = /[\u3000-\u30ff\u4e00-\u9fff々ー]/;
+      e.text = !e.text ? text : /\p{Ll}-$/u.test(e.text) ? `${e.text}\n${text}` : cjk.test(e.text.slice(-1)) && cjk.test(text[0]) ? e.text + text : `${e.text} ${text}`;
+    }
+    toast("枠を足しました。文字が二重になっていたら「文字を直す」で消してください");
   } else {
     const e = elById(sel); const at = e ? doc.elements.indexOf(e) + 1 : doc.elements.length;
     const fresh = { id: newId(), kind: "paragraph", text, boxes: [{ page: pageNo, bbox }], source: "draft" };
