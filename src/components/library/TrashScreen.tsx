@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import {
   FolderIcon as Folder,
   FileTextIcon as FileText,
+  NotebookMinimalisticIcon as Notebook,
   TrashBinMinimalisticIcon as Trash2,
 } from "@solar-icons/react/linear";
 import {
@@ -14,6 +15,9 @@ import {
   restoreWorkspaceFolderFromTrash,
   type TrashItem,
 } from "../../services/trashService";
+import { permanentlyDeleteTrashedNote } from "../../services/notes/noteTrash";
+import { NOTION_PROVIDER_ID } from "../../services/notes/notion/notionProvider";
+import { useNoteStore } from "../../stores/noteStore";
 import {
   formatTrashRemainingLabel,
   getTrashRetentionDays,
@@ -39,7 +43,7 @@ function HoldToEmptyButton({
 }: {
   disabled: boolean;
   onComplete: () => void;
-  /** Match the measured 元に戻す + 削除 action pair. */
+  /** Match the measured 元に戻す + 完全に削除 action pair. */
   widthPx: number | null;
 }) {
   const [progress, setProgress] = useState(0);
@@ -180,6 +184,8 @@ export function TrashScreen() {
       if (item.kind === "paper") {
         const restored = await restorePaperFromTrash(item.id);
         addPaper(restored);
+      } else if (item.kind === "note") {
+        await useNoteStore.getState().restoreNote(item.id);
       } else {
         const restored = await restoreWorkspaceFolderFromTrash(item.id);
         for (const node of restored) upsertWorkspaceNode(node);
@@ -204,6 +210,8 @@ export function TrashScreen() {
         removePaper(item.id);
         removePaperData(item.id);
         removeMembershipsForPaper(item.id);
+      } else if (item.kind === "note") {
+        await permanentlyDeleteTrashedNote(item.id);
       } else {
         const removed = await permanentlyDeleteWorkspaceFolder(item.id);
         removeWorkspaceNodesLocal(removed);
@@ -229,7 +237,11 @@ export function TrashScreen() {
     let cancelled = false;
     showToast({
       kind: "info",
-      message: `「${item.name}」を完全に削除しました`,
+      // Notion empties its own trash; Versio can only stop listing the page.
+      message:
+        item.kind === "note" && item.providerId === NOTION_PROVIDER_ID
+          ? `「${item.name}」をゴミ箱から外しました（Notion のゴミ箱に残ります）`
+          : `「${item.name}」を完全に削除しました`,
       actionLabel: "元に戻す",
       onAction: () => {
         cancelled = true;
@@ -254,7 +266,13 @@ export function TrashScreen() {
       await refresh();
       showToast({
         kind: "info",
-        message: `ゴミ箱を空にしました（論文 ${result.papers}・フォルダ ${result.folders}）`,
+        message: `ゴミ箱を空にしました（${[
+          result.papers ? `論文 ${result.papers}` : "",
+          result.folders ? `フォルダ ${result.folders}` : "",
+          result.notes ? `ノート ${result.notes}` : "",
+        ]
+          .filter(Boolean)
+          .join("・")}）`,
       });
     } catch (error) {
       showToast({
@@ -283,7 +301,7 @@ export function TrashScreen() {
               元に戻す
             </button>
             <button type="button" className={trashStyles.dangerButton} tabIndex={-1}>
-              削除
+              完全に削除
             </button>
           </div>
           <HoldToEmptyButton
@@ -315,12 +333,18 @@ export function TrashScreen() {
             {items.map((item) => (
               <li key={`${item.kind}-${item.id}`} className={trashStyles.row}>
                 <div className={trashStyles.icon}>
-                  {item.kind === "paper" ? <FileText size={18} /> : <Folder size={18} />}
+                  {item.kind === "paper" ? (
+                    <FileText size={18} />
+                  ) : item.kind === "note" ? (
+                    <Notebook size={18} />
+                  ) : (
+                    <Folder size={18} />
+                  )}
                 </div>
                 <div className={trashStyles.meta}>
                   <p className={trashStyles.name}>{item.name}</p>
                   <p className={trashStyles.detail}>
-                    {item.kind === "paper" ? "論文" : "フォルダ"}
+                    {item.kind === "paper" ? "論文" : item.kind === "note" ? `ノート（${item.storeLabel}）` : "フォルダ"}
                     {" · "}
                     {new Date(item.trashedAt).toLocaleString()}
                     {" · "}
@@ -345,7 +369,7 @@ export function TrashScreen() {
                     disabled={Boolean(busyId)}
                     onClick={() => handlePermanent(item)}
                   >
-                    削除
+                    完全に削除
                   </button>
                 </div>
               </li>

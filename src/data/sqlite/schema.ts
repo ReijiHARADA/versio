@@ -55,6 +55,17 @@ CREATE TABLE IF NOT EXISTS tag_colors (
   color TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS trashed_notes (
+  id TEXT PRIMARY KEY,
+  note_id TEXT NOT NULL,
+  provider_id TEXT NOT NULL,
+  store_label TEXT NOT NULL,
+  title TEXT NOT NULL,
+  original_ref TEXT NOT NULL,
+  trash_ref TEXT NOT NULL,
+  trashed_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS workspace_papers (
   node_id TEXT NOT NULL,
   paper_id TEXT NOT NULL,

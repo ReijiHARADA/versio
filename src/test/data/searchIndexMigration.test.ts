@@ -18,7 +18,7 @@ describe("schema v9 → v10", () => {
       INSERT INTO meta (key, value) VALUES ('schema_version', '9');
       INSERT INTO papers_fts VALUES ('p1', 'インターフェース Design', 'Ｓｍｉｔｈ', 'UI/UX', NULL, '');
     `);
-    expect(applySqliteSchemaMigrations(raw)).toBe(13);
+    expect(applySqliteSchemaMigrations(raw)).toBe(14);
     expect(raw.exec("SELECT title, authors, original, translation, annotation FROM papers_fts")[0].values).toEqual([
       [" インタフェス design ", " smith ", " ui ux ", "", ""],
     ]);
@@ -39,7 +39,7 @@ describe("schema v10 → v11", () => {
       CREATE TABLE papers (id TEXT PRIMARY KEY);
       INSERT INTO meta (key, value) VALUES ('schema_version', '10');
     `);
-    expect(applySqliteSchemaMigrations(raw)).toBe(13);
+    expect(applySqliteSchemaMigrations(raw)).toBe(14);
     expect(raw.exec("SELECT value FROM meta WHERE key = 'library_terms_backfill'")[0].values).toEqual([["pending"]]);
     expect(raw.exec("SELECT COUNT(*) FROM library_terms")[0].values).toEqual([[0]]);
     raw.close();
@@ -61,7 +61,7 @@ describe("schema v11 → v12", () => {
       INSERT INTO meta (key, value) VALUES ('schema_version', '11');
       INSERT INTO papers_fts VALUES ('p1', '', '', '', ' 蚊が飛ぶ ', '');
     `);
-    expect(applySqliteSchemaMigrations(raw)).toBe(13);
+    expect(applySqliteSchemaMigrations(raw)).toBe(14);
     expect(raw.exec("SELECT words FROM paper_words")[0].values).toEqual([[" 蚊 が "]]);
     raw.close();
   });
@@ -81,7 +81,7 @@ describe("schema v12 → v13", () => {
       INSERT INTO meta (key, value) VALUES ('schema_version', '12');
       INSERT INTO workspace_nodes VALUES ('n1', 'Folder');
     `);
-    expect(applySqliteSchemaMigrations(raw)).toBe(13);
+    expect(applySqliteSchemaMigrations(raw)).toBe(14);
     raw.run("UPDATE workspace_nodes SET color = 'red'");
     raw.run("INSERT INTO tag_colors VALUES ('HCI', 'blue')");
     raw.run("INSERT INTO tag_colors VALUES ('hci', 'green') ON CONFLICT(tag) DO UPDATE SET color = excluded.color");

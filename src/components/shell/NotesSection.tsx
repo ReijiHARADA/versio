@@ -101,9 +101,21 @@ export function NotesSection({ panePath }: { panePath: string }) {
     try {
       await flushOpenNotes();
       const routed = tabForPath(location.pathname) === noteTab(note.id);
-      await useNoteStore.getState().removeNote(note.id);
+      const trashId = await useNoteStore.getState().removeNote(note.id);
       if (routed) navigate("/");
-      showToast({ kind: "info", message: `「${note.title}」をゴミ箱に移動しました` });
+      showToast({
+        kind: "info",
+        message: `「${note.title}」をゴミ箱に移動しました`,
+        actionLabel: "元に戻す",
+        onAction: () => {
+          void useNoteStore
+            .getState()
+            .restoreNote(trashId)
+            .catch((error: unknown) =>
+              showToast({ kind: "error", message: error instanceof Error ? error.message : "元に戻すのに失敗しました" })
+            );
+        },
+      });
     } catch (error) {
       showToast({ kind: "error", message: error instanceof Error ? error.message : "ゴミ箱への移動に失敗しました" });
     }

@@ -401,6 +401,20 @@ function migrateV12ToV13(db: Database): void {
   )`);
 }
 
+/** Notes moved to their store's trash, so the Versio trash screen can list and restore them. */
+function migrateV13ToV14(db: Database): void {
+  db.run(`CREATE TABLE IF NOT EXISTS trashed_notes (
+  id TEXT PRIMARY KEY,
+  note_id TEXT NOT NULL,
+  provider_id TEXT NOT NULL,
+  store_label TEXT NOT NULL,
+  title TEXT NOT NULL,
+  original_ref TEXT NOT NULL,
+  trash_ref TEXT NOT NULL,
+  trashed_at TEXT NOT NULL
+)`);
+}
+
 const MIGRATIONS: SchemaMigration[] = [
   { from: 1, to: 2, run: migrateV1ToV2 },
   { from: 2, to: 3, run: migrateV2ToV3 },
@@ -414,6 +428,7 @@ const MIGRATIONS: SchemaMigration[] = [
   { from: 10, to: 11, run: migrateV10ToV11 },
   { from: 11, to: 12, run: migrateV11ToV12 },
   { from: 12, to: 13, run: migrateV12ToV13 },
+  { from: 13, to: 14, run: migrateV13ToV14 },
 ];
 
 export function applySqliteSchemaMigrations(db: Database): number {

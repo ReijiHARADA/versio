@@ -175,8 +175,12 @@ export function createNotionNoteProvider(
       ? async (_ref, fileName, bytes) => NOTION_UPLOAD_SCHEME + (await options.uploadImage!(fileName, bytes))
       : undefined,
     async remove(ref) {
-      // Notion keeps archived pages in its trash for 30 days.
+      // Notion keeps archived pages in its trash for 30 days, then deletes them itself (no purge here).
       await call(api, "PATCH", `/v1/pages/${ref}`, { archived: true });
+      return ref;
+    },
+    async restore(trashRef) {
+      return summary(await call<NotionPage>(api, "PATCH", `/v1/pages/${trashRef}`, { archived: false }));
     },
     async rename(ref, title) {
       const page = await call<NotionPage>(api, "GET", `/v1/pages/${ref}`);

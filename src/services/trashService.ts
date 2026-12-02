@@ -16,6 +16,12 @@ import {
   trashWorkspaceSubtree,
 } from "../data/repositories/workspaceRepository";
 import { deletePaperEverywhere } from "./paperDelete";
+import {
+  emptyNoteTrash,
+  listTrashedNoteRows,
+  purgeTrashedNotesBefore,
+  renewTrashedNotesBefore,
+} from "./notes/noteTrash";
 import { translationManager } from "./translation";
 import {
   getTrashRetentionDays,
@@ -40,7 +46,19 @@ export type TrashFolderItem = {
   childFolderCount: number;
 };
 
-export type TrashItem = TrashPaperItem | TrashFolderItem;
+/** A note in its store's trash; `id` is the trash entry id (see `notes/noteTrash.ts`). */
+export type TrashNoteItem = {
+  kind: "note";
+  id: string;
+  name: string;
+  trashedAt: string;
+  storeLabel: string;
+  providerId: string;
+};
+
+export type TrashItem = TrashPaperItem | TrashFolderItem | TrashNoteItem;
+
+export type TrashCounts = { papers: number; folders: number; notes: number };
 
 function paperDisplayName(paper: Paper): string {
   return (
@@ -131,16 +149,22 @@ export async function listTrashItems(): Promise<TrashItem[]> {
     };
   });
 
-  return [...papers, ...folders].sort((a, b) => b.trashedAt.localeCompare(a.trashedAt));
+  const notes = (await listTrashedNoteRows()).map((row): TrashNoteItem => ({
+    kind: "note",
+    id: row.id,
+    name: row.title,
+    trashedAt: row.trashedAt,
+    storeLabel: row.storeLabel,
+    providerId: row.providerId,
+  }));
+
+  return [...papers, ...folders, ...notes].sort((a, b) => b.trashedAt.localeCompare(a.trashedAt));
 }
 
-export async function purgeExpiredTrash(now = new Date()): Promise<{
-  papers: number;
-  folders: number;
-}> {
+export async function purgeExpiredTrash(now = new Date()): Promise<TrashCounts> {
   const retentionDays = await getTrashRetentionDays();
   if (!isTrashAutoDeleteEnabled(retentionDays)) {
-    return { papers: 0, folders: 0 };
+    return { papers: 0, folders: 0, notes: 0 };
   }
   const cutoff = trashExpiryCutoffIso(retentionDays, now);
   const { db } = await getStorage();
@@ -155,7 +179,8 @@ export async function purgeExpiredTrash(now = new Date()): Promise<{
     permanentlyDeleteWorkspaceSubtree(db, rootId);
   }
 
-  return { papers: expiredPapers.length, folders: expiredRoots.length };
+  const notes = await purgeTrashedNotesBefore(cutoff);
+  return { papers: expiredPapers.length, folders: expiredRoots.length, notes };
 }
 
 /**
@@ -165,9 +190,9 @@ export async function purgeExpiredTrash(now = new Date()): Promise<{
 export async function renewTrashItemsPastCutoff(
   retentionDays: number,
   now = new Date()
-): Promise<{ papers: number; folders: number }> {
+): Promise<TrashCounts> {
   if (!isTrashAutoDeleteEnabled(retentionDays)) {
-    return { papers: 0, folders: 0 };
+    return { papers: 0, folders: 0, notes: 0 };
   }
   const cutoff = trashExpiryCutoffIso(retentionDays, now);
   const renewedAt = now.toISOString();
@@ -183,10 +208,11 @@ export async function renewTrashItemsPastCutoff(
     renewWorkspaceTrashRootTimestamps(db, rootId, renewedAt);
   }
 
-  return { papers: expiredPapers.length, folders: expiredRoots.length };
+  const notes = await renewTrashedNotesBefore(cutoff, renewedAt);
+  return { papers: expiredPapers.length, folders: expiredRoots.length, notes };
 }
 
-export async function emptyTrash(): Promise<{ papers: number; folders: number }> {
+export async function emptyTrash(): Promise<TrashCounts> {
   const { db } = await getStorage();
   const papers = getTrashedPaperIndexes(db);
   for (const paper of papers) {
@@ -199,5 +225,6 @@ export async function emptyTrash(): Promise<{ papers: number; folders: number }>
   for (const root of roots) {
     permanentlyDeleteWorkspaceSubtree(db, root.id);
   }
-  return { papers: papers.length, folders: roots.length };
+  const notes = await emptyNoteTrash();
+  return { papers: papers.length, folders: roots.length, notes };
 }

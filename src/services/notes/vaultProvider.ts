@@ -57,7 +57,14 @@ export function createVaultNoteProvider(vault: NoteVault, invoke: Invoke): NoteP
       const data = await invoke<ArrayBuffer>("note_vault_read_image", { vaultId: vault.id, notePath: path, src: srcToPath(src) });
       return new Uint8Array(data);
     },
-    remove: (path) => invoke("note_vault_trash", args(path)),
+    remove: (path) => invoke<string>("note_vault_trash", args(path)),
+    async restore(trashed, path) {
+      const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
+      const target = (await exists(path)) ? await freeNoteRef(exists, dir, titleFromRef(path)) : path;
+      await invoke("note_vault_untrash", { vaultId: vault.id, trashed, path: target });
+      return summary(target);
+    },
+    purge: (trashed) => invoke("note_vault_purge_trashed", { trashed }),
     async rename(path, title) {
       const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
       if (dir + fileNameForTitle(title) === path) return summary(path);
