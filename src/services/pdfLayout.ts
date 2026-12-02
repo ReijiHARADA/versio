@@ -96,6 +96,8 @@ export type LayoutBlock = {
   adjacentBandContinuation?: boolean;
   /** A bare caption identifier was rejoined with a detached native title. */
   detachedCaptionTitleRepaired?: boolean;
+  /** A Japanese section title set in body type on its own line (`promoteCjkTitleLines`). */
+  cjkTitleLine?: boolean;
   /** Small-font text on a table-only page (markTablePageText); never demoted back to prose. */
   tablePageText?: boolean;
 };
@@ -3322,6 +3324,14 @@ function roleForLine(
   return "paragraph";
 }
 
+/** A short Japanese line that reads as a title, not a line of prose cut short beside a float: no comma, full stop or
+ * opening bracket inside, and no particle at its end. */
+function cjkTitleLike(text: string): boolean {
+  const t = text.trim();
+  return cjkCount(t) >= 4 && t.length <= 32 && !/[、，。．「『（(]/.test(t) && !/[。．.!?！？」』）)：:、，,]$/.test(t) &&
+    !/[にをはがでとのへもやてし]$/.test(t);
+}
+
 function canMerge(prev: LayoutLine, next: LayoutLine, baseFont: number): boolean {
   if (prev.page !== next.page) return false;
   if (prev.column !== next.column) return false;
@@ -3330,6 +3340,12 @@ function canMerge(prev: LayoutLine, next: LayoutLine, baseFont: number): boolean
     ((prev.width < 160 && next.width > 180) || (next.width < 160 && prev.width > 180));
   if (separatedMarginAndBody) return false;
   if (prev.items.some((a) => next.items.some((b) => rotatedTextOverlaps(a, b)))) return false;
+  // A short Japanese line that ends no sentence, above a full line at the same left edge, is a run-in title
+  // (`導入 : なぜキャラクターが重要なのか` / `日本で生活していると…`): Japanese prose only leaves a line short at a
+  // paragraph's end, after `。`.
+  const prevPlain = prev.text.trim();
+  if (cjkTitleLike(prevPlain) && cjkCount(next.text) >= 8 && prev.width < next.width * 0.6 &&
+    Math.abs(prev.x - next.x) <= baseFont * 0.5) return false;
   const baselineGap = next.y - prev.y;
   if (baselineGap > baseFont * 1.55) {
     // Some theses and reports use generous leading (roughly 2--2.4 times the
@@ -3920,7 +3936,27 @@ function groupLinesIntoBlocks(
   // parallel table band.
   const postSplitMerged = mergeColumnContinuations(split);
   const ordered = repairInterleavedContinuationOrder(repairPageBoundaryContinuations(repairDetachedMarginContinuations(postSplitMerged)));
-  return trimInterleavedHyphenFragments(trimOrphanTailBeforeChrome(joinFullLineBreaks(demoteProseTableCaptions(absorbTableTailRows(rejoinCaptionTails(ordered))))));
+  return trimInterleavedHyphenFragments(trimOrphanTailBeforeChrome(joinFullLineBreaks(promoteCjkTitleLines(demoteProseTableCaptions(absorbTableTailRows(rejoinCaptionTails(ordered)))))));
+}
+
+/**
+ * A Japanese section title set in body type on a line of its own (`導入 : なぜキャラクターが重要なのか`,
+ * `平面と遊ぶ主体`) above its paragraph: one short line that ends no sentence, the paragraph starting right below at the
+ * same left edge.
+ */
+function promoteCjkTitleLines(blocks: LayoutBlock[]): LayoutBlock[] {
+  return blocks.map((block, i) => {
+    const next = blocks[i + 1];
+    if (block.role !== "paragraph" || block.lines.length !== 1 || !next || next.role !== "paragraph") return block;
+    const line = block.lines[0];
+    const first = next.lines[0];
+    const text = block.text.trim();
+    if (!first || first.page !== line.page || first.column !== line.column || !cjkTitleLike(text) ||
+      /^[\d(（•・※*]/.test(text)) return block;
+    if (Math.abs(first.x - line.x) > line.fontSize * 0.5 || first.y - line.y > line.fontSize * 2.4 || first.y <= line.y ||
+      Math.abs(first.fontSize - line.fontSize) > 0.6 || cjkCount(next.text) < 20 || line.width > first.width * 0.6) return block;
+    return { ...block, role: "heading", cjkTitleLine: true };
+  });
 }
 
 /**

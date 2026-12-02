@@ -1503,7 +1503,7 @@ export function generateGenericCandidates(pages: ExtractedPage[]): GenericExtrac
     const confidence = Math.min(0.95, (base + scored.score) / 2);
     const boxes = block.lines.map((line) => line.bbox);
     const layoutRole = layoutRoleToCanonical(block.role);
-    const denseCjkBody = layoutRole === "heading" && /[\u3400-\u9fff]/u.test(block.text) &&
+    const denseCjkBody = layoutRole === "heading" && !block.cjkTitleLine && /[\u3400-\u9fff]/u.test(block.text) &&
       (block.text.trim().length > 18 || /[，。；：]/u.test(block.text));
     const numericRow = layoutRole === "heading" && /^[\d\s.,+\-–—=()]+$/.test(block.text.trim());
     const mathRow = layoutRole === "heading" && /[∥∑∫√∞≈≠≤≥±∂∇×÷]/u.test(block.text);
