@@ -4315,7 +4315,10 @@ function projectHeadingNode(context: BodyNodeContext, state: BodyProjectionState
     if (node.role === "heading") {
       const text = node.text ?? "";
       if (looksLikeConferenceRunningHeader(text)) return true;
-      if (state.currentKind === "references" && !isReferencesHeading(text)) {
+      // (An appendix heading after the reference list, `A.1 Screening Survey`, `Appendix B`, opens a new section.)
+      const appendixHeading = /^(?:Appendix|APPENDIX|Appendices|APPENDICES)\b|^[A-H](?:\.\d{1,2}){0,3}\.?\s+[A-Z][A-Za-z]/.test(text.trim()) &&
+        text.trim().length <= 70 && !/[.!?]$/.test(text.trim());
+      if (state.currentKind === "references" && !isReferencesHeading(text) && !appendixHeading) {
         context.pushBlock(node, layout, {
           sectionId: state.currentSectionId,
           type: "reference",
