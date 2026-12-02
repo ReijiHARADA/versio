@@ -48,8 +48,12 @@ export interface NoteProvider {
   saveImage?(ref: string, fileName: string, bytes: Uint8Array): Promise<string>;
   /** Bytes behind an image `src` in the note, for stores whose images the webview cannot load directly. */
   readImage?(ref: string, src: string): Promise<Uint8Array | null>;
-  /** Moves the note to its store's trash (recoverable there). */
-  remove?(ref: string): Promise<void>;
+  /** Moves the note to its store's trash and returns where it went (the `trashRef` for `restore` / `purge`). */
+  remove?(ref: string): Promise<string>;
+  /** Moves a trashed note back to `ref`, or to a free name beside it when `ref` is taken. */
+  restore?(trashRef: string, ref: string): Promise<NoteSummary>;
+  /** Deletes a trashed note for good. Absent for stores that empty their own trash (Notion). */
+  purge?(trashRef: string): Promise<void>;
 }
 
 /** Link to another note (`versio://note/<noteId>`), used for Notion child pages shown inside their parent. */

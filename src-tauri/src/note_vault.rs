@@ -386,7 +386,7 @@ pub fn note_vault_exists(app: AppHandle, vault_id: String, path: String) -> Resu
 
 /// Moves a note to the macOS Trash (recoverable in Finder). Other platforms delete it.
 #[tauri::command]
-pub fn note_vault_trash(app: AppHandle, vault_id: String, path: String) -> Result<(), String> {
+pub fn note_vault_trash(app: AppHandle, vault_id: String, path: String) -> Result<String, String> {
     let root = vault_root(&app, &vault_id)?;
     let target = resolve(&root, &path)?;
     if !target.is_file() {
@@ -396,13 +396,84 @@ pub fn note_vault_trash(app: AppHandle, vault_id: String, path: String) -> Resul
     {
         use objc2_foundation::{NSFileManager, NSString, NSURL};
         let url = NSURL::fileURLWithPath(&NSString::from_str(&target.to_string_lossy()));
+        let mut resulting: Option<objc2::rc::Retained<NSURL>> = None;
         NSFileManager::defaultManager()
-            .trashItemAtURL_resultingItemURL_error(&url, None)
-            .map_err(|e| e.localizedDescription().to_string())
+            .trashItemAtURL_resultingItemURL_error(&url, Some(&mut resulting))
+            .map_err(|e| e.localizedDescription().to_string())?;
+        // Where Finder put it, so the Versio trash screen can move it back.
+        resulting
+            .and_then(|url| url.path())
+            .map(|path| path.to_string())
+            .ok_or_else(|| "ゴミ箱の場所が分かりません".into())
     }
     #[cfg(not(target_os = "macos"))]
     {
-        fs::remove_file(target).map_err(|e| e.to_string())
+        fs::remove_file(target).map_err(|e| e.to_string())?;
+        Ok(String::new())
+    }
+}
+
+/// A note file inside the user's Trash (`~/.Trash`, or `/Volumes/<v>/.Trashes/<uid>`), as `note_vault_trash` returned it.
+/// Restore and purge accept nothing else, so they never touch arbitrary files.
+fn trashed_note(trashed: &str) -> Result<PathBuf, String> {
+    let path = PathBuf::from(trashed);
+    let plain = path.is_absolute()
+        && path
+            .components()
+            .all(|c| matches!(c, Component::RootDir | Component::Normal(_)));
+    let is_md = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("md"));
+    if !plain || !is_md {
+        return Err("無効なノートです".into());
+    }
+    let home_trash = std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".Trash"));
+    let in_home_trash = home_trash.is_some_and(|trash| path.parent() == Some(trash.as_path()));
+    let in_volume_trash = path.starts_with("/Volumes")
+        && path
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::file_name)
+            .is_some_and(|n| n == ".Trashes");
+    if !in_home_trash && !in_volume_trash {
+        return Err("無効なノートです".into());
+    }
+    Ok(path)
+}
+
+#[tauri::command]
+pub fn note_vault_untrash(
+    app: AppHandle,
+    vault_id: String,
+    trashed: String,
+    path: String,
+) -> Result<(), String> {
+    let source = trashed_note(&trashed)?;
+    if !source.is_file() {
+        return Err("ゴミ箱にノートが見つかりません".into());
+    }
+    let root = vault_root(&app, &vault_id)?;
+    let dest = resolve(&root, &path)?;
+    if dest.exists() {
+        return Err("同じ名前のノートがあります".into());
+    }
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    if fs::rename(&source, &dest).is_err() {
+        // The Trash may sit on another volume than the vault.
+        fs::copy(&source, &dest).map_err(|e| e.to_string())?;
+        fs::remove_file(&source).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn note_vault_purge_trashed(trashed: String) -> Result<(), String> {
+    let path = trashed_note(&trashed)?;
+    match fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
     }
 }
 
@@ -628,6 +699,17 @@ mod tests {
         ] {
             assert!(safe_relative(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn trashed_note_only_accepts_trash_files() {
+        let home = std::env::var("HOME").unwrap();
+        assert!(trashed_note(&format!("{home}/.Trash/メモ.md")).is_ok());
+        assert!(trashed_note("/Volumes/Data/.Trashes/501/メモ.md").is_ok());
+        assert!(trashed_note(&format!("{home}/.Trash/../Documents/メモ.md")).is_err());
+        assert!(trashed_note(&format!("{home}/Documents/メモ.md")).is_err());
+        assert!(trashed_note(&format!("{home}/.Trash/sub/メモ.md")).is_err());
+        assert!(trashed_note(&format!("{home}/.Trash/app.sh")).is_err());
     }
 
     #[test]

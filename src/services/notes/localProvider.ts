@@ -6,6 +6,14 @@ import type { NoteProvider, NoteSummary } from "./types";
 export const LOCAL_PROVIDER_ID = "local";
 const DIR = "notes/";
 const EXT = ".md";
+const TRASH = ".trash/";
+
+function trashPath(trashRef: string): string {
+  if (!trashRef.startsWith(TRASH) || trashRef.includes("..") || trashRef.slice(TRASH.length).includes("/")) {
+    throw new Error("無効なノートです");
+  }
+  return DIR + trashRef;
+}
 
 export async function noteRevision(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -109,7 +117,23 @@ export function createLocalNoteProvider(getFs: () => Promise<FileSystem>): NoteP
       const fs = await getFs();
       const name = ref.slice(ref.lastIndexOf("/") + 1);
       // A hidden folder the list skips; nothing is deleted outright.
-      await fs.rename(path(ref), `${DIR}.trash/${Date.now()}-${name}`);
+      const trashRef = `${TRASH}${Date.now()}-${name}`;
+      await fs.rename(path(ref), DIR + trashRef);
+      return trashRef;
+    },
+    async restore(trashRef, ref) {
+      const fs = await getFs();
+      const from = trashPath(trashRef);
+      if (!(await fs.exists(from))) throw new Error("ゴミ箱にノートが見つかりません");
+      const dir = ref.includes("/") ? ref.slice(0, ref.lastIndexOf("/") + 1) : "";
+      const target = (await fs.exists(path(ref))) ? await freeRef(fs, dir, titleFromRef(ref)) : ref;
+      await fs.rename(from, path(target));
+      return summary(target);
+    },
+    async purge(trashRef) {
+      const fs = await getFs();
+      const file = trashPath(trashRef);
+      if (await fs.exists(file)) await fs.remove(file);
     },
     async rename(ref, title) {
       const fs = await getFs();
