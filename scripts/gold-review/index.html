@@ -394,9 +394,9 @@ $("prevPage").onclick = () => { pageNo--; renderPage(); };
 $("nextPage").onclick = () => { pageNo++; renderPage(); };
 $("docSel").onchange = () => openDoc($("docSel").value);
 $("saveBtn").onclick = () => save();
-$("showBoxes").onchange = () => $("overlay").classList.toggle("noboxes", !$("showBoxes").checked);
+$("showBoxes").onchange = () => { $("overlay").classList.toggle("noboxes", !$("showBoxes").checked); $("showBoxes").blur(); };
 addEventListener("keydown", (ev) => { if (ev.key.toLowerCase() === "v" && !(ev.target instanceof HTMLTextAreaElement || ev.target instanceof HTMLInputElement)) { $("showBoxes").checked = !$("showBoxes").checked; $("showBoxes").onchange(); } });
-$("showLabels").onchange = () => $("overlay").classList.toggle("nolabels", !$("showLabels").checked);
+$("showLabels").onchange = () => { $("overlay").classList.toggle("nolabels", !$("showLabels").checked); $("showLabels").blur(); };
 $("resetBtn").onclick = async () => {
   if (!confirm("この論文の確認をすべて消して、最初の下書きに戻しますか？（直前の状態は gold.json.bak に残ります）")) return;
   dirty = false;
