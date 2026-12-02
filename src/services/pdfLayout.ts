@@ -2341,7 +2341,9 @@ function isHeadingLine(line: LayoutLine, baseFont: number): boolean {
   }
   const letters = text.replace(/[^A-Za-z]/g, "");
   const upper = text.replace(/[^A-Z]/g, "");
-  if (letters.length >= 6 && upper.length / letters.length > 0.72) return true;
+  // (Not in a Japanese line that only quotes upper-case acronyms: `…しかし，NLI タスクに基づく手法は大規模な NLI データセッ`.)
+  const cjk = text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu)?.length ?? 0;
+  if (letters.length >= 6 && upper.length / letters.length > 0.72 && cjk < letters.length) return true;
   // Many conference templates use body-size bold title case for subsection
   // labels.  Keep this as a generic, low-level observation; the resolver
   // later compares it with paragraph evidence and document style clusters.
@@ -2576,6 +2578,9 @@ function looksLikeTitleLine(
 }
 
 export function joinHyphenated(prev: string, next: string): string {
+  // Japanese and Chinese lines wrap without a space (`…中でも，自然言語` + `文を実数ベクトルとして…`).
+  const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー、。，．（）「」『』：；！？]/u;
+  if (cjk.test(prev.slice(-1)) && cjk.test(next.charAt(0))) return `${prev}${next}`;
   // A spaced dash (`Writing –`) is punctuation, not a word broken at the line end.
   if (/\s[-\u2013\u2014]$/u.test(prev)) return `${prev} ${next}`;
   if (/[-\u00ad\u2010\u2011\u2012\u2013]$/u.test(prev) && /^[a-z0-9]/i.test(next)) {
@@ -3319,8 +3324,13 @@ function canMerge(prev: LayoutLine, next: LayoutLine, baseFont: number): boolean
     // threshold and swallowing a real section/paragraph break.
     const previousText = prev.text.trim();
     const nextText = next.text.trim();
+    // (Japanese prose has no lower case: a line that stops short of `。` and a next line in CJK script or a run-on mark
+    // go on, `…中でも，自然言語` / `文を実数ベクトルとして…`.)
+    const cjkContinues = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー、，（「『A-Za-z0-9)）]$/u.test(previousText) &&
+      /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー、，。）」』]/u.test(nextText) &&
+      /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(previousText.slice(-12));
     const textContinues = !/[.!?。！？]\s*$/.test(previousText) &&
-      (/^[a-z]/.test(nextText) || /[,;:([\u2018\u201c]/.test(previousText.slice(-1)));
+      (/^[a-z]/.test(nextText) || /[,;:([\u2018\u201c]/.test(previousText.slice(-1)) || cjkContinues);
     // (So does an indented first line going back to the margin: `Among the candidate … as the main` at x 110 /
     // `optimizer in this study. …` at x 90.)
     const aligned = Math.abs(prev.x - next.x) <= Math.max(18, baseFont * 1.8) ||
