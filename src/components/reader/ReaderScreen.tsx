@@ -2,7 +2,6 @@ import { useEffect, useRef, useCallback, useMemo, useState } from "react";
 import { useSearchDrivesPane } from "../shell/splitPaneContext";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
-import { INSPECTOR_ON_GROUND_QUERY, INSPECTOR_SLOT_ID, SPLIT_INSPECTOR_SLOT_ID } from "../shell/inspectorSlot";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeftIcon as ArrowLeft,
@@ -14,12 +13,7 @@ import {
 import { useAppStore } from "../../stores/appStore";
 import { useSplitView } from "../../stores/splitViewStore";
 import { useLibraryCache } from "../../stores/libraryCache";
-import {
-  createBlockUpdateBatcher,
-  setTranslationUiScrollPaused,
-} from "../../utils/batchBlockUpdates";
-import type { FigureMetadata, PaperBlock, Section, TableMetadata } from "../../types/paper";
-import { upsertBlock } from "../../utils/mergePaperData";
+import type { PaperBlock, Section } from "../../types/paper";
 import { displayPaperTitle } from "../../services/translation/quality";
 import { useProjectStore } from "../../stores/projectStore";
 import { workspaceAncestorPath } from "../../data/workspace/tree";
@@ -38,8 +32,6 @@ import { GlossaryPanel } from "./GlossaryPanel";
 import { MemoPopover } from "./memo/MemoPopover";
 import { useTextSelection } from "./selection/useTextSelection";
 import {
-  resolveReaderInspector,
-  type ReaderInspectorState,
   type ReaderInspectorView,
 } from "../../utils/readerRightPanel";
 import { useReaderDocument } from "./hooks/useReaderDocument";
@@ -54,31 +46,14 @@ import { Presence, MotionAside, MOTION_EXIT_PANE_MS } from "../ui/Presence";
 import motion from "../../styles/motion.module.css";
 import { SelectionHighlightOverlay } from "./selection/SelectionHighlightOverlay";
 import { useCitationDragSource, type CitationGrab } from "./selection/useCitationDragSource";
-import { correspondingOriginal, type NoteCitation } from "../../services/notes/citation";
-import { useReaderJump } from "../../stores/readerJumpStore";
+import type { NoteCitation } from "../../services/notes/citation";
+import { blockCitation } from "./readerCitation";
+import { useReaderInspector } from "./hooks/useReaderInspector";
+import { useBlockUpdateBatcher } from "./hooks/useBlockUpdateBatcher";
+import { useScrollPausesTranslationUi } from "./hooks/useScrollPausesTranslationUi";
+import { useReaderBlockJump } from "./hooks/useReaderBlockJump";
 
 const EMPTY_BLOCKS: PaperBlock[] = [];
-
-/** The caption as the Reader shows it ("Figure 2 …"), instead of the block text that can carry table cells. */
-function figureCaption(block: PaperBlock): { text: string; original: string | null } | null {
-  const meta = (block.metadata ?? {}) as Partial<FigureMetadata & TableMetadata>;
-  const label = String(meta.figureNumber ?? meta.tableNumber ?? "").trim();
-  const ja = meta.captionTranslated?.trim();
-  const en = meta.captionOriginal?.trim();
-  const join = (caption: string) => (label && !caption.startsWith(label) ? `${label} ${caption}` : caption);
-  if (!ja && !en) return null;
-  return { text: join(ja || en!), original: ja && en ? join(en) : null };
-}
-
-/** The picture (or, for a table without one, the cells) a figure citation carries into a note. */
-function figureSource(block: PaperBlock): { image: string | null; tableRows: string[][] | null } {
-  const meta = (block.metadata ?? {}) as Partial<FigureMetadata & TableMetadata>;
-  const image = typeof meta.imageUrl === "string" && meta.imageUrl && !/^https?:/.test(meta.imageUrl) ? meta.imageUrl : null;
-  const rows = !image && block.type === "table" && Array.isArray(meta.tableRows)
-    ? meta.tableRows.filter((row) => Array.isArray(row) && row.length > 0).map((row) => row.map((c) => c?.text ?? ""))
-    : [];
-  return { image, tableRows: rows.length ? rows : null };
-}
 const EMPTY_SECTIONS: Section[] = [];
 
 function placeInspector(panel: ReactNode, slot: HTMLElement | null): ReactNode {
@@ -125,62 +100,12 @@ export function ReaderScreen({ paperId: paneId, onClosePane }: ReaderScreenProps
   const [showSettings, setShowSettings] = useState(false);
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
   const [activeSection, setActiveSection] = useState<string | null>(null);
-  // Wide windows draw the inspector on the ground beside the card (AppShell slot, present only after the
-  // first commit); narrow ones keep it inside the card as an overlay so it never covers the toolbar.
-  // The split pane keeps its inspector inside its own half; only the main pane uses the ground.
-  const [inspectorSlot, setInspectorSlot] = useState<HTMLElement | null>(() =>
-    window.matchMedia(INSPECTOR_ON_GROUND_QUERY).matches ? document.getElementById(inPane ? SPLIT_INSPECTOR_SLOT_ID : INSPECTOR_SLOT_ID) : null
-  );
-  const [wideAtMount] = useState(() => window.matchMedia(INSPECTOR_ON_GROUND_QUERY).matches);
-  const setDisplaySettings = useAppStore((s) => s.setDisplaySettings);
-  // The split pane's inspector is its own (starts closed) so it never toggles the main pane's.
-  const [paneInspector, setPaneInspector] = useState<ReaderInspectorState>(() => ({
-    ...resolveReaderInspector(displaySettings.readerInspector, false),
-    open: false,
-  }));
-  const inspector = inPane ? paneInspector : resolveReaderInspector(displaySettings.readerInspector, wideAtMount);
-  const inspectorRef = useRef(inspector);
-  inspectorRef.current = inspector;
-  const setInspector = useCallback(
-    (update: (current: ReaderInspectorState) => ReaderInspectorState) => {
-      if (inPane) setPaneInspector(update(inspectorRef.current));
-      else setDisplaySettings({ readerInspector: update(inspectorRef.current) });
-    },
-    [inPane, setDisplaySettings]
-  );
-  useEffect(() => {
-    const wide = window.matchMedia(INSPECTOR_ON_GROUND_QUERY);
-    const slotId = inPane ? SPLIT_INSPECTOR_SLOT_ID : INSPECTOR_SLOT_ID;
-    const sync = () => setInspectorSlot(wide.matches ? document.getElementById(slotId) : null);
-    sync();
-    wide.addEventListener("change", sync);
-    return () => wide.removeEventListener("change", sync);
-  }, [inPane]);
+  const { inspector, setInspector, inspectorSlot } = useReaderInspector(inPane);
 
   const contentRef = useRef<HTMLDivElement>(null);
   const paperContentRef = useRef<ReaderContentHandle>(null);
   const storeBlocksRef = useRef(storeBlocks);
-  const setBlocksRef = useRef(setBlocksInStore);
-  setBlocksRef.current = setBlocksInStore;
-  const blockBatcherRef = useRef<ReturnType<typeof createBlockUpdateBatcher> | null>(null);
-  if (blockBatcherRef.current == null) {
-    blockBatcherRef.current = createBlockUpdateBatcher((id, batch) => {
-      setBlocksRef.current(id, (prev) => batch.reduce((acc, block) => upsertBlock(acc, block), prev));
-    });
-  }
-
-  useEffect(() => {
-    if (blockBatcherRef.current == null) {
-      blockBatcherRef.current = createBlockUpdateBatcher((id, batch) => {
-        setBlocksRef.current(id, (prev) => batch.reduce((acc, block) => upsertBlock(acc, block), prev));
-      });
-    }
-    const batcher = blockBatcherRef.current;
-    return () => {
-      batcher.dispose();
-      if (blockBatcherRef.current === batcher) blockBatcherRef.current = null;
-    };
-  }, []);
+  const blockBatcherRef = useBlockUpdateBatcher(setBlocksInStore);
 
   // Defer streaming translation patches while the user is scrolling the body.
   const paper = papers.find((p) => p.id === paperId);
@@ -188,81 +113,19 @@ export function ReaderScreen({ paperId: paneId, onClosePane }: ReaderScreenProps
   const { isLoading, hasSourcePdf } = useReaderDocument(paperId);
   const { glossary, setGlossary } = useReaderGlossary(paperId);
 
-  useEffect(() => {
-    if (isLoading) return;
-    const root = contentRef.current;
-    if (!root) return;
-    let idleTimer = 0;
-    const onScroll = () => {
-      setTranslationUiScrollPaused(true);
-      window.clearTimeout(idleTimer);
-      idleTimer = window.setTimeout(() => {
-        setTranslationUiScrollPaused(false);
-      }, 140);
-    };
-    root.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      root.removeEventListener("scroll", onScroll);
-      window.clearTimeout(idleTimer);
-      setTranslationUiScrollPaused(false);
-    };
-  }, [isLoading]);
+  useScrollPausesTranslationUi(contentRef, isLoading);
 
   // Selected text or a figure dragged out of the paper becomes a citation in a note.
   const toCitation = useCallback(
     (grab: CitationGrab): NoteCitation | null => {
       if (!paper) return null;
       const block = storeBlocks.find((b) => b.id === grab.blockId);
-      if (!block) return null;
-      const caption = block.translated?.trim() || block.original?.trim() || "";
-      const text = grab.kind === "text" ? grab.text : caption || (block.type === "table" ? "表" : "図");
-      const fromTranslation = grab.kind === "text" ? grab.fromTranslation : Boolean(block.translated?.trim());
-      return {
-        paperId: paper.id,
-        blockId: block.id,
-        kind: grab.kind,
-        text,
-        original:
-          fromTranslation && block.original
-            ? grab.kind === "text" && block.translated
-              ? correspondingOriginal(block.translated, block.original, grab.text)
-              : block.original
-            : null,
-        page: block.pageStart || null,
-        ...(grab.kind === "figure" ? figureSource(block) : {}),
-        ...(grab.kind === "figure" ? figureCaption(block) : {}),
-        title: paper.titleOriginal ?? paper.titleTranslated ?? "",
-        authors: paper.authors ?? [],
-        year: paper.year ?? null,
-        doi: paper.doi ?? null,
-      };
+      return block ? blockCitation(paper, block, grab) : null;
     },
     [paper, storeBlocks]
   );
 
-  // A citation link in a note asked to show a block of this paper.
-  const jump = useReaderJump((state) => (state.jump?.paperId === paperId ? state.jump : null));
-  useEffect(() => {
-    if (!jump || isLoading) return;
-    let cancelled = false;
-    void (async () => {
-      await paperContentRef.current?.ensureBlockMounted(jump.blockId);
-      // After the reading position restore, which would scroll away again.
-      await new Promise((resolve) => window.setTimeout(resolve, 350));
-      if (cancelled) return;
-      useReaderJump.getState().clearJump(jump.nonce);
-      const element = document.getElementById(`block-${jump.blockId}`);
-      if (!element) return;
-      element.scrollIntoView({ block: "center", behavior: "smooth" });
-      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        const tint = getComputedStyle(document.documentElement).getPropertyValue("--color-accent-light").trim();
-        element.animate([{ backgroundColor: tint }, { backgroundColor: "transparent" }], { duration: 1800, easing: "ease-out" });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [jump, isLoading]);
+  useReaderBlockJump(paperId, isLoading, paperContentRef);
 
   const { result: selectionResult, dismiss: dismissSelection } = useTextSelection(
     contentRef,
