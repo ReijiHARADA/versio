@@ -369,6 +369,15 @@ for (const id of ids) {
   const chromeCount = new Map<string, number>();
   for (const e of elements) if (e.kind === "chrome") chromeCount.set(chromeKey(e.text), (chromeCount.get(chromeKey(e.text)) ?? 0) + 1);
   for (const e of elements) if (e.kind === "chrome" && e.flagged && ((chromeCount.get(chromeKey(e.text)) ?? 0) >= 2 || /^[\d\s#-]+$/.test(chromeKey(e.text)))) delete e.flagged;
+  // A line that is only e-mail addresses is a contact line.
+  const emailOnly = (t: string) => {
+    const parts = t.replace(/^(e-?mail|email|メール)\s*[:：]?\s*/i, "").split(/[\s,;]+/).filter(Boolean);
+    return parts.length > 0 && parts.every((x) => /^[{(]?[\w.+,-]+[})]?@[\w-]+(\.[\w-]+)+[.)]?$/.test(x));
+  };
+  for (const e of elements) if ((e.kind === "paragraph" || e.kind === "chrome") && emailOnly(e.text)) {
+    e.kind = "email";
+    delete e.flagged;
+  }
   // Abstract, references, front matter by position.
   let section = "";
   let firstHeadingSeen = false;

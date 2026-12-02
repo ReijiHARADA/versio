@@ -23,6 +23,8 @@ export type GoldKind =
   | "equation"
   | "footnote"
   | "reference"
+  /** A printed contact e-mail line; its address also goes to meta.emails. */
+  | "email"
   /** Page furniture that must never appear in the body (page numbers, running heads, arXiv side stamp). */
   | "chrome";
 
