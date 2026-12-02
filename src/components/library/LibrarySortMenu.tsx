@@ -1,6 +1,6 @@
 import { useTagColors } from "../../stores/tagColors";
 import { LabelDot } from "../ui/LabelColorPicker";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   SortVerticalIcon as ArrowUpDown,
   CheckIcon as Check,
@@ -14,6 +14,7 @@ import menuStyles from "./PaperCard.module.css";
 import styles from "./LibrarySortMenu.module.css";
 import { Presence, MotionDiv } from "../ui/Presence";
 import motion from "../../styles/motion.module.css";
+import { useDismiss } from "../../hooks/useDismiss";
 
 const KEYS: Array<{ key: LibrarySortKey; label: string }> = [
   { key: "added", label: "追加日" },
@@ -112,21 +113,7 @@ export function LibrarySortMenu() {
     .join("・");
   const title = `並べ替え: ${current.label}（${sort.dir === "asc" ? "昇順" : "降順"}）${filtering ? ` / 絞り込み: ${filterLabel}` : ""}`;
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  useDismiss({ enabled: open, onDismiss: () => setOpen(false), insideRef: rootRef });
 
   const choose = (next: LibrarySort) => {
     setDisplaySettings({ librarySort: next });

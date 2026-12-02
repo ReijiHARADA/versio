@@ -36,6 +36,7 @@ import { isImeComposing } from "../../utils/ime";
 import styles from "./AppSidebar.module.css";
 import { Presence, MotionDiv, MOTION_EXIT_PANE_MS } from "../ui/Presence";
 import motion from "../../styles/motion.module.css";
+import { useDismiss } from "../../hooks/useDismiss";
 
 async function exportFolderCitations(node: WorkspaceNode, format: "bibtex" | "ris"): Promise<void> {
   try {
@@ -143,32 +144,15 @@ export function WorkspaceTree({
     return () => window.clearTimeout(timer);
   }, [expandId]);
 
-  useEffect(() => {
-    if (!openMenuId) return;
-    const close = () => {
-      setOpenMenuId(null);
-    };
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (menuRef.current?.contains(target)) return;
-      close();
-    };
+  useDismiss({
+    enabled: openMenuId != null,
+    onDismiss: () => setOpenMenuId(null),
+    insideRef: menuRef,
+    capture: true,
+    closeOnResize: true,
     // Fixed-position menu: close instead of following the sidebar scroll.
-    const scrollRoot = treeRef.current?.closest(`.${styles.scroll}`) ?? treeRef.current;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("resize", close);
-    scrollRoot?.addEventListener("scroll", close, { passive: true });
-    return () => {
-      window.removeEventListener("resize", close);
-      scrollRoot?.removeEventListener("scroll", close);
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [openMenuId]);
+    closeOnScroll: () => treeRef.current?.closest(`.${styles.scroll}`) ?? treeRef.current,
+  });
 
   // A folder card right-clicked in item view opens this same menu; unfold its ancestors so rename has a row to edit in.
   useEffect(

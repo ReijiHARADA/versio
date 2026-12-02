@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import styles from "./SettingsSelect.module.css";
 import { Presence, MotionDiv } from "../ui/Presence";
 import motion from "../../styles/motion.module.css";
+import { useDismiss } from "../../hooks/useDismiss";
 
 type SettingsSelectOption<T extends string | number> = {
   value: T;
@@ -39,27 +40,12 @@ export function SettingsSelect<T extends string | number>({
   );
   const selected = options[selectedIndex] ?? options[0];
 
-  useEffect(() => {
-    if (!open) return;
-
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  useDismiss({
+    enabled: open,
+    onDismiss: () => setOpen(false),
+    insideRef: rootRef,
+    preventEscapeDefault: true,
+  });
 
   const moveSelection = (delta: number) => {
     if (options.length === 0) return;

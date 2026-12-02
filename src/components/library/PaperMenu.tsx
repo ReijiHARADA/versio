@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   NotebookIcon as BookText,
   AddFolderIcon as FolderPlus,
@@ -40,6 +40,7 @@ import { copyBibTeX } from "../../services/bibliography/copyBibTeX";
 import styles from "./PaperCard.module.css";
 import { Presence, MotionDiv } from "../ui/Presence";
 import motion from "../../styles/motion.module.css";
+import { useDismiss } from "../../hooks/useDismiss";
 
 type PaperMenuProps = {
   paper: Paper;
@@ -78,26 +79,14 @@ export function PaperMenu({
     blocks,
   });
 
-  useEffect(() => {
-    if (!open && !pickingWorkspace) return;
-    const onPointer = (event: PointerEvent) => {
-      if (rootRef.current?.contains(event.target as Node)) return;
+  useDismiss({
+    enabled: open || pickingWorkspace,
+    onDismiss: () => {
       setOpen(false);
       setPickingWorkspace(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        setPickingWorkspace(false);
-      }
-    };
-    window.addEventListener("pointerdown", onPointer);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("pointerdown", onPointer);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, pickingWorkspace]);
+    },
+    insideRef: rootRef,
+  });
 
   const toggleFavorite = async (event: React.MouseEvent) => {
     event.stopPropagation();

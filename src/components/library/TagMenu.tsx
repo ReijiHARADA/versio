@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { FilterIcon as Filter } from "@solar-icons/react/linear";
@@ -9,6 +9,7 @@ import { LabelColorPicker } from "../ui/LabelColorPicker";
 import { Presence, MotionDiv } from "../ui/Presence";
 import motion from "../../styles/motion.module.css";
 import styles from "./TagMenu.module.css";
+import { useDismiss } from "../../hooks/useDismiss";
 
 const MENU_WIDTH = 220;
 const MENU_HEIGHT = 110;
@@ -40,25 +41,14 @@ export function TagMenu() {
   const setLibraryFilter = useAppStore((state) => state.setLibraryFilter);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!menu) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) close();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("resize", close);
-    window.addEventListener("scroll", close, true);
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("resize", close);
-      window.removeEventListener("scroll", close, true);
-    };
-  }, [menu]);
+  useDismiss({
+    enabled: menu != null,
+    onDismiss: close,
+    insideRef: ref,
+    capture: true,
+    closeOnResize: true,
+    closeOnScroll: "window",
+  });
 
   return createPortal(
     <Presence>

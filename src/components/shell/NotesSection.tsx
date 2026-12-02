@@ -19,6 +19,7 @@ import { isImeComposing } from "../../utils/ime";
 import { MotionDiv } from "../ui/Presence";
 import motion from "../../styles/motion.module.css";
 import styles from "./AppSidebar.module.css";
+import { useDismiss } from "../../hooks/useDismiss";
 
 /** Notes by store; a store label shows only when notes come from more than one. */
 function groupNotes(notes: NoteSummary[]): { providerId: string; label: string | null; notes: NoteSummary[] }[] {
@@ -67,24 +68,13 @@ export function NotesSection({ panePath }: { panePath: string }) {
     return () => window.removeEventListener("focus", onFocus);
   }, []);
 
-  useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(null);
-    const onPointerDown = (event: PointerEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) close();
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("resize", close);
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", close);
-    };
-  }, [menu]);
+  useDismiss({
+    enabled: menu != null,
+    onDismiss: () => setMenu(null),
+    insideRef: menuRef,
+    capture: true,
+    closeOnResize: true,
+  });
 
   const paneTab = tabForPath(panePath);
   const open = (id: string) => {
