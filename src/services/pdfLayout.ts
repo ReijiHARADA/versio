@@ -3810,7 +3810,11 @@ function groupLinesIntoBlocks(
       line.column === current[0].column &&
       line.fontSize >= baseFont * 1.1 &&
       Math.abs(line.fontSize - current[current.length - 1].fontSize) < 0.3 &&
-      Math.abs(line.x - current[0].x) <= baseFont * 2 &&
+      (Math.abs(line.x - current[0].x) <= baseFont * 2 ||
+        // (ACM hangs a numbered heading's second line under its title, past the number: `2.1 Human Computation, …` /
+        // `AI-assisted Workflows` 24 pt in.)
+        (/^\d+(?:\.\d+)*\.?\s/.test(current[0].text.trim()) && line.x > current[0].x &&
+          line.x - current[0].x <= Math.max(baseFont * 2, current[0].fontSize * (current[0].text.trim().split(/\s/)[0].length + 1) * 0.75))) &&
       line.y - current[current.length - 1].y < line.fontSize * 1.8 &&
       !/[.!?:]\s*$/.test(current[current.length - 1].text.trim()) &&
       !/^\d+(?:\.\d+)*\.?\s/.test(line.text.trim()) &&
