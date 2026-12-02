@@ -55,10 +55,10 @@ export function InfoPopover({
   }, []);
 
   useDismiss({
+    kind: "popover",
     enabled: true,
     onDismiss: onClose,
     ignoreSelectors: INFO_POPOVER_KEEP_OPEN,
-    preventEscapeDefault: true,
   });
 
   // Follow the trigger as the reader scrolls instead of staying pinned to the viewport.

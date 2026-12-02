@@ -80,6 +80,7 @@ export function PaperMenu({
   });
 
   useDismiss({
+    kind: "menu",
     enabled: open || pickingWorkspace,
     onDismiss: () => {
       setOpen(false);

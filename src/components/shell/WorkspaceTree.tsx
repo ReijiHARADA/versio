@@ -144,15 +144,7 @@ export function WorkspaceTree({
     return () => window.clearTimeout(timer);
   }, [expandId]);
 
-  useDismiss({
-    enabled: openMenuId != null,
-    onDismiss: () => setOpenMenuId(null),
-    insideRef: menuRef,
-    capture: true,
-    closeOnResize: true,
-    // Fixed-position menu: close instead of following the sidebar scroll.
-    closeOnScroll: () => treeRef.current?.closest(`.${styles.scroll}`) ?? treeRef.current,
-  });
+  useDismiss({ kind: "menu", enabled: openMenuId != null, onDismiss: () => setOpenMenuId(null), insideRef: menuRef });
 
   // A folder card right-clicked in item view opens this same menu; unfold its ancestors so rename has a row to edit in.
   useEffect(

@@ -68,13 +68,7 @@ export function NotesSection({ panePath }: { panePath: string }) {
     return () => window.removeEventListener("focus", onFocus);
   }, []);
 
-  useDismiss({
-    enabled: menu != null,
-    onDismiss: () => setMenu(null),
-    insideRef: menuRef,
-    capture: true,
-    closeOnResize: true,
-  });
+  useDismiss({ kind: "menu", enabled: menu != null, onDismiss: () => setMenu(null), insideRef: menuRef });
 
   const paneTab = tabForPath(panePath);
   const open = (id: string) => {

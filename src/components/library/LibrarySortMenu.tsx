@@ -113,7 +113,7 @@ export function LibrarySortMenu() {
     .join("・");
   const title = `並べ替え: ${current.label}（${sort.dir === "asc" ? "昇順" : "降順"}）${filtering ? ` / 絞り込み: ${filterLabel}` : ""}`;
 
-  useDismiss({ enabled: open, onDismiss: () => setOpen(false), insideRef: rootRef });
+  useDismiss({ kind: "menu", enabled: open, onDismiss: () => setOpen(false), insideRef: rootRef });
 
   const choose = (next: LibrarySort) => {
     setDisplaySettings({ librarySort: next });

@@ -41,14 +41,7 @@ export function TagMenu() {
   const setLibraryFilter = useAppStore((state) => state.setLibraryFilter);
   const ref = useRef<HTMLDivElement>(null);
 
-  useDismiss({
-    enabled: menu != null,
-    onDismiss: close,
-    insideRef: ref,
-    capture: true,
-    closeOnResize: true,
-    closeOnScroll: "window",
-  });
+  useDismiss({ kind: "menu", enabled: menu != null, onDismiss: close, insideRef: ref });
 
   return createPortal(
     <Presence>
