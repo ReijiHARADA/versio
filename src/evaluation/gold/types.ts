@@ -87,6 +87,8 @@ export type OutputBlock = {
   type: string;
   text: string;
   boxes?: PageBox[];
+  /** Figures / tables: the image crop the Reader shows; absent = no image. */
+  crop?: PageBox;
   page?: number;
   warning?: string | null;
   /** false when the Reader shows the block untranslated. */
