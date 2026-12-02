@@ -213,7 +213,7 @@ export function AppShell() {
           .catch((error: unknown) => {
             showToast({
               kind: "error",
-              message: error instanceof Error ? error.message : "復元に失敗しました",
+              message: error instanceof Error ? error.message : "元に戻すのに失敗しました",
             });
           });
       },

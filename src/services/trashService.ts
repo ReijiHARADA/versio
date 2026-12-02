@@ -71,7 +71,7 @@ export async function restorePaperFromTrash(paperId: string): Promise<Paper> {
   if (!paper.trashedAt) return paper;
   setPaperTrashedAt(db, paperId, null);
   const next = getPaperIndex(db, paperId);
-  if (!next) throw new Error("復元に失敗しました");
+  if (!next) throw new Error("元に戻すのに失敗しました");
   return next;
 }
 

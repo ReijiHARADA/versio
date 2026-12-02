@@ -41,7 +41,7 @@ export function createVaultNoteProvider(vault: NoteVault, invoke: Invoke): NoteP
     async create(title) {
       const path = await freeNoteRef(exists, "", title);
       const result = await invoke<WriteOutcome>("note_vault_write", { ...args(path), markdown: "", baseRevision: null });
-      if (result.kind !== "ok") throw new Error("ノートを作成できませんでした");
+      if (result.kind !== "ok") throw new Error("ノートの作成に失敗しました");
       return summary(path);
     },
     async saveImage(path, fileName, bytes) {

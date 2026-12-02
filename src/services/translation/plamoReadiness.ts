@@ -8,8 +8,8 @@ const ERROR_TEXT: Record<string, string> = {
   download_failed: "ネットワークに接続できませんでした。接続を確認して再試行してください。",
   download_cancelled: "ダウンロードが中断されました。再試行してください。",
   model_not_downloaded: "翻訳モデルがまだダウンロードされていません。",
-  server_start_timeout: "翻訳エンジンを起動できませんでした。",
-  server_exited: "翻訳エンジンを起動できませんでした。",
+  server_start_timeout: "翻訳エンジンの起動に失敗しました。",
+  server_exited: "翻訳エンジンの起動に失敗しました。",
 };
 
 /** User-facing Japanese text for a sidecar error code (Tauri rejects with the bare string). */

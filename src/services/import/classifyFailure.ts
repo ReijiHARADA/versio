@@ -49,7 +49,7 @@ export function classifyImportFailure(
     return {
       kind: "duplicate",
       title: "同じ論文がゴミ箱にあります",
-      guidance: "ゴミ箱から復元するか、この追加を取り消してください。",
+      guidance: "ゴミ箱から元に戻すか、この追加を取り消してください。",
       primaryAction: "restore_existing",
       secondaryActions: ["dismiss"],
       preservePartialWork: true,
@@ -179,7 +179,7 @@ export function actionLabel(action: ImportRecoveryAction): string {
     case "open_existing":
       return "既存の論文を開く";
     case "restore_existing":
-      return "ゴミ箱から復元";
+      return "ゴミ箱から元に戻す";
     case "dismiss":
       return "閉じる";
     case "readd":
