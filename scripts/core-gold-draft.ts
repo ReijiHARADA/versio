@@ -387,7 +387,7 @@ for (const id of ids) {
       else if (el.text.length >= 150 && !/^(abstract|summary|要旨|概要|抄録|要約|keywords?|キーワード|ccs concepts)$/.test(section)) {
         el.kind = "abstract";
         el.flagged = "要旨？（見出しの無い要旨として扱った）";
-      } else if (el.text.length < 200) el.flagged = "表題まわりの文字（著者・所属なら meta に移して削除）";
+      } else if (el.text.length < 200) el.flagged = "表題まわりの文字（著者・所属なら「表題・著者」タブに入れて削除）";
     }
   }
 
@@ -416,6 +416,7 @@ for (const id of ids) {
       title: ref?.title || titleEl?.text || "",
       authors: (ref?.authors ?? []).map((name) => ({ name, affiliations: [] })),
       affiliations: ref?.affiliations ?? [],
+      emails: ref?.emails?.length ? ref.emails : [...new Set(pages.slice(0, 2).flatMap((pg) => pg.textItems.map((t) => t.text).join(" ").match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) ?? []))],
       venue: ref?.venue ?? null,
       doi: ref?.doi ?? null,
       lang: p.lang,

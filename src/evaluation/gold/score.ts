@@ -29,6 +29,7 @@ export type ErrorKind =
   | "alt-title-missing"
   | "author-missing"
   | "affiliation-missing"
+  | "email-missing"
   | "untranslated-silent"
   | "false-warning";
 export type GoldError = { severity: Severity; kind: ErrorKind; elementId?: string; blockId?: string; detail: string };
@@ -41,6 +42,8 @@ export type DocMetrics = {
   figures: { gold: number; measured: number; ok: number };
   tables: { gold: number; cellF1Sum: number };
   warnings: { onCorrect: number; missedOnError: number };
+  /** The gold has e-mails but the output has no e-mail field. */
+  emailsUnmeasured?: boolean;
 };
 export type DocScore = { id: string; clean: boolean; errors: GoldError[]; metrics: DocMetrics };
 
@@ -372,6 +375,14 @@ export function scoreDoc(gold: GoldDoc, blocks: OutputBlock[], paper: OutputPape
   const outAff = paper.affiliations ?? [];
   const missingAff = gold.meta.affiliations.filter((a) => !outAff.some((o) => compareTexts(a, o).equal || normalize(o).includes(normalize(a))));
   if (missingAff.length) err("major", "affiliation-missing", `${missingAff.length}/${gold.meta.affiliations.length}: ${missingAff[0].slice(0, 50)}`);
+
+  // Contact e-mails: only when the extractor outputs them at all (Versio does not keep e-mails yet).
+  if (paper.emails && gold.meta.emails?.length) {
+    const have = new Set(paper.emails.map((e) => e.toLowerCase()));
+    const lost = gold.meta.emails.filter((e) => !have.has(e.toLowerCase()));
+    if (lost.length) err("major", "email-missing", `${lost.length}/${gold.meta.emails.length}: ${lost[0]}`);
+  }
+  metrics.emailsUnmeasured = !paper.emails && Boolean(gold.meta.emails?.length);
 
   return { id: gold.id, clean: !errors.some((e) => e.severity !== "minor"), errors, metrics };
 }

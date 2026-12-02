@@ -176,6 +176,17 @@ describe("injected errors are caught by the right check", () => {
     only(kinds(blocks, { ...paper, authors: ["Yamada, H.", "J. Smith"] }).kinds);
   });
 
+  it("contact e-mails: unmeasured while the extractor has no e-mail field, an error once it has", () => {
+    const gold = makeGold();
+    gold.meta.emails = ["hanako@example.ac.jp"];
+    const { blocks, paper } = goldAsOutput(gold);
+    const s = scoreDoc(gold, blocks, paper);
+    expect(s.errors).toEqual([]);
+    expect(s.metrics.emailsUnmeasured).toBe(true);
+    only(kinds(blocks, { ...paper, emails: [] }, gold).kinds, "email-missing");
+    only(kinds(blocks, { ...paper, emails: ["Hanako@example.ac.jp"] }, gold).kinds);
+  });
+
   it("an untranslated paragraph without a warning is major; a warning on a correct one is minor", () => {
     const silent = base();
     silent.blocks[textIndex(silent.blocks, P1)].translatable = false;

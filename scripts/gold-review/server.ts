@@ -3,6 +3,7 @@
  *   npm run gold:review   →  http://127.0.0.1:8790
  * Reads and writes test-data/core-gold/<id>/gold.json (the private repo ReijiHARADA/versio-gold).
  */
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -63,4 +64,8 @@ http
       send(res, 500, String(error));
     }
   })
-  .listen(port, "127.0.0.1", () => console.log(`gold review: http://127.0.0.1:${port}`));
+  .listen(port, "127.0.0.1", () => {
+    const url = `http://127.0.0.1:${port}`;
+    console.log(`正解データの確認: ${url}  （ブラウザが開きます。終えるときはこの画面で Ctrl+C）`);
+    if (process.platform === "darwin" && !process.env.NO_OPEN) spawn("open", [url], { stdio: "ignore", detached: true }).unref();
+  });
