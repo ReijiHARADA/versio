@@ -2291,7 +2291,9 @@ function isGrantNumberContinuation(previous: string, next: string): boolean {
  * carry them (`RoBERTa (Liu et al.)`).
  */
 export function looksLikeMathOrDataFragment(text: string): boolean {
-  const body = text.replace(/^(?:[A-Z]\.)?\d+(?:\.\d+)*\.?\s+/, ""); // section number (`4.1.2 GPT-4`)
+  const body = text.replace(/^(?:[A-Z]\.)?\d+(?:\.\d+)*\.?\s+/, "") // section number (`4.1.2 GPT-4`)
+    // and a cited year (`2.1 定延 (2001) の指摘`, `Smith (2019)`), which is no data
+    .replace(/[(（]\s*(?:19|20)\d{2}[a-z]?\s*[)）]/g, "");
   const letters = (body.match(/\p{L}/gu) ?? []).length;
   const digitsAndSymbols = (body.match(/[\d∈∉∑∏∫≤≥≠≈′\\|=%()[\]^_]/g) ?? []).length;
   if (digitsAndSymbols > letters) return true;
