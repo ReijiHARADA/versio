@@ -57,7 +57,5 @@
 }
 
 .sectionLabel {
-  margin: var(--spacing-xs) var(--spacing-sm) var(--spacing-2xs);
-  font-size: var(--font-size-caption);
-  color: var(--color-text-secondary);
+  composes: label from "../../styles/menu.module.css";
 }

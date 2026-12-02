@@ -286,73 +286,29 @@
 }
 
 .menu {
-  composes: surface from "../../styles/squircle.module.css";
+  composes: panel from "../../styles/menu.module.css";
   position: absolute;
   top: 32px;
   right: 0;
   transform-origin: top right;
   z-index: var(--z-card-menu);
   min-width: 220px;
-  padding: var(--spacing-xs-plus);
-  border: 1px solid transparent;
-  --sq-line: var(--color-border-light);
-  --sq-bw: 1px;
-  --sq-fill: var(--sq-fill-md);
-  --sq-ring: var(--sq-ring-md);
-  border-radius: var(--sq-radius-md);
-  --sq-bg: var(--color-bg);
-  box-shadow: 0 8px 24px var(--color-shadow);
 }
 
 .menuItem {
-  composes: surface from "../../styles/squircle.module.css";
-  position: relative;
-  --sq-fill: var(--sq-fill-sm);
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  width: 100%;
-  /* ~26px rows, close to a native macOS menu. */
-  padding: var(--spacing-xs-plus) var(--spacing-sm-mid);
-  border: none;
-  --sq-bg: transparent;
-  color: var(--color-text);
-  border-radius: var(--sq-radius-sm);
-  font-size: var(--font-size-small);
-  line-height: 1.25;
-  text-align: left;
-  cursor: pointer;
-}
-
-.menuItem:hover:not(:disabled) {
-  --sq-bg: var(--color-bg-secondary);
-}
-
-.menuItem:disabled {
-  opacity: 0.55;
-  cursor: default;
+  composes: item from "../../styles/menu.module.css";
 }
 
 .menuSep {
-  height: 1px;
-  margin: var(--spacing-xs) var(--spacing-xs-plus);
-  background: var(--color-border-light);
+  composes: separator from "../../styles/menu.module.css";
 }
 
-.menuItem.menuDanger {
-  color: var(--color-danger-static);
-}
-
-.menuItem.menuDanger:hover:not(:disabled) {
-  --sq-bg: var(--color-danger-surface);
-  color: var(--color-danger-static);
+.menuDanger {
+  composes: danger from "../../styles/menu.module.css";
 }
 
 .menuEmpty {
-  margin: 0;
-  padding: var(--spacing-sm) var(--spacing-sm-mid);
-  font-size: var(--font-size-small);
-  color: var(--color-text-secondary);
+  composes: empty from "../../styles/menu.module.css";
 }
 
 .actionButton {
@@ -588,7 +544,6 @@
 .tagChip[data-colored][data-active] {
   --sq-bg: var(--tag-color);
 }
-
 
 .tagMore {
   color: var(--color-text-secondary);
