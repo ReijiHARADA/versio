@@ -962,7 +962,10 @@ export function demoteEditorialChromeHeadings(nodes: CanonicalNode[]): Canonical
       (/^\d{1,4}\s+[A-Z][A-Z.\s'’-]+$/.test(t) &&
         /\b(?:AND|&)\b/.test(t) &&
         words <= 12 &&
-        t === t.toUpperCase());
+        t === t.toUpperCase() &&
+        // (a running header repeats on other pages; an upper-case section title, `2 BACKGROUND AND RELATED WORK`, does not)
+        nodes.some((peer) => peer !== node && peer.pageStart !== node.pageStart &&
+          (peer.text ?? "").trim().replace(/^\d{1,4}\s+/, "") === t.replace(/^\d{1,4}\s+/, "")));
     // Journal chrome rails: lone `Article` / `Research Article` / OCR `Article ll`.
     const journalTypeRail =
       publisherPredicates.isJournalRunningHeader(t) ||
