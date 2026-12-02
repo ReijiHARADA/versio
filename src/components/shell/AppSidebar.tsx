@@ -1,9 +1,9 @@
 import { useTagColors } from "../../stores/tagColors";
 import { openTagMenu } from "../library/TagMenu";
 import { tagColorStyle } from "../../domain/labelColors";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { NavLink, useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   AltArrowLeftIcon as ChevronLeft,
   AltArrowRightIcon as ChevronRight,
@@ -20,16 +20,11 @@ import {
   CloseIcon as X,
 } from "@solar-icons/react/linear";
 import type { WorkspaceNode } from "../../types/project";
-import {
-  clampSidebarWidth,
-  DEFAULT_SIDEBAR_WIDTH,
-  useAppStore,
-} from "../../stores/appStore";
+import { useAppStore } from "../../stores/appStore";
 import {
   INBOX_DROP_ID,
   usePaperDragStore,
 } from "../../stores/paperDragStore";
-import { setTranslationUiDeferReason } from "../../utils/batchBlockUpdates";
 import { WorkspaceTree } from "./WorkspaceTree";
 import { NotesSection } from "./NotesSection";
 import { useLibraryCache } from "../../stores/libraryCache";
@@ -37,6 +32,12 @@ import { openInFocusedSplitPane, splitTabPath, useSplitView } from "../../stores
 import { SearchExpansionButton } from "./SearchExpansionButton";
 import styles from "./AppSidebar.module.css";
 import { useSelectionSlide } from "./useSelectionSlide";
+import { searchScopeLabel } from "./searchScopeLabel";
+import { useHistoryNavigation } from "./hooks/useHistoryNavigation";
+import { useInteractionDefersTranslation } from "./hooks/useInteractionDefersTranslation";
+import { useNarrowWindow } from "./hooks/useNarrowWindow";
+import { usePaperDragOver } from "./hooks/usePaperDragOver";
+import { useSidebarResize } from "./hooks/useSidebarResize";
 
 type AppSidebarProps = {
   workspaceNodes: WorkspaceNode[];
@@ -53,19 +54,6 @@ type AppSidebarProps = {
   /** Folder ids that start collapsed (Settings GIF capture). */
   initialCollapsedIds?: readonly string[];
 };
-
-/** Below this window width the sidebar always collapses and opens on hover. */
-const NARROW_WINDOW_QUERY = "(max-width: 1023px)";
-
-function subscribeNarrow(onChange: () => void) {
-  const query = window.matchMedia(NARROW_WINDOW_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-function isNarrowWindow() {
-  return window.matchMedia(NARROW_WINDOW_QUERY).matches;
-}
 
 export function AppSidebar({
   workspaceNodes,
@@ -90,12 +78,10 @@ export function AppSidebar({
   });
 
   const storedMode = useAppStore((state) => state.displaySettings.sidebarMode);
-  const narrow = useSyncExternalStore(subscribeNarrow, isNarrowWindow);
+  const narrow = useNarrowWindow();
   // Hover-to-open only in narrow windows; a wide window is either pinned open or collapsed.
   const sidebarMode = narrow ? "auto" : storedMode === "expanded" ? "expanded" : "collapsed";
-  const storedWidth = useAppStore((state) => state.displaySettings.sidebarWidth);
   const setDisplaySettings = useAppStore((state) => state.setDisplaySettings);
-  const navigate = useNavigate();
   const location = useLocation();
   const tagFilter = useAppStore((state) => state.libraryFilter.tag);
   const tagColors = useTagColors((state) => state.colors);
@@ -112,138 +98,20 @@ export function AppSidebar({
   const leftPaneTab = useSplitView((state) => (state.focus === "left" ? state.tab : null));
   const panePath = leftPaneTab ? splitTabPath(leftPaneTab) : location.pathname;
   const tagActive = panePath === "/" && tagFilter != null;
-  const navigationType = useNavigationType();
-  // HashRouter stores the entry index in history.state.idx; track the furthest one for "forward".
-  const historyIdx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
-  const maxHistoryIdx = useRef(historyIdx);
-  if (navigationType === "PUSH") maxHistoryIdx.current = historyIdx;
-  else maxHistoryIdx.current = Math.max(maxHistoryIdx.current, historyIdx);
-  void location; // re-render on every navigation so the idx above stays current
+  const { canGoBack, canGoForward, goBack, goForward } = useHistoryNavigation();
   // The search follows the pane it drives (the left one while split and focused there).
   const searchScope = searchScopeLabel(panePath, workspaceNodes);
   const searchShortcut = panePath.startsWith("/reader/") ? "⌘F" : "⌘K";
-  const canGoBack = historyIdx > 0;
-  const canGoForward = historyIdx < maxHistoryIdx.current;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return;
-      if (e.key === "[") navigate(-1);
-      else if (e.key === "]") navigate(1);
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [navigate]);
   const draggingPaperId = usePaperDragStore((state) => state.draggingPaperId);
   const dropTargetId = usePaperDragStore((state) => state.dropTargetId);
-  const pointerX = usePaperDragStore((state) => state.pointerX);
-  const pointerY = usePaperDragStore((state) => state.pointerY);
-  const [pointerOverSidebar, setPointerOverSidebar] = useState(false);
-  const [draftWidth, setDraftWidth] = useState<number | null>(null);
-  const [resizing, setResizing] = useState(false);
-  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
-  const draftWidthRef = useRef<number | null>(null);
-
-  const sidebarWidth = clampSidebarWidth(draftWidth ?? storedWidth ?? DEFAULT_SIDEBAR_WIDTH);
-  draftWidthRef.current = draftWidth;
-
-  useEffect(() => {
-    if (!draggingPaperId) {
-      setPointerOverSidebar(false);
-      return;
-    }
-    const el = sidebarRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    setPointerOverSidebar(
-      pointerX >= rect.left &&
-        pointerX <= rect.right &&
-        pointerY >= rect.top &&
-        pointerY <= rect.bottom
-    );
-  }, [draggingPaperId, pointerX, pointerY]);
-
-  // Defer streaming translation React patches while the user works in the shell
-  // so sidebar open / folder create stay responsive during PLaMo translation.
-  useEffect(() => {
-    const el = sidebarRef.current;
-    if (!el) return;
-    let idleTimer = 0;
-    const deferUi = () => {
-      setTranslationUiDeferReason("shell", true);
-      window.clearTimeout(idleTimer);
-      idleTimer = window.setTimeout(() => {
-        setTranslationUiDeferReason("shell", false);
-      }, 220);
-    };
-    el.addEventListener("pointerdown", deferUi);
-    el.addEventListener("keydown", deferUi);
-    return () => {
-      el.removeEventListener("pointerdown", deferUi);
-      el.removeEventListener("keydown", deferUi);
-      window.clearTimeout(idleTimer);
-      setTranslationUiDeferReason("shell", false);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!resizing) return;
-
-    const onMove = (event: PointerEvent) => {
-      const drag = dragRef.current;
-      if (!drag) return;
-      const next = clampSidebarWidth(drag.startWidth + (event.clientX - drag.startX));
-      draftWidthRef.current = next;
-      setDraftWidth(next);
-    };
-
-    const onUp = () => {
-      const width = draftWidthRef.current;
-      dragRef.current = null;
-      setResizing(false);
-      if (width != null) {
-        setDisplaySettings({ sidebarWidth: clampSidebarWidth(width) });
-        setDraftWidth(null);
-      }
-      document.body.style.removeProperty("cursor");
-      document.body.style.removeProperty("user-select");
-    };
-
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-    };
-  }, [resizing, setDisplaySettings]);
-
-  const onResizePointerDown = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      event.stopPropagation();
-      dragRef.current = { startX: event.clientX, startWidth: sidebarWidth };
-      draftWidthRef.current = sidebarWidth;
-      setDraftWidth(sidebarWidth);
-      setResizing(true);
-      document.body.style.cursor = "col-resize";
-      document.body.style.userSelect = "none";
-    },
-    [sidebarWidth]
-  );
-
-  const onResizeDoubleClick = useCallback(
-    (event: React.MouseEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      event.stopPropagation();
-      setDraftWidth(null);
-      setDisplaySettings({ sidebarWidth: DEFAULT_SIDEBAR_WIDTH });
-    },
-    [setDisplaySettings]
-  );
+  const pointerOverSidebar = usePaperDragOver(sidebarRef);
+  useInteractionDefersTranslation(sidebarRef);
+  const {
+    width: sidebarWidth,
+    resizing,
+    onPointerDown: onResizePointerDown,
+    onDoubleClick: onResizeDoubleClick,
+  } = useSidebarResize();
 
   const modeClass =
     sidebarMode === "expanded" ? styles.sidebarExpanded : sidebarMode === "auto" ? styles.sidebarAuto : "";
@@ -295,7 +163,7 @@ export function AppSidebar({
                 <button
                   type="button"
                   className={styles.historyButton}
-                  onClick={() => navigate(-1)}
+                  onClick={goBack}
                   disabled={!canGoBack}
                   title="戻る (⌘[)"
                   aria-label="戻る"
@@ -305,7 +173,7 @@ export function AppSidebar({
                 <button
                   type="button"
                   className={styles.historyButton}
-                  onClick={() => navigate(1)}
+                  onClick={goForward}
                   disabled={!canGoForward}
                   title="進む (⌘])"
                   aria-label="進む"
@@ -532,14 +400,4 @@ function LibItem({
       {badge !== undefined && <span className={styles.badge}>{badge}</span>}
     </NavLink>
   );
-}
-
-/** What the title bar search covers on the current route. */
-export function searchScopeLabel(pathname: string, nodes: WorkspaceNode[]): string {
-  if (pathname.startsWith("/reader/")) return "この論文";
-  if (pathname === "/inbox") return "インボックス";
-  if (pathname === "/favorites") return "お気に入り";
-  const project = pathname.match(/^\/project\/([^/]+)/);
-  if (project) return nodes.find((n) => n.id === decodeURIComponent(project[1]))?.name ?? "ワークスペース";
-  return "ライブラリ";
 }
