@@ -5005,9 +5005,11 @@ function splitMixedMastheadBlocks(blocks: LayoutBlock[]): LayoutBlock[] {
       // When a numbered person byline is present, treat preceding lines as the
       // title stack. Do not re-run personName/affiliation gates — topic-comma
       // wraps and Indonesian titles can false-positive those helpers.
+      // (A title is set larger than the byline below it; an affiliation line above a `City, Country` line is not:
+      // `Weill Cornell Medicine` / `New York, United States`.)
       const titleOk = titleLines.every((line) => {
         const text = line.text.trim();
-        return text.length >= 8 && !isNumberedPersonByline(text);
+        return text.length >= 8 && !isNumberedPersonByline(text) && line.fontSize >= restLines[0].fontSize * 1.05;
       });
       if (titleOk && restLines.length > 0) {
         out.push({
