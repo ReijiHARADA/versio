@@ -2506,6 +2506,10 @@ function looksLikePersonName(text: string): boolean {
   if (
     /^(?:What|When|Where|Why|How|Which|Who|Whose|This|These|Those|Does|Do|Did|Is|Are|Can|Will|Should|Towards?|Toward)\b/i.test(
       text.trim(),
+    ) ||
+    // (nor do lines opening on a lower-case preposition or article, `for 3D Objects`)
+    /^(?:for|of|and|in|on|with|to|the|a|an|via|from|by|at|into|through|under|over|beyond|without|across)\s/.test(
+      text.trim(),
     )
   ) {
     return false;
