@@ -59,8 +59,10 @@ function documents(): Doc[] {
     return list.map((d) => ({ id: d.id, pdf: path.join(root, d.pdf), language: "en" }));
   }
   if (corpus === "elementgold") {
-    const list = JSON.parse(fs.readFileSync(path.join(root, "test-data/element-gold/index.json"), "utf8")) as Array<{ id: string }>;
-    return list.map((d) => ({ id: d.id, pdf: path.join(root, "test-data/element-gold", d.id, "source.pdf"), language: "en" }));
+    // GOLD_DIR=hci-gold reads another element-gold set laid out the same way (test-data/<dir>/index.json, <id>/source.pdf).
+    const goldDir = path.join(root, "test-data", process.env.GOLD_DIR ?? "element-gold");
+    const list = JSON.parse(fs.readFileSync(path.join(goldDir, "index.json"), "utf8")) as Array<{ id: string }>;
+    return list.map((d) => ({ id: d.id, pdf: path.join(goldDir, d.id, "source.pdf"), language: "en" }));
   }
   if (corpus === "coregold") {
     // Reviewed core gold v2 (private repo ReijiHARADA/versio-gold cloned to test-data/core-gold; PDFs gitignored there).
