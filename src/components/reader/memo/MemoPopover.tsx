@@ -91,10 +91,10 @@ export function MemoPopover({
   }, [mode]);
 
   useDismiss({
+    kind: "popover",
     enabled: true,
     onDismiss: onCancel,
     ignoreSelectors: MEMO_POPOVER_KEEP_OPEN,
-    preventEscapeDefault: true,
   });
 
   const paneRect = boundsRef?.current?.getBoundingClientRect();

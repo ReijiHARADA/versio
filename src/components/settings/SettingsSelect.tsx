@@ -41,10 +41,10 @@ export function SettingsSelect<T extends string | number>({
   const selected = options[selectedIndex] ?? options[0];
 
   useDismiss({
+    kind: "select",
     enabled: open,
     onDismiss: () => setOpen(false),
     insideRef: rootRef,
-    preventEscapeDefault: true,
   });
 
   const moveSelection = (delta: number) => {

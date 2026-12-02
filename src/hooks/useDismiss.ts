@@ -1,69 +1,66 @@
 import { useEffect, useRef, type RefObject } from "react";
 
+/**
+ * How a floating surface closes. Every kind closes on Escape (default prevented) and on a pointerdown outside.
+ * - `menu`: a list of actions (paper / sort / tag / note / folder menus). Like a native menu it also closes
+ *   when the window resizes or anything scrolls, so it never drifts away from what it was opened on.
+ * - `popover`: reader popovers tied to text (info, memo). They follow their anchor as the body scrolls.
+ * - `select`: the settings dropdown. Closes only on Escape and outside clicks.
+ */
+export type DismissKind = "menu" | "popover" | "select";
+
 export interface DismissOptions {
-  /** Listen only while the popover / menu is open. */
+  kind: DismissKind;
+  /** Listen only while the surface is open. */
   enabled: boolean;
   onDismiss: () => void;
-  /** A pointerdown inside this element keeps it open. */
+  /** A pointerdown (or a scroll) inside this element keeps it open. */
   insideRef?: RefObject<Element | null>;
   /** A pointerdown on an element matching one of these selectors (or inside one) keeps it open. */
   ignoreSelectors?: readonly string[];
-  /** Listen to pointerdown in the capture phase (fires before handlers that stop propagation). */
-  capture?: boolean;
-  /** Call `preventDefault` on the Escape keydown. */
-  preventEscapeDefault?: boolean;
-  /** Also dismiss on window resize (fixed-position menus that would drift). */
-  closeOnResize?: boolean;
-  /** Also dismiss on scroll: `"window"` listens to every scroll (capture), or pass the scroll container. */
-  closeOnScroll?: "window" | (() => EventTarget | null | undefined);
 }
 
-/** Outside pointerdown + Escape (+ optional resize / scroll) dismissal shared by popovers and menus. */
-export function useDismiss({
-  enabled,
-  onDismiss,
-  insideRef,
-  ignoreSelectors,
-  capture = false,
-  preventEscapeDefault = false,
-  closeOnResize = false,
-  closeOnScroll,
-}: DismissOptions): void {
+/** Outside pointerdown + Escape dismissal shared by menus, popovers and the settings select. */
+export function useDismiss({ kind, enabled, onDismiss, insideRef, ignoreSelectors }: DismissOptions): void {
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
-  const closeOnScrollRef = useRef(closeOnScroll);
-  closeOnScrollRef.current = closeOnScroll;
   const ignoreKey = ignoreSelectors?.join(",") ?? "";
-  const scrollMode = closeOnScroll === "window" ? "window" : closeOnScroll ? "element" : null;
 
   useEffect(() => {
     if (!enabled) return;
     const dismiss = () => onDismissRef.current();
+    const isInside = (target: EventTarget | null) =>
+      target instanceof Node && Boolean(insideRef?.current?.contains(target));
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
-      if (target && insideRef?.current?.contains(target)) return;
-      if (ignoreKey && target?.closest?.(ignoreKey)) return;
+      if (isInside(event.target)) return;
+      if (ignoreKey && (event.target as Element | null)?.closest?.(ignoreKey)) return;
       dismiss();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (preventEscapeDefault) event.preventDefault();
+      event.preventDefault();
       dismiss();
     };
-    const scrollSource = closeOnScrollRef.current;
-    const scrollTarget =
-      scrollMode === "window" ? window : typeof scrollSource === "function" ? scrollSource() : null;
-    const scrollOptions = scrollMode === "window" ? true : { passive: true };
-
-    window.addEventListener("pointerdown", onPointerDown, capture);
-    window.addEventListener("keydown", onKeyDown);
-    if (closeOnResize) window.addEventListener("resize", dismiss);
-    scrollTarget?.addEventListener("scroll", dismiss, scrollOptions);
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown, capture);
-      window.removeEventListener("keydown", onKeyDown);
-      if (closeOnResize) window.removeEventListener("resize", dismiss);
-      scrollTarget?.removeEventListener("scroll", dismiss, scrollOptions === true);
+    const onScroll = (event: Event) => {
+      // A menu's own scrolling list (e.g. the workspace picker) must not close it.
+      if (!isInside(event.target)) dismiss();
     };
-  }, [enabled, insideRef, ignoreKey, capture, preventEscapeDefault, closeOnResize, scrollMode]);
+    const isMenu = kind === "menu";
+
+    // Menus listen in the capture phase so a handler that stops propagation cannot keep them open.
+    window.addEventListener("pointerdown", onPointerDown, isMenu);
+    window.addEventListener("keydown", onKeyDown);
+    if (isMenu) {
+      window.addEventListener("resize", dismiss);
+      window.addEventListener("scroll", onScroll, true);
+    }
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, isMenu);
+      window.removeEventListener("keydown", onKeyDown);
+      if (isMenu) {
+        window.removeEventListener("resize", dismiss);
+        window.removeEventListener("scroll", onScroll, true);
+      }
+    };
+  }, [kind, enabled, insideRef, ignoreKey]);
 }
