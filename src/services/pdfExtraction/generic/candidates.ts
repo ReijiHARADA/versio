@@ -1973,7 +1973,8 @@ export function generateGenericCandidates(pages: ExtractedPage[]): GenericExtrac
       // short native items per line and wrongly labeled table by layout.
       if (cjkSentenceLikeProse) {
         scoreByRole.table = Math.min(scoreByRole.table ?? 0, 0.4);
-        scoreByRole.paragraph = Math.max(scoreByRole.paragraph ?? 0, 0.9);
+        // (A footnote set in small type at the page foot is prose too, but stays a footnote.)
+        if (block.role !== "footnote") scoreByRole.paragraph = Math.max(scoreByRole.paragraph ?? 0, 0.9);
       }
     }
     const highConfidenceTableEvidence = [
