@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchScopeLabel } from "../components/shell/AppSidebar";
+import { searchScopeLabel } from "../components/shell/searchScopeLabel";
 import type { WorkspaceNode } from "../types/project";
 
 const nodes = [{ id: "n1", parentId: null, name: "卒論", order: 0 }] as WorkspaceNode[];
