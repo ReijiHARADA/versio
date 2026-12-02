@@ -19,6 +19,8 @@
   #stage canvas { display: block; }
   #overlay { position: absolute; inset: 0; }
   .box { position: absolute; border: 1.5px solid; cursor: pointer; }
+  #overlay.nolabels .num { display: none; }
+  .box .num { opacity: .85; pointer-events: none; }
   .box .num { position: absolute; left: -1px; top: -15px; font-size: 10px; line-height: 14px; padding: 0 3px; color: #fff; white-space: nowrap; }
   .box.flag { border-style: dashed; }
   .box.sel { outline: 3px solid var(--sel); outline-offset: 1px; z-index: 5; }
@@ -60,6 +62,8 @@
   <span id="progress" class="stat"></span>
   <span id="timer" class="stat"></span>
   <span style="flex:1"></span>
+  <label class="stat"><input type="checkbox" id="showLabels" checked> 番号を表示</label>
+  <button id="resetBtn">最初からやり直す</button>
   <button id="saveBtn">保存</button>
   <button id="doneBtn" class="primary">確認を終える</button>
 </header>
@@ -90,6 +94,7 @@
       <button data-act="box">枠を描き直す</button>
       <button data-act="addbox">枠を足す</button>
       <button data-act="new">枠を描いて追加</button>
+      <button data-act="reorder" title="このページの要素を、ページ上の位置（段組み）から読む順に並べ直す">順番を振り直す</button>
       <button data-act="up">↑</button><button data-act="down">↓</button>
       <button data-act="del">削除</button>
     </div>
@@ -276,11 +281,51 @@ addEventListener("keydown", (ev) => {
   ev.preventDefault();
 });
 
+// Reading order of one page from positions (same XY cut as scripts/core-gold-draft.ts).
+function xyOrder(items) {
+  const B = (i) => items[i].bbox;
+  const groups = (ids, lo, hi) => {
+    const sorted = [...ids].sort((a, b) => B(a)[lo] - B(b)[lo]); const out = []; let edge = -Infinity;
+    for (const i of sorted) { if (out.length && B(i)[lo] < edge - 1) { out[out.length - 1].push(i); edge = Math.max(edge, B(i)[hi]); } else { out.push([i]); edge = B(i)[hi]; } }
+    return out;
+  };
+  const cut = (ids) => {
+    if (ids.length <= 1) return ids;
+    const left = Math.min(...ids.map((i) => B(i)[0])), right = Math.max(...ids.map((i) => B(i)[2]));
+    const wide = ids.filter((i) => B(i)[2] - B(i)[0] > 0.6 * (right - left)).sort((a, b) => B(a)[1] - B(b)[1]);
+    if (wide.length && wide.length < ids.length) {
+      const rest = ids.filter((i) => !wide.includes(i)); const out = []; let prev = -Infinity;
+      for (const w of [...wide, -1]) {
+        const top = w < 0 ? Infinity : (B(w)[1] + B(w)[3]) / 2;
+        out.push(...cut(rest.filter((i) => { const cy = (B(i)[1] + B(i)[3]) / 2; return cy >= prev && cy < top; })));
+        if (w >= 0) { out.push(w); prev = (B(w)[1] + B(w)[3]) / 2; }
+      }
+      return out;
+    }
+    const cols = groups(ids, 0, 2); if (cols.length > 1) return cols.flatMap(cut);
+    const bands = groups(ids, 1, 3); if (bands.length > 1) return bands.flatMap(cut);
+    return [...ids].sort((a, b) => B(a)[1] - B(b)[1] || B(a)[0] - B(b)[0]);
+  };
+  const body = items.map((_, i) => i).filter((i) => items[i].kind !== "chrome");
+  return [...cut(body), ...items.map((_, i) => i).filter((i) => items[i].kind === "chrome")];
+}
+/** Re-sort the elements that start on page `p`, keeping their slot range in the document. */
+function reorderPage(p) {
+  const slots = doc.elements.map((e, i) => (elPage(e) === p ? i : -1)).filter((i) => i >= 0);
+  if (slots.length < 2) return;
+  const els = slots.map((i) => doc.elements[i]);
+  const first = Math.min(...slots);
+  const rest = doc.elements.filter((e) => !els.includes(e));
+  const ordered = xyOrder(els.map((e) => ({ kind: e.kind, bbox: e.boxes[0].bbox }))).map((k) => els[k]);
+  rest.splice(first, 0, ...ordered);
+  doc.elements = rest;
+}
 // buttons = the same actions as the keys
 const ACT_KEY = { ok: "Enter", edit: "i", merge: "m", box: "b", addbox: "+", new: "n", del: "Delete" };
 document.querySelectorAll("#actions button").forEach((b) => (b.onclick = () => {
   const a = b.dataset.act;
   if (a === "up" || a === "down") return dispatchEvent(new KeyboardEvent("keydown", { key: a === "up" ? "ArrowUp" : "ArrowDown", altKey: true }));
+  if (a === "reorder") { reorderPage(pageNo); touch(); toast("このページの順番を位置から振り直しました"); return; }
   if (a === "del" && !confirm("この要素を削除しますか？")) return;
   dispatchEvent(new KeyboardEvent("keydown", { key: ACT_KEY[a] }));
 }));
@@ -318,6 +363,7 @@ addEventListener("mouseup", (ev) => {
     const e = elById(sel); const at = e ? doc.elements.indexOf(e) + 1 : doc.elements.length;
     const fresh = { id: newId(), kind: "paragraph", text, boxes: [{ page: pageNo, bbox }], source: "draft" };
     doc.elements.splice(at, 0, fresh); sel = fresh.id;
+    reorderPage(pageNo); // a new element takes its place by position, not after whatever was selected
   }
   drawMode = null; touch();
 });
@@ -345,6 +391,14 @@ $("prevPage").onclick = () => { pageNo--; renderPage(); };
 $("nextPage").onclick = () => { pageNo++; renderPage(); };
 $("docSel").onchange = () => openDoc($("docSel").value);
 $("saveBtn").onclick = () => save();
+$("showLabels").onchange = () => $("overlay").classList.toggle("nolabels", !$("showLabels").checked);
+$("resetBtn").onclick = async () => {
+  if (!confirm("この論文の確認をすべて消して、最初の下書きに戻しますか？（直前の状態は gold.json.bak に残ります）")) return;
+  dirty = false;
+  const r = await fetch(`/api/reset/${doc.id}`, { method: "POST" });
+  if (!r.ok) return toast(`戻せません: ${await r.text()}`);
+  await openDoc(doc.id); toast("最初の下書きに戻しました");
+};
 $("doneBtn").onclick = async () => {
   const left = doc.elements.filter((e) => e.flagged).length;
   if (left && !confirm(`要確認が ${left} 件残っています。確認を終えますか？`)) return;

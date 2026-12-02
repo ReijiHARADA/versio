@@ -43,6 +43,14 @@ http
       const id = parts[2] ?? parts[1];
       if (!id || !SAFE_ID.test(id)) return send(res, 404, "not found");
       if (parts[0] === "pdf") return send(res, 200, fs.readFileSync(path.join(goldDir, id, "source.pdf")), "application/pdf");
+      if (parts[0] === "api" && parts[1] === "reset" && req.method === "POST") {
+        const draft = path.join(goldDir, id, "draft.json");
+        if (!fs.existsSync(draft)) return send(res, 404, "no draft.json");
+        const file = path.join(goldDir, id, "gold.json");
+        if (fs.existsSync(file)) fs.copyFileSync(file, `${file}.bak`);
+        fs.copyFileSync(draft, file);
+        return send(res, 200, "reset");
+      }
       if (parts[0] === "api" && parts[1] === "doc") {
         const file = path.join(goldDir, id, "gold.json");
         if (req.method === "GET") return send(res, 200, fs.readFileSync(file), "application/json");

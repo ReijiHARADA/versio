@@ -138,7 +138,8 @@ function order(regions: Array<{ box: Bbox; kind?: GoldKind }>, _width: number): 
       const out: number[] = [];
       let prevBottom = -Infinity;
       for (const w of [...wide, -1]) {
-        const top = w < 0 ? Infinity : B(w)[1];
+        // Boundaries are the wide blocks' centres on both sides, so every block lands in exactly one segment.
+        const top = w < 0 ? Infinity : (B(w)[1] + B(w)[3]) / 2;
         const seg = rest.filter((i) => {
           const cy = (B(i)[1] + B(i)[3]) / 2;
           return cy >= prevBottom && cy < top;
@@ -157,7 +158,9 @@ function order(regions: Array<{ box: Bbox; kind?: GoldKind }>, _width: number): 
     if (bands.length > 1) return bands.flatMap(cut);
     return [...ids].sort((a, b) => B(a)[1] - B(b)[1] || B(a)[0] - B(b)[0]);
   };
-  return [...cut(body), ...chrome];
+  const out = [...cut(body), ...chrome];
+  if (new Set(out).size !== regions.length) throw new Error(`reading order lost blocks (${out.length}/${regions.length})`);
+  return out;
 }
 
 function refGold(p: ManifestPaper): ElementGold | null {
@@ -424,8 +427,10 @@ for (const id of ids) {
     elements: elements.filter((e) => e.kind !== "title"),
     review: [],
   };
+  // draft.json is the pristine draft the review screen's "最初からやり直す" restores.
+  fs.writeFileSync(path.join(goldDir, id, "draft.json"), `${JSON.stringify(doc, null, 1)}\n`);
   if (fs.existsSync(out) && !args.includes("--force")) {
-    console.log(`${id}: draft exists (use --force to rebuild)`);
+    console.log(`${id}: gold.json exists, only draft.json refreshed (use --force to replace gold.json)`);
     continue;
   }
   fs.writeFileSync(out, `${JSON.stringify(doc, null, 1)}\n`);
