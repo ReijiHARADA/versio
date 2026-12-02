@@ -3951,8 +3951,11 @@ function promoteCjkTitleLines(blocks: LayoutBlock[]): LayoutBlock[] {
     const line = block.lines[0];
     const first = next.lines[0];
     const text = block.text.trim();
-    if (!first || first.page !== line.page || first.column !== line.column || !cjkTitleLike(text) ||
-      /^[\d(（•・※*]/.test(text)) return block;
+    // (A numbered title, `4. 場面緘黙と他の障害との鑑別に用いられた手法`, `二 革命論と血統論`, is read without its number.)
+    const numbered = text.match(/^(?:\d{1,2}(?:[.．]\d{1,2})*[.．]?|[IVX]{1,4}[.．]|[一二三四五六七八九十]{1,3})\s*(.+)$/u);
+    const title = numbered ? numbered[1] : text;
+    if (!first || first.page !== line.page || first.column !== line.column || !cjkTitleLike(title) ||
+      /^[(（•・※*]/.test(text) || (!numbered && /^\d/.test(text))) return block;
     if (Math.abs(first.x - line.x) > line.fontSize * 0.5 || first.y - line.y > line.fontSize * 2.4 || first.y <= line.y ||
       Math.abs(first.fontSize - line.fontSize) > 0.6 || cjkCount(next.text) < 20 || line.width > first.width * 0.6) return block;
     return { ...block, role: "heading", cjkTitleLine: true };
