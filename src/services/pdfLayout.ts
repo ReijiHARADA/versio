@@ -1192,7 +1192,12 @@ function clusterItemsIntoLines(
       const maxX = Math.max(...groups[i].map((g) => g.x + g.width));
       const xNear = item.x >= minX - 24 && item.x <= maxX + 24;
       const dist = Math.abs(item.y - groupY[i]);
-      if (xNear && dist < fontBase * 0.95 && dist < bestDist) {
+      // A line of small type among other small lines (a reference list set at 6 pt under 9 pt text) is no superscript:
+      // its neighbours are its own lines, at its own line pitch (`… 2020;` 7 pt below `大塚 貴史: …`).
+      // (Only for CJK set one character per span, where pulling a line into its neighbour scrambles the characters.)
+      const smallLine = groups[i].every((groupItem) => groupItem.fontSize < fontBase * 0.82) &&
+        (cjkCount(item.text) > 0 || groups[i].some((groupItem) => cjkCount(groupItem.text) > 0));
+      if (xNear && dist < (smallLine ? Math.max(2.5, item.fontSize * 0.5) : fontBase * 0.95) && dist < bestDist) {
         best = i;
         bestDist = dist;
       }
