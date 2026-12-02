@@ -2445,6 +2445,9 @@ export function looksLikeAuthorList(text: string): boolean {
   if (looksLikeEmail(text) || looksLikeAffiliation(text) || looksLikeUrl(text)) return false;
   const t = layoutPlain(text).replace(/[*†‡§♠♣♡♢∗]/g, " ").replace(/\s+/g, " ").trim();
   if (t.length < 10 || t.length > 320 || /[.!?。！？:]$/.test(t)) return false;
+  // A citation's author run (`K. J. Kevin Feng, Tony W. Li, and Amy X. Zhang. 2023. Understanding Col-`, the line under
+  // `ACM Reference Format:`) goes on into its year and title: no byline does.
+  if (/\.\s+(?:19|20)\d{2}[a-z]?\.\s+\p{Lu}/u.test(t)) return false;
   // Title-topic stacks (`Documentation Time, Note Quality, and Clinician`)
   // share commas with bylines but are abstract nouns, not people.
   if (
@@ -2990,8 +2993,11 @@ function buildPageLines(
       ? splitCandidates.reduce((best, line) => (line.y < best.y ? line : best))
       : visible.find((line) => /^(abstract|introduction)$/i.test(line.text.trim()));
   if (layout.isMultiColumn && splitAt && page.pageNumber === 1) {
-    const masthead = visible.filter((line) => line.y < splitAt.y);
-    const body = visible.filter((line) => line.y >= splitAt.y);
+    // (A line level with the body-start heading, `the field [80] as well as …` at the top of the right column beside
+    // `ABSTRACT`, belongs to the body even when its baseline sits a hair higher.)
+    const bodyTop = splitAt.y - splitAt.fontSize * 0.5;
+    const masthead = visible.filter((line) => line.y < bodyTop);
+    const body = visible.filter((line) => line.y >= bodyTop);
     const mastheadLayout = layout.isAsymmetricRail && !layout.isMastheadRail ? { ...layout, isMultiColumn: false } : layout;
     return [...orderWithRegions(masthead, mastheadLayout, regions), ...orderWithRegions(body, layout, regions)];
   }
