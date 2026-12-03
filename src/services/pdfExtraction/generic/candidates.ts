@@ -179,6 +179,9 @@ function vectorFigureLabelEvidence(block: LayoutBlock, blocks?: LayoutBlock[], p
   const sentenceLikeProse = paragraphLike(block.text) && words.length >= 40 &&
     block.text.trim().split(/(?<=[.!?])\s+/).filter((sentence) => sentence.trim().length >= 24).length >= 2;
   if (sentenceLikeProse) return 0;
+  // (Japanese running text is set one character per span, so its spans fill many x bands like a diagram's labels;
+  // 30+ CJK characters with sentence punctuation are prose.)
+  if ((block.text.match(/[\u3040-\u30ff\u3400-\u9fff]/gu) ?? []).length >= 30 && /[。、，．]/u.test(block.text)) return 0;
   // Vector diagrams often expose a large graphics stream but no image
   // placement. A nearby Figure caption gives a document-level anchor for
   // short, punctuation-free labels above it. This path is intentionally
