@@ -1,0 +1,80 @@
+/*
+ * Shared look of every action menu (paper card, library sort, tag, note and folder menus).
+ * Components keep their own positioning and compose these for the surface, rows, separators and labels.
+ */
+
+.panel {
+  composes: surface from "./squircle.module.css";
+  padding: var(--spacing-xs-plus);
+  border: 1px solid transparent;
+  --sq-line: var(--color-border-light);
+  --sq-bw: 1px;
+  --sq-fill: var(--sq-fill-md);
+  --sq-ring: var(--sq-ring-md);
+  border-radius: var(--sq-radius-md);
+  --sq-bg: var(--color-bg);
+  box-shadow: 0 8px 24px var(--color-shadow);
+}
+
+.item {
+  composes: surface from "./squircle.module.css";
+  position: relative;
+  --sq-fill: var(--sq-fill-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  width: 100%;
+  /* ~28px rows, close to a native macOS menu. */
+  padding: var(--spacing-xs-plus) var(--spacing-sm-mid);
+  border: none;
+  --sq-bg: transparent;
+  color: var(--color-text);
+  border-radius: var(--sq-radius-sm);
+  font: inherit;
+  font-size: var(--font-size-small);
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover:not(:disabled) {
+  --sq-bg: var(--color-bg-secondary);
+}
+
+.item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.item.danger {
+  color: var(--color-danger-static);
+}
+
+.item.danger:hover:not(:disabled) {
+  --sq-bg: var(--color-danger-surface);
+  color: var(--color-danger-static);
+}
+
+.separator {
+  height: 1px;
+  margin: var(--spacing-xs) var(--spacing-xs-plus);
+  background: var(--color-border-light);
+}
+
+/* A small heading inside the menu ("タグ", "#tag"), aligned with the item text. */
+.label {
+  margin: 0;
+  padding: var(--spacing-xs-plus) var(--spacing-sm-mid) var(--spacing-2xs);
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--spacing-sm) var(--spacing-sm-mid);
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
