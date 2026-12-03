@@ -26,6 +26,8 @@
   .box .num { position: absolute; left: -1px; top: -15px; font-size: 10px; line-height: 14px; padding: 0 3px; color: #fff; white-space: nowrap; }
   .box.flag { border-style: dashed; }
   .box.sel { outline: 3px solid var(--sel); outline-offset: 1px; z-index: 5; }
+  .box.multi { outline: 2px solid var(--sel); outline-offset: 1px; background: rgba(47,111,237,.10) !important; z-index: 4; }
+  #lasso { position: absolute; border: 1px solid var(--sel); background: rgba(47,111,237,.08); pointer-events: none; display: none; }
   #drawRect { position: absolute; border: 2px dashed var(--sel); background: rgba(47,111,237,.08); pointer-events: none; display: none; }
   aside { border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
   .tabs { display: flex; border-bottom: 1px solid var(--line); }
@@ -34,6 +36,7 @@
   #list { overflow: auto; flex: 1; }
   .row { padding: 6px 10px; border-bottom: 1px solid var(--line); cursor: pointer; display: grid; grid-template-columns: 34px 78px 1fr; gap: 6px; }
   .row.sel { background: color-mix(in srgb, var(--sel) 12%, transparent); }
+  .row.multi { background: color-mix(in srgb, var(--sel) 8%, transparent); box-shadow: inset 3px 0 0 var(--sel); }
   .row .k { font-size: 11px; font-weight: 600; }
   .row .t { white-space: pre-wrap; word-break: break-word; max-height: 4.5em; overflow: hidden; }
   .row.sel .t { max-height: none; }
@@ -71,7 +74,7 @@
   <button id="doneBtn" class="primary">確認を終える</button>
 </header>
 <main>
-  <div id="pageWrap"><div id="stage"><canvas id="canvas"></canvas><div id="overlay"></div><div id="drawRect"></div></div></div>
+  <div id="pageWrap"><div id="stage"><canvas id="canvas"></canvas><div id="overlay"></div><div id="drawRect"></div><div id="lasso"></div></div></div>
   <aside>
     <div class="tabs">
       <button data-tab="flagged" class="on">要確認</button>
@@ -110,7 +113,7 @@
       </div>
     </div>
     <div id="help"><b>使い方</b>: 右の一覧で要素を選ぶ → 左のページで枠と文字を見比べる → 正しければ「✓ 正しい」、違えば下のボタンで直す。全部見たら右上の「確認を終える」。キーボードでも操作できます:<br>
-      <kbd>Enter</kbd> 確認済み（次の要確認へ） <kbd>J</kbd>/<kbd>K</kbd> 次/前 <kbd>I</kbd> 文字を直す <kbd>M</kbd> 次と結合 <kbd>Delete</kbd> 削除
+      <b>複数選択</b>: ⌘/Shift を押しながらクリック、またはページ上をドラッグで囲む（削除・種類・正しい・結合がまとめて効く、Esc で解除）<br><kbd>Enter</kbd> 確認済み（次の要確認へ） <kbd>J</kbd>/<kbd>K</kbd> 次/前 <kbd>I</kbd> 文字を直す <kbd>M</kbd> 次と結合 <kbd>Delete</kbd> 削除
       <kbd>⌥↑</kbd>/<kbd>⌥↓</kbd> 順番を移動 <kbd>B</kbd> 枠を描き直す（ドラッグ） <kbd>V</kbd> 枠の表示を切り替え <kbd>+</kbd> 枠を足す（段・ページをまたぐ段落の続き、図のもう一つのパネル） <kbd>N</kbd> 枠を描いて新しい要素（中の文字を自動で入れる）<br>
       種類: <kbd>P</kbd> 段落 <kbd>H</kbd> 見出し(<kbd>1</kbd>-<kbd>4</kbd> 階層) <kbd>A</kbd> 要旨 <kbd>L</kbd> 箇条書き <kbd>C</kbd> キャプション <kbd>F</kbd> 脚注 <kbd>R</kbd> 参考文献 <kbd>X</kbd> 欄外 <kbd>G</kbd> 図 <kbd>T</kbd> 表 <kbd>E</kbd> 数式 <kbd>W</kbd> 著者 <kbd>Y</kbd> 所属
     </div>
@@ -158,8 +161,16 @@ async function save(quiet) {
 }
 const elById = (id) => doc.elements.find((e) => e.id === id);
 const elPage = (e) => e.boxes[0]?.page ?? null;
+/** Several elements can be selected (⌘/Shift-click, or drag a rectangle on the page); `sel` is the main one. */
+let multi = new Set();
+const targets = () => (multi.size > 1 ? doc.elements.filter((x) => multi.has(x.id)) : [elById(sel)].filter(Boolean));
+function toggle(id) {
+  if (multi.has(id) && multi.size > 1) { multi.delete(id); if (sel === id) sel = [...multi][0]; }
+  else { multi.add(id); sel = id; }
+  render();
+}
 function select(id, jump = true) {
-  sel = id; const e = id && elById(id);
+  sel = id; multi = new Set(id ? [id] : []); const e = id && elById(id);
   if (e && jump && elPage(e) && elPage(e) !== pageNo) { pageNo = elPage(e); renderPage(); }
   render();
   document.querySelector(".row.sel")?.scrollIntoView({ block: "nearest" });
@@ -201,26 +212,26 @@ function textInBox(page, b) {
 function render() {
   if (!doc) return;
   const flagged = doc.elements.filter((e) => e.flagged).length;
-  $("progress").textContent = `要確認 残り ${flagged}・要素 ${doc.elements.length}${dirty ? "・未保存" : ""}`;
+  $("progress").textContent = `要確認 残り ${flagged}・要素 ${doc.elements.length}${multi.size > 1 ? `・${multi.size} 個を選択中` : ""}${dirty ? "・未保存" : ""}`;
   $("pageLabel").textContent = `${pageNo} / ${pdf?.numPages ?? "?"}`;
   // boxes
   const ov = $("overlay"); ov.innerHTML = "";
   doc.elements.forEach((e, i) => e.boxes.forEach((b) => {
     if (b.page !== pageNo) return;
     const d = document.createElement("div");
-    d.className = `box${e.flagged ? " flag" : ""}${e.id === sel ? " sel" : ""}`;
+    d.className = `box${e.flagged ? " flag" : ""}${e.id === sel ? " sel" : multi.has(e.id) ? " multi" : ""}`;
     const [x0, y0, x1, y1] = b.bbox;
     Object.assign(d.style, { left: `${x0 * scale}px`, top: `${y0 * scale}px`, width: `${(x1 - x0) * scale}px`, height: `${(y1 - y0) * scale}px`, borderColor: COLORS[e.kind] || "#000", background: e.id === sel ? "rgba(47,111,237,.10)" : "transparent" });
     d.innerHTML = `<span class="num" style="background:${COLORS[e.kind] || "#000"}">${i + 1} ${NAMES[e.kind] || e.kind}${e.kind === "heading" ? e.level ?? "" : ""}</span>`;
-    d.onmousedown = (ev) => { if (!drawMode) { ev.stopPropagation(); select(e.id, false); } };
+    d.onmousedown = (ev) => { if (!drawMode) { ev.stopPropagation(); if (ev.shiftKey || ev.metaKey) toggle(e.id); else select(e.id, false); } };
     ov.appendChild(d);
   }));
   // list
   const cur = sel && elById(sel); if (cur) $("kindSel").value = cur.kind;
   if (tab === "meta") return;
   const rows = doc.elements.map((e, i) => ({ e, i })).filter(({ e }) => (tab === "flagged" ? e.flagged || e.id === sel : elPage(e) === pageNo || (!elPage(e) && e.id === sel)));
-  $("list").innerHTML = rows.map(({ e, i }) => `<div class="row${e.id === sel ? " sel" : ""}" data-id="${e.id}"><div class="o">${i + 1}<br>p${elPage(e) ?? "—"}</div><div class="k" style="color:${COLORS[e.kind]}">${NAMES[e.kind] || e.kind}${e.kind === "heading" ? ` ${e.level ?? ""}` : ""}</div><div class="t">${esc(e.kind === "table" && e.cells ? e.cells.map((r) => r.join(" | ")).join("\n") : e.text || (e.kind === "figure" ? "（図）" : ""))}</div>${e.flagged ? `<div class="f">⚠ ${esc(e.flagged)}</div>` : ""}</div>`).join("") || `<div class="row"><div></div><div></div><div class="t">${tab === "flagged" ? "要確認はありません。ページを順に見て、枠と順番を確かめてください。" : "このページに要素はありません"}</div></div>`;
-  $("list").querySelectorAll(".row[data-id]").forEach((r) => (r.onclick = () => select(r.dataset.id)));
+  $("list").innerHTML = rows.map(({ e, i }) => `<div class="row${e.id === sel ? " sel" : multi.has(e.id) ? " multi" : ""}" data-id="${e.id}"><div class="o">${i + 1}<br>p${elPage(e) ?? "—"}</div><div class="k" style="color:${COLORS[e.kind]}">${NAMES[e.kind] || e.kind}${e.kind === "heading" ? ` ${e.level ?? ""}` : ""}</div><div class="t">${esc(e.kind === "table" && e.cells ? e.cells.map((r) => r.join(" | ")).join("\n") : e.text || (e.kind === "figure" ? "（図）" : ""))}</div>${e.flagged ? `<div class="f">⚠ ${esc(e.flagged)}</div>` : ""}</div>`).join("") || `<div class="row"><div></div><div></div><div class="t">${tab === "flagged" ? "要確認はありません。ページを順に見て、枠と順番を確かめてください。" : "このページに要素はありません"}</div></div>`;
+  $("list").querySelectorAll(".row[data-id]").forEach((r) => (r.onclick = (ev) => (ev.shiftKey || ev.metaKey ? toggle(r.dataset.id) : select(r.dataset.id))));
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -268,18 +279,25 @@ addEventListener("keydown", (ev) => {
   if ((ev.metaKey || ev.ctrlKey) && k === "s") { ev.preventDefault(); save(); return; }
   if (ev.metaKey || ev.ctrlKey) return;
   if (!e && !["n"].includes(k)) return;
-  if (ev.key === "Enter") { delete e.flagged; const nx = nextFlagged(e.id); touch(); select(nx ?? e.id); }
+  if (ev.key === "Escape" && multi.size > 1) { select(sel, false); }
+  else if (ev.key === "Enter") { const ts = targets(); ts.forEach((t) => delete t.flagged); const nx = nextFlagged(ts[ts.length - 1].id); touch(); select(nx ?? e.id); }
   else if (k === "j" || k === "k") { const list = tab === "flagged" ? doc.elements.filter((x) => x.flagged || x.id === sel) : doc.elements; const i = list.indexOf(e) + (k === "j" ? 1 : -1); if (list[i]) select(list[i].id); }
   else if (ev.altKey && ev.key === "ArrowUp") move(-1);
   else if (ev.altKey && ev.key === "ArrowDown") move(1);
-  else if (ev.key === "Delete" || ev.key === "Backspace") { const i = doc.elements.indexOf(e); doc.elements.splice(i, 1); touch(); select(doc.elements[Math.min(i, doc.elements.length - 1)]?.id, false); }
+  else if (ev.key === "Delete" || ev.key === "Backspace") {
+    const ts = targets(); const i = doc.elements.indexOf(ts[0]);
+    doc.elements = doc.elements.filter((x) => !ts.includes(x)); touch();
+    select(doc.elements[Math.min(i, doc.elements.length - 1)]?.id, false);
+    if (ts.length > 1) toast(`${ts.length} 個を削除しました`);
+  }
+  else if (k === "m" && multi.size > 1) { const ts = targets(); const head = ts[0]; for (const nx of ts.slice(1)) joinInto(head, nx); doc.elements = doc.elements.filter((x) => !ts.slice(1).includes(x)); touch(); select(head.id, false); toast(`${ts.length} 個を 1 つにまとめました`); }
   else if (k === "m") { const i = doc.elements.indexOf(e); const nx = doc.elements[i + 1]; if (!nx) return; const cjk = /[　-ヿ一-鿿]/; e.text = !e.text ? nx.text : !nx.text ? e.text : /\p{Ll}-$/u.test(e.text) ? `${e.text}\n${nx.text}` : cjk.test(e.text.slice(-1)) && cjk.test(nx.text[0]) ? e.text + nx.text : `${e.text} ${nx.text}`; e.boxes.push(...nx.boxes); doc.elements.splice(i + 1, 1); touch(); }
   else if (k === "i") { ev.preventDefault(); openEditor(); }
   else if (k === "+" || k === "=") { drawMode = "add"; toast("足す枠をドラッグで描いてください（今の枠は残り、枠の中の文字が後ろに続きます）"); }
   else if (k === "b") { drawMode = "box"; toast("枠をドラッグで描いてください（このページの枠を置き換えます）"); }
   else if (k === "n") { drawMode = "new"; toast("新しい要素の枠をドラッグで描いてください"); }
   else if (/^[1-4]$/.test(k) && e.kind === "heading") { e.level = Number(k); touch(); }
-  else if (KEYS[k]) { e.kind = KEYS[k]; if (e.kind === "heading" && !e.level) e.level = 1; if (e.kind === "table" && !e.cells) e.cells = [[e.text]]; touch(); }
+  else if (KEYS[k]) { setKind(KEYS[k]); }
   else return;
   ev.preventDefault();
 });
@@ -323,13 +341,22 @@ function reorderPage(p) {
   rest.splice(first, 0, ...ordered);
   doc.elements = rest;
 }
+function setKind(kind) {
+  for (const t of targets()) { t.kind = kind; if (kind === "heading" && !t.level) t.level = 1; if (kind === "table" && !t.cells) t.cells = [[t.text]]; syncEmails(t); }
+  touch();
+}
+function joinInto(a, b) {
+  const cjk = /[\u3000-\u30ff\u4e00-\u9fff]/;
+  a.text = !a.text ? b.text : !b.text ? a.text : /\p{Ll}-$/u.test(a.text) ? `${a.text}\n${b.text}` : cjk.test(a.text.slice(-1)) && cjk.test(b.text[0]) ? a.text + b.text : `${a.text} ${b.text}`;
+  a.boxes.push(...b.boxes);
+}
 // buttons = the same actions as the keys
 const ACT_KEY = { ok: "Enter", edit: "i", merge: "m", box: "b", addbox: "+", new: "n", del: "Delete" };
 document.querySelectorAll("#actions button").forEach((b) => (b.onclick = () => {
   const a = b.dataset.act;
   if (a === "up" || a === "down") return dispatchEvent(new KeyboardEvent("keydown", { key: a === "up" ? "ArrowUp" : "ArrowDown", altKey: true }));
   if (a === "reorder") { reorderPage(pageNo); touch(); toast("このページの順番を位置から振り直しました"); return; }
-  if (a === "del" && !confirm("この要素を削除しますか？")) return;
+  if (a === "del" && !confirm(multi.size > 1 ? `選んだ ${multi.size} 個を削除しますか？` : "この要素を削除しますか？")) return;
   dispatchEvent(new KeyboardEvent("keydown", { key: ACT_KEY[a] }));
 }));
 $("kindSel").innerHTML = Object.entries(NAMES).filter(([k]) => k !== "title").map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
@@ -339,19 +366,38 @@ function syncEmails(e) {
   doc.meta.emails = [...new Set([...(doc.meta.emails || []), ...found])];
   fillMeta();
 }
-$("kindSel").onchange = () => { const e = elById(sel); if (!e) return; e.kind = $("kindSel").value; syncEmails(e); if (e.kind === "heading" && !e.level) e.level = 1; if (e.kind === "table" && !e.cells) e.cells = [[e.text]]; touch(); };
+$("kindSel").onchange = () => { if (!elById(sel)) return; setKind($("kindSel").value); $("kindSel").blur(); };
 // drawing boxes
 let start = null;
+let lasso = null;
 $("stage").addEventListener("mousedown", (ev) => {
-  if (!drawMode) return;
+  if (!drawMode) {
+    // drag on the page = select every element whose box touches the rectangle (Shift / ⌘ adds to the selection)
+    const r = $("stage").getBoundingClientRect(); lasso = { x: ev.clientX - r.left, y: ev.clientY - r.top, add: ev.shiftKey || ev.metaKey };
+    Object.assign($("lasso").style, { display: "block", left: `${lasso.x}px`, top: `${lasso.y}px`, width: "0px", height: "0px" });
+    return;
+  }
   const r = $("stage").getBoundingClientRect(); start = [ev.clientX - r.left, ev.clientY - r.top];
   Object.assign($("drawRect").style, { display: "block", left: `${start[0]}px`, top: `${start[1]}px`, width: "0px", height: "0px" });
 });
 addEventListener("mousemove", (ev) => {
+  if (lasso) { const r = $("stage").getBoundingClientRect(); const x = ev.clientX - r.left, y = ev.clientY - r.top; Object.assign($("lasso").style, { left: `${Math.min(x, lasso.x)}px`, top: `${Math.min(y, lasso.y)}px`, width: `${Math.abs(x - lasso.x)}px`, height: `${Math.abs(y - lasso.y)}px` }); return; }
   if (!start) return; const r = $("stage").getBoundingClientRect(); const x = ev.clientX - r.left, y = ev.clientY - r.top;
   Object.assign($("drawRect").style, { left: `${Math.min(x, start[0])}px`, top: `${Math.min(y, start[1])}px`, width: `${Math.abs(x - start[0])}px`, height: `${Math.abs(y - start[1])}px` });
 });
 addEventListener("mouseup", (ev) => {
+  if (lasso) {
+    const r = $("stage").getBoundingClientRect(); const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    const rect = [Math.min(x, lasso.x) / scale, Math.min(y, lasso.y) / scale, Math.max(x, lasso.x) / scale, Math.max(y, lasso.y) / scale];
+    $("lasso").style.display = "none"; const add = lasso.add; lasso = null;
+    if (rect[2] - rect[0] < 3 && rect[3] - rect[1] < 3) return;
+    const hit = doc.elements.filter((e) => e.boxes.some((b) => b.page === pageNo && b.bbox[0] < rect[2] && b.bbox[2] > rect[0] && b.bbox[1] < rect[3] && b.bbox[3] > rect[1]));
+    if (!add) multi = new Set();
+    for (const e of hit) multi.add(e.id);
+    if (hit.length) sel = hit[0].id;
+    render(); if (hit.length) toast(`${multi.size} 個を選択しました`);
+    return;
+  }
   if (!start) return; const r = $("stage").getBoundingClientRect(); const x = ev.clientX - r.left, y = ev.clientY - r.top;
   const bbox = [Math.min(x, start[0]) / scale, Math.min(y, start[1]) / scale, Math.max(x, start[0]) / scale, Math.max(y, start[1]) / scale].map((v) => Math.round(v * 10) / 10);
   start = null; $("drawRect").style.display = "none";
