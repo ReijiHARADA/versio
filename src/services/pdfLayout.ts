@@ -4159,6 +4159,28 @@ function rejoinCaptionTails(blocks: LayoutBlock[]): LayoutBlock[] {
       result[k] = { ...note, role: "footnote" };
     }
   }
+  // Long note runs (law papers) start above the bottom-of-page footnote zone: the numbered notes there stay
+  // paragraphs while the ones below become footnotes. A numbered small-type paragraph stacked right on top
+  // of a footnote, flush with it and in its type size, is the top of the same run.
+  for (let k = result.length - 1; k > 0; k -= 1) {
+    const note = result[k];
+    const above = result[k - 1];
+    if (note.role !== "footnote" || (above.role !== "paragraph" && above.role !== "table") || note.lines.length === 0 || above.lines.length === 0) continue;
+    const first = note.lines[0];
+    const last = above.lines[above.lines.length - 1];
+    if (above.lines.some((l) => l.page !== first.page) || first.y <= last.y) continue;
+    const noteFont = median(note.lines.map((l) => l.fontSize));
+    const aboveFont = median(above.lines.map((l) => l.fontSize));
+    if (aboveFont > body * 0.9 || Math.abs(aboveFont - noteFont) > 0.5) continue;
+    if (first.y - last.y > noteFont * 2.5 || Math.abs(above.lines[0].x - first.x) > 3) continue;
+    // The notes number on: the line-leading numbers above run 61, 62, … up to the one before the footnote's.
+    // (A wrapped line can start with a page number, `110-141頁…`; only the next note number counts.)
+    const lead = (text: string) => Number(/^(\d{1,3})(?:\s|(?=\D))/.exec(text.trim())?.[1] ?? NaN);
+    let mark = lead(above.lines[0].text);
+    for (const l of above.lines.slice(1)) if (lead(l.text) === mark + 1) mark += 1;
+    if (!(mark + 1 === lead(note.text))) continue;
+    result[k - 1] = { ...above, role: "footnote" };
+  }
   return result;
 }
 
