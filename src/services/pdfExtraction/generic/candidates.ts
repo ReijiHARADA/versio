@@ -1533,18 +1533,21 @@ export function generateGenericCandidates(pages: ExtractedPage[]): GenericExtrac
     // narrative block: this is the higher-cost error because it makes body
     // text disappear from translation.  A genuinely table-like descriptive
     // cell without sentence structure remains eligible for table recovery.
+    // Japanese prose: two or more sentences of 20+ CJK characters (`…14.7% である。1.2.3 で先述のように…。`).
+    const cjkNarrative = block.text.split(/(?<=。)/u).filter((sentence) =>
+      (sentence.match(/[\u3040-\u30ff\u3400-\u9fff]/gu) ?? []).length >= 20 && /。\s*$/u.test(sentence)).length >= 2;
     const narrativeTableConflict = paragraphLike(block.text) &&
       block.text.trim().split(/(?<=[.!?])\s+/).filter((sentence) =>
         sentence.trim().split(/\s+/).filter(Boolean).length >= 8
       ).length >= 2 &&
-      block.text.trim().split(/\s+/).filter(Boolean).length >= 32;
+      block.text.trim().split(/\s+/).filter(Boolean).length >= 32 || cjkNarrative;
     const pageGrid = pageGridEvidence(block, blocks);
     const proseCellGrid = proseCellGridEvidence(block, blocks, layout?.pageWidth ?? 612);
     const cjkComparisonRow = cjkComparisonTableRow(block, blocks);
     const chartLabels = chartLabelEvidence(block, blocks);
     const axisLabels = axisLabelEvidence(block, blocks);
     const imageLabels = imageOverlapLabelEvidence(block, pages.find((page) => page.pageNumber === block.pageStart));
-    const vectorLabels = vectorFigureLabelEvidence(block, blocks, pages.find((page) => page.pageNumber === block.pageStart));
+    const vectorLabels = cjkNarrative ? 0 : vectorFigureLabelEvidence(block, blocks, pages.find((page) => page.pageNumber === block.pageStart));
     const fragmentedLabels = fragmentedGraphicLabelEvidence(block, blocks);
     const figureCaptionDiagram = figureCaptionDiagramEvidence(block, blocks, pages.find((page) => page.pageNumber === block.pageStart));
     const denseVectorPanel = denseVectorPanelEvidence(block, blocks, pages.find((page) => page.pageNumber === block.pageStart));
