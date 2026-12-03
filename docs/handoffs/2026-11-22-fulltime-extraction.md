@@ -8,7 +8,7 @@ status: draft
 
 # 引き継ぎ：抽出・翻訳の残りを続けて直す
 
-最終更新 2026-12-02。作業内容（現状値・見送ったこと・測り方）は [extraction-next-steps.md](../extraction-next-steps.md)。
+最終更新 2026-12-04。作業内容（現状値・見送ったこと・測り方）は [extraction-next-steps.md](../extraction-next-steps.md)。
 
 ## 依頼
 
@@ -47,6 +47,7 @@ status: draft
 - 2026-12-02 続き: 核の正解の作成側で「main の抽出は J-STAGE の自然言語処理の論文で大きく崩れる」と分かったので日本語の論文を直した（#702・#704・#707・#711・#712・#715、内容は [extraction-next-steps.md](../extraction-next-steps.md) の「日本語の論文」）。英語の dev 全件は変化なし（`zrx` = `zrw`、#711 は `zry` で ±0）。別セッションから報告のあった「arXiv の縦書きスタンプで要旨が消える」（2608.17297）は main の `extractFromPages` では再現しなかった（相手のセッションが終わっていて未確認のまま）。
 - 2026-12-02 続き 2: 日本語 #718・#719、ユーザーの CHI '23 論文（`test-data/user-papers/chi23-collab-ux.pdf`）と ACM 形式の HCI 論文: #721（右段の先頭行がマストヘッドに入る・`ACM Reference Format:` の次の行が著者行になる）、#723（大文字の番号付き節見出し `2 BACKGROUND AND RELATED WORK` を柱と誤認しない）、#724（題の 2 行目 `for 3D Objects` を人名と誤認しない）。dev 全件は `zs6`（main #724 相当: intact 97.9%、警告 1,239、誤警告 126）。評価用 split は `zs2-test`（main #719: 97.5% / 警告 749 / 誤警告 89 / 壊れた段落 617）。CHI 論文の残り（図の中のベクター文字が偽の表・段落になる、図だけのページをまたぐ続き）は図の範囲の判定の問題で、レイアウトモデルのブランチが扱っている。
 - 2026-12-02 続き 3: #726 ACM の番号付き見出しの折り返し（番号の後ろに揃えた 2 行目）、#727 参考文献の後ろの付録の見出し（`A.1 …`、`Appendix`。付録の中では英字番号の見出しだけ。ACL の正しい見出し +44、精度 91.6% を維持）、#728 `GOLD_DIR=hci-gold` で HCI 30 本を監査・採点できるように（main #727: 題 83.3% / 著者 87.9% / 見出しの精度 71.6% / 段落 94.9% / 表のセル 40.1%。正解は未確認の下書きで、題 3 本・節見出しの形式は下書き側の誤り）、#729 1 ページ目の題が柱のパターンとして消える・所属の行を題として切り出す（HCI の題 86.7%）。基準 run は dev 全件 `zt0`（intact 97.9%、警告 1,238）。
+- 2026-12-04: 日本語の論文 #737〜#742（内容は [extraction-next-steps.md](../extraction-next-steps.md) の「日本語の論文」）。**和文の本文が図の中の文字・表として大量に消えていた**のを #740・#741 で直した。基準 run は dev 全件 `zt6`（main #742 相当: intact 97.9%、警告 1,236）。
 - 並行作業: 別セッションがブランチ `exp/layout-model`（PR なし）でレイアウト検出モデル主導の抽出を開発中（[2026-12-01-layout-model.md](./2026-12-01-layout-model.md)）。`relationResolver.ts`（`pageBoundaryContinuationRelations`）や ACM 形式の著者行・`modelLock.ts` に当たる箇所を main で触るときは、そのセッションに一言送る。ユーザーが読む ACM 形式の HCI 論文は今の物差しに入っていない（あちらの `test-data/hci-gold/`）。
 - 注意: 2026-12-01 夜はマシンの負荷が高く（load 約 100、他の作業の Python）、実論文テストの `authorProjection` の 1 件と `pipeline` の数件が 60 秒の時間切れで落ちる（main でも同じ）。単独で流し直して確かめる。
 - 注意: PR のマージは `gh pr create` の出力の番号だけを使う。推測した番号で別セッションの #678 をマージしてしまい、#680 で戻した。
