@@ -1121,6 +1121,18 @@ function clusterItemsIntoLines(
   const primary = bodyItems.length > 0 ? bodyItems : items;
 
   const sorted = [...primary].sort((a, b) => a.y - b.y || a.x - b.x);
+  // The start of a line is no margin annotation when its words run on, word gap by word gap, into the line
+  // (`帝国憲法下の…制限` + `に抑制的な…`: a float jitter in y let the right part open the line first).
+  const bridgedToLine = (item: ExtractedTextItem, lineStart: number): boolean => {
+    const row = primary.filter((other) => Math.abs(other.y - item.y) <= 0.5 && other.x >= item.x).sort((a, b) => a.x - b.x);
+    let right = item.x + item.width;
+    for (const other of row) {
+      if (other.x - right > fontBase * 1.2) break;
+      right = Math.max(right, other.x + other.width);
+      if (right >= lineStart - 1) return true;
+    }
+    return false;
+  };
   const groups: ExtractedTextItem[][] = [];
   const groupY: number[] = [];
 
@@ -1141,7 +1153,8 @@ function clusterItemsIntoLines(
       const detachedMarginAnnotation =
         item.width < 140 &&
         maxX - minX > 220 &&
-        item.x + item.width < minX - Math.max(36, fontBase * 4);
+        item.x + item.width < minX - Math.max(36, fontBase * 4) &&
+        !bridgedToLine(item, minX);
       const existingGroupWidth = maxX - minX;
       const groupFont = median(groups[i].map((groupItem) => groupItem.fontSize));
       // A small left publication rail (dates, received/accepted labels, etc.)
