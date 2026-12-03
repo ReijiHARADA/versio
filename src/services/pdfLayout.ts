@@ -5442,7 +5442,9 @@ function markTablePageText(blocks: LayoutBlock[], lines: LayoutLine[], documentF
   return blocks.map((block) =>
     block.role === "paragraph" &&
       Array.from({ length: block.pageEnd - block.pageStart + 1 }, (_, i) => block.pageStart + i).every((page) => tablePages.has(page)) &&
-      median(block.lines.map((line) => line.fontSize)) < bodyFont * 0.92
+      median(block.lines.map((line) => line.fontSize)) < bodyFont * 0.92 &&
+      // (Japanese prose set small, a quotation or a note on a table page, is not a cell: two full sentences.)
+      block.text.split(/(?<=。)/u).filter((sentence) => cjkCount(sentence) >= 20 && /。\s*$/u.test(sentence)).length < 2
       ? { ...block, role: "table" as const, tablePageText: true }
       : block);
 }
