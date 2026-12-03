@@ -4173,6 +4173,8 @@ function rejoinCaptionTails(blocks: LayoutBlock[]): LayoutBlock[] {
     const aboveFont = median(above.lines.map((l) => l.fontSize));
     if (aboveFont > body * 0.9 || Math.abs(aboveFont - noteFont) > 0.5) continue;
     if (first.y - last.y > noteFont * 2.5 || Math.abs(above.lines[0].x - first.x) > 3) continue;
+    // (One flush note column, at most a hanging indent past the marker; not table cells across the page.)
+    if ([...above.lines, ...note.lines].some((l) => l.x < first.x - 3 || l.x > first.x + 12)) continue;
     // The notes number on: the line-leading numbers above run 61, 62, … up to the one before the footnote's.
     // (A wrapped line can start with a page number, `110-141頁…`; only the next note number counts.)
     const lead = (text: string) => Number(/^(\d{1,3})(?:\s|(?=\D))/.exec(text.trim())?.[1] ?? NaN);
