@@ -1503,8 +1503,10 @@ export function generateGenericCandidates(pages: ExtractedPage[]): GenericExtrac
     const confidence = Math.min(0.95, (base + scored.score) / 2);
     const boxes = block.lines.map((line) => line.bbox);
     const layoutRole = layoutRoleToCanonical(block.role);
+    // (A numbered section title, `IV. COVID-19 対策への適用`, runs longer than a bare one.)
+    const numberedTitle = /^(?:[IVX]{1,5}|\d{1,2}(?:[.．-]\d{1,2}){0,3})[.．]?\s/u.test(block.text.trim());
     const denseCjkBody = layoutRole === "heading" && !block.cjkTitleLine && /[\u3400-\u9fff]/u.test(block.text) &&
-      (block.text.trim().length > 18 || /[，。；：]/u.test(block.text));
+      (block.text.trim().length > (numberedTitle ? 32 : 18) || /[，。；：]/u.test(block.text));
     const numericRow = layoutRole === "heading" && /^[\d\s.,+\-–—=()]+$/.test(block.text.trim());
     const mathRow = layoutRole === "heading" && /[∥∑∫√∞≈≠≤≥±∂∇×÷]/u.test(block.text);
     const nearbyTableCaption = blocks.some((candidate) => candidate.role === "table_caption" &&
