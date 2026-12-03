@@ -1538,7 +1538,9 @@ export function generateGenericCandidates(pages: ExtractedPage[]): GenericExtrac
     // cell without sentence structure remains eligible for table recovery.
     // Japanese prose: two or more sentences of 20+ CJK characters (`…14.7% である。1.2.3 で先述のように…。`).
     const cjkNarrative = block.text.split(/(?<=。)/u).filter((sentence) =>
-      (sentence.match(/[\u3040-\u30ff\u3400-\u9fff]/gu) ?? []).length >= 20 && /。\s*$/u.test(sentence)).length >= 2;
+      (sentence.match(/[\u3040-\u30ff\u3400-\u9fff]/gu) ?? []).length >= 20 && /。\s*$/u.test(sentence)).length >= 2 &&
+      // (Not table rows around a question cell: `…選んでください。 168 115 53 … 100.0% 68.5%`.)
+      (block.text.match(/\d+(?:\.\d+)?%?/g) ?? []).length <= (block.text.match(/[\u3040-\u30ff\u3400-\u9fff]/gu) ?? []).length * 0.1;
     const narrativeTableConflict = paragraphLike(block.text) &&
       block.text.trim().split(/(?<=[.!?])\s+/).filter((sentence) =>
         sentence.trim().split(/\s+/).filter(Boolean).length >= 8
@@ -2142,7 +2144,8 @@ export function generateGenericCandidates(pages: ExtractedPage[]): GenericExtrac
         reason: "repeated native column anchors across a page-level numeric grid",
       });
     }
-    if (highConfidenceTableEvidence.length > 0) {
+    // (Prose that only sits near a table keeps its role: no row evidence for the resolver to turn it into a table.)
+    if (highConfidenceTableEvidence.length > 0 && (!narrativeTableConflict || block.role === "table")) {
       evidence.push({
         source: "geometry" as EvidenceSource,
         label: "table-row-geometry",
