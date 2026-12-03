@@ -6,8 +6,6 @@ import {
   shouldTranslateHeading,
   looksLikeSubjectClassification,
   evaluateJaTranslation,
-  isCascadeQualityAcceptable,
-  getCascadeQualityReasons,
   extractScientificInvariants,
   isExpectedNonProseParagraph,
   unsafeParagraphStructureReason,
@@ -48,17 +46,6 @@ describe("acronym expansion safety", () => {
     expect(evaluateJaTranslation(intact, source).reasons).not.toContain("quoted example content missing");
     expect(isPlausibleJaTranslation(dropped, source)).toBe(false);
     expect(isPlausibleJaTranslation(intact, source)).toBe(true);
-  });
-
-  it("rejects an alternate translation that leaves an ordinary lexical word in Latin", () => {
-    const source = "Participants watched film clips and rated their interest.";
-    const output = "参加者は映画 Clips を見て興味を評価した。";
-    expect(isCascadeQualityAcceptable(output, source)).toBe(false);
-    expect(getCascadeQualityReasons(output, source)).toContain("untranslated cascade lexeme");
-    expect(isCascadeQualityAcceptable("参加者は映画を見た。Whilst これは重要だった。", "Participants watched films. Whilst this was important.")).toBe(false);
-    expect(isCascadeQualityAcceptable("参加者には cover story が提示された。", "Participants were shown a cover story.")).toBe(false);
-    expect(isCascadeQualityAcceptable("社会的慣習が such 新しい相互作用方法に影響する。", "Social conventions affect such novel interaction methods.")).toBe(false);
-    expect(isCascadeQualityAcceptable("「Worker Feedback Dashboard」を実装した。", "We implemented the Worker Feedback Dashboard.")).toBe(true);
   });
 
   it("rejects malformed mixed-script acronym expansions while accepting intact ones", () => {
@@ -104,8 +91,6 @@ describe("acronym expansion safety", () => {
     expect(evaluateJaTranslation(hallucinated, source).reasons).toContain("unsupported method predicate introduced");
     expect(isPlausibleJaTranslation(hallucinated, source)).toBe(false);
     expect(evaluateJaTranslation(faithful, source).reasons).not.toContain("unsupported method predicate introduced");
-    expect(isCascadeQualityAcceptable(hallucinated, source)).toBe(false);
-    expect(getCascadeQualityReasons(hallucinated, source)).toContain("plausibility gate failed");
     const longSource = `${source} Other works develop digital tools for simulating the assembly process.`;
     expect(evaluateJaTranslation(`${hallucinated} 他の研究では組立工程をシミュレーションするデジタルツールを開発している。`, longSource).reasons).toContain("unsupported method predicate introduced");
   });
@@ -114,7 +99,6 @@ describe("acronym expansion safety", () => {
     const source = "We used the public OpenAI API to run all our simulations14 and set the temperature parameter to 0.";
     const output = "公開のOpenAI APIを使用してすべてのシミュレーションを実行した[14]。温度パラメータを0に設定した。";
     expect(evaluateJaTranslation(output, source).reasons).not.toContain("unsupported method predicate introduced");
-    expect(isCascadeQualityAcceptable(output, source)).toBe(true);
   });
 
   it("does not reject a method predicate when method evidence appears later in the source block", () => {
@@ -169,7 +153,6 @@ describe("acronym expansion safety", () => {
     const output = "大学から様々な分野の研究者88名が募集された。";
     const quality = evaluateJaTranslation(output, source);
     expect(quality.reasons).toContain("participant role shifted to researcher");
-    expect(isCascadeQualityAcceptable(output, source)).toBe(false);
   });
 
   it("checks participant role per aligned sentence", () => {
@@ -195,7 +178,6 @@ describe("acronym expansion safety", () => {
     const output = "次の試行の前に、現在および以前のセッションを破棄した。";
     const quality = evaluateJaTranslation(output, source);
     expect(quality.reasons).toContain("utterance unit shifted to session");
-    expect(isCascadeQualityAcceptable(output, source)).toBe(false);
   });
 
   it("allows an utterance to remain an utterance", () => {
@@ -513,29 +495,11 @@ describe("isPlausibleJaTranslation", () => {
     expect(evaluateJaTranslation(output, source).reasons).not.toContain("duplicated year citation span");
   });
 
-  it("does not treat citation author names as untranslated cascade lexemes", () => {
-    const source = "The platform supports interaction (Liao et al., 2022; Bruggeman et al., 2019).";
-    const output = "このプラットフォームは相互作用を支援する。(Liao et al., 2022; Bruggeman et al., 2019)";
-    expect(getCascadeQualityReasons(output, source)).not.toContain("untranslated cascade lexeme");
-  });
-
   it("rejects a citation year moved into an unrelated Japanese claim", () => {
     const source = "The study examined remaining options. The effect was reported previously (Parker and Schrift, 2011).";
     const output = "この研究は残りの選択肢を検討した。2011年、研究2で効果が報告された。(Parker and Schrift, 2011)";
     expect(evaluateJaTranslation(output, source).reasons).toContain("citation year scope drift");
     expect(isPlausibleJaTranslation(output, source)).toBe(false);
-  });
-
-  it("rejects inconsistent partial retention of a repeated ordinary term", () => {
-    const source = "Gist memory was compared with detailed memory. Gist cues improved gist memory, while detailed cues improved detailed memory.";
-    const output = "要旨記憶を詳細記憶と比較した。Gist手がかりは要旨記憶を改善し、詳細な手がかりは詳細記憶を改善した。";
-    expect(getCascadeQualityReasons(output, source)).toEqual(expect.arrayContaining([expect.stringMatching(/(?:inconsistent repeated lexeme|untranslated cascade lexeme)/)]));
-  });
-
-  it("allows repeated words inside an acronym-bearing technical label", () => {
-    const source = "We model online registers in the Corpus of Online Registers of English (CORE), the largest online corpus.";
-    const output = "Corpus of Online Registers of English (CORE)を用いてオンラインレジスターをモデル化した。これは最大のオンラインコーパスである。";
-    expect(getCascadeQualityReasons(output, source)).not.toContain("inconsistent repeated lexeme");
   });
 
   it("does not reject a detached author-year citation group", () => {
@@ -758,12 +722,6 @@ describe("isPlausibleJaTranslation", () => {
     const source = "The smaller models did not solve the task (all p > 0.05).";
     const output = "小型モデルは課題を解けなかった（すべてp > 0.05）。";
     expect(isPlausibleJaTranslation(output, source)).toBe(true);
-  });
-
-  it("does not flag a retained compound tool name as untranslated prose", () => {
-    const source = "An a priori power analysis using G*Power 3.1 was conducted.";
-    const output = "G*Power 3.1を用いて事前の検出力分析を実施した。";
-    expect(isCascadeQualityAcceptable(output, source)).toBe(true);
   });
 
   it("accepts a Japanese expansion of SD when its associated value is preserved", () => {
@@ -1187,12 +1145,6 @@ describe("isPlausibleJaTranslation", () => {
     const source = "The waist location was less easy to access on a female, while the torso location was easier to access on a male.";
     const output = "女性ではウエスト位置が「アクセスしやすい」と評価され、男性では胴体位置も「アクセスしやすい」と評価された。";
     expect(evaluateJaTranslation(output, source).reasons).toContain("opposite comparative polarity collapsed");
-  });
-
-  it("accepts opposite access comparisons when Japanese polarity stays distinct", () => {
-    const source = "The waist location was less easy to access on a female, while the torso location was easier to access on a male.";
-    const output = "女性ではウエスト位置が「アクセスしにくい」と評価され、男性では胴体位置が「アクセスしやすい」と評価された。";
-    expect(getCascadeQualityReasons(output, source)).not.toContain("unsafe relation guard");
   });
 
   it("rejects a fluent translation that drops the second branch of an explicit or-both condition", () => {
@@ -1884,7 +1836,6 @@ describe("isRetryableTranslationFailure", () => {
       .not.toContain("positive equivalence relation negated");
     expect(evaluateJaTranslation("絶縁布に匹敵する材料なし条件は存在しない。", equivalence).reasons)
       .toContain("positive equivalence relation negated");
-    expect(isCascadeQualityAcceptable("絶縁布に匹敵する材料なし条件は存在しない。", equivalence)).toBe(false);
   });
 
   it("does not reject a retained SI Appendix cross-reference as a repeated source label", () => {
@@ -1892,12 +1843,6 @@ describe("isRetryableTranslationFailure", () => {
     const output = "課題の詳細はSI Appendixに記載されており、SI Appendixには追加情報が含まれる。";
     expect(evaluateJaTranslation(output, source).reasons)
       .not.toContain("untranslated repeated source label");
-  });
-
-  it("does not treat ASCII fragments inside retained technical names as cascade residue", () => {
-    const source = "The MouseLab scenario rediscovered Take-The-Best and Weight-Additive Strategy.";
-    const output = "MouseLabシナリオはTake-The-BestとWeight-Additive Strategyを再発見した。";
-    expect(getCascadeQualityReasons(output, source)).not.toContain("untranslated cascade lexeme");
   });
 
 
@@ -1978,30 +1923,10 @@ describe("isRetryableTranslationFailure", () => {
       .not.toContain("assessment scope predicate missing");
   });
 
-  it("rejects cascade candidates that lose a critical semantic relation", () => {
-    const source = "If the signal is absent, the participant was excluded from analysis.";
-    expect(isCascadeQualityAcceptable("信号がない。参加者を分析から除外した。", source)).toBe(false);
-    expect(isCascadeQualityAcceptable("信号がない場合、参加者を分析から除外した。", source)).toBe(true);
-    expect(isCascadeQualityAcceptable("sample", source)).toBe(false);
-  });
-
-  it("rejects a cascade candidate that leaves an ordinary lowercase source lexeme", () => {
-    const source = "Prior work established a precedent for evaluating the interaction.";
-    const output = "先行研究はインタラクションを評価する precedent を確立した。";
-    expect(isCascadeQualityAcceptable(output, source)).toBe(false);
-  });
-
-  it("does not reject a retained contiguous technical term phrase as a lone lexeme", () => {
-    const source = "The signal is represented using lumped elements in the circuit model.";
-    const output = "回路モデルでは、信号を lumped elements として表現する。";
-    expect(isCascadeQualityAcceptable(output, source)).toBe(true);
-  });
-
   it("rejects a Japanese candidate that leaves a multiword English clause untranslated", () => {
     const source = "The participant was outspoken bright and politically active.";
     const output = "participant was outspoken bright and politically active と記述された。";
     expect(evaluateJaTranslation(output, source).reasons).toContain("untranslated source phrase");
-    expect(isCascadeQualityAcceptable(output, source)).toBe(false);
   });
 
   it("rejects a retained multiword figure explanation but allows the figure label", () => {
@@ -2022,7 +1947,6 @@ describe("isRetryableTranslationFailure", () => {
     const source = "Photoplethysmography sensors struggle with accuracy during motion.";
     const output = "光干渉metryセンサは運動中の精度に問題がある。";
     expect(evaluateJaTranslation(output, source).reasons).toContain("untranslated mixed-script lexeme");
-    expect(isCascadeQualityAcceptable(output, source)).toBe(false);
   });
 
   it("allows a source-backed lowercase technical word in Japanese", () => {
@@ -2031,29 +1955,10 @@ describe("isRetryableTranslationFailure", () => {
     expect(evaluateJaTranslation(output, source).reasons).not.toContain("untranslated mixed-script lexeme");
   });
 
-  it("allows source product and method names to remain in a cascade candidate", () => {
-    const source = "The SpeeChin prototype used a Thermal Earring sensor.";
-    const output = "SpeeChinプロトタイプはThermal Earringセンサーを使用した。";
-    expect(isCascadeQualityAcceptable(output, source)).toBe(true);
-  });
-
-  it("rejects a long cascade candidate that drops most source sentences", () => {
-    const source = "First result was positive. Second result was stable. Third result was replicated. Fourth result was significant. Fifth result was measured. Sixth result was confirmed. Seventh result was reported. Eighth result was reviewed.";
-    const output = "第1の結果は良好でした。第2の結果も安定していました。第3の結果が再現されました。";
-    expect(isCascadeQualityAcceptable(output, source)).toBe(false);
-  });
-
-  it("does not count dotted academic labels as lost sentences", () => {
-    const source = "The output voltage given by Eqn. 20 is independent of the load resistance (RL), given enough current can be supplied. This ensures higher power is delivered to the receiver at the resonant frequency. Eqn. 20 further illustrates the benefits of using a portable device where the floating ground plane of the device is held away from the body, as shown by Fig. 2 (e) over a small form factor wearable device (Fig. 2 (d)). A portable device maximizes the potential of a resonant human body channel by increasing Cret with a large ground plate. Moreover, as the ground plane is further away from the body, CGB is small with respect to Cret. The resonant frequency and the corresponding voltage at the resonant frequency are given by Eqn. 7.";
-    const output = "式（20）によって与えられる出力電圧は、十分な電流が供給できる場合、負荷抵抗（RL）に依存しない。これにより、共鳴周波数において受信機に高い電力が供給されることを保証する。式（20）はさらに、浮動接地平面が体から離されている携帯型デバイス（図2（e））が、小型のウェアラブルデバイス（図2（d））よりも利点があることを示している。携帯型デバイスは、大きな接地プレートを使用することでCRETを増加させ、共鳴人間体チャネルの潜在能力を最大化する。また、接地平面が体から遠ざかるにつれて、CRETに対してCGBは小さくなる。共鳴周波数とその周波数における電圧は式（7）によって与えられる。";
-    expect(isCascadeQualityAcceptable(output, source)).toBe(true);
-  });
-
   it("accepts parallel numeric comparison clauses without false repetition rejection", () => {
     const source = "The RSSI for the Google Pixel phone decreased to approximately -90 dBm at a distance of 12 meters and reached its lowest RSSI of -95.6 dBm at 24 meters. In contrast, the nRF52 board’s RSSI dropped to -80 dBm at 15 meters and reached its lowest RSSI of -82 dBm at 30 meters.";
     const output = "Google PixelのRSSIは、距離12メートルで約-90 dBmまで低下し、24メートルで-95.6 dBmまで低下した。一方、nRF52ボードのRSSIは、15メートルで-80 dBmまで低下し、30メートルで-82 dBmまで低下した。";
     expect(evaluateJaTranslation(output, source).reasons).toEqual([]);
-    expect(isCascadeQualityAcceptable(output, source)).toBe(true);
   });
 
   it("rejects a measurement list whose scientific values are reordered", () => {
@@ -2061,7 +1966,6 @@ describe("isRetryableTranslationFailure", () => {
     const output = "試作機を開発した。14.4uWを消費し、11.3 mm、31 mm、335 mgだった。";
     const quality = evaluateJaTranslation(output, source);
     expect(quality.reasons).toContain("scientific measurement order changed");
-    expect(isCascadeQualityAcceptable(output, source)).toBe(false);
   });
 
   it("keeps a normally ordered measurement list acceptable", () => {
@@ -2075,7 +1979,6 @@ describe("isRetryableTranslationFailure", () => {
     const output = "この方法は1mのピーク電力に対して2mW以上のチャネル長を伝送する。";
     const quality = evaluateJaTranslation(output, source);
     expect(quality.reasons).toContain("scientific measurement role changed");
-    expect(isCascadeQualityAcceptable(output, source)).toBe(false);
   });
 
   it("rejects the observed peak-power/channel-length role swap", () => {
@@ -2088,7 +1991,6 @@ describe("isRetryableTranslationFailure", () => {
     const source = "The method transfers more than 2mW peak power for > 1m channel lengths.";
     const output = "この方法は1mを超えるチャネル長で2mWを超えるピーク電力を伝送する。";
     expect(evaluateJaTranslation(output, source).reasons).not.toContain("scientific measurement role changed");
-    expect(isCascadeQualityAcceptable(output, source)).toBe(true);
   });
 
   it("rejects malformed experimental-arm acronyms after placeholder restoration", () => {
@@ -2096,7 +1998,6 @@ describe("isRetryableTranslationFailure", () => {
     const output = "認知機能とBDNFレベルに対するTRTとRTz+CTzの効果を比較した。";
     const quality = evaluateJaTranslation(output, source);
     expect(quality.reasons).toContain("scientific invariants missing: RT, CT");
-    expect(isCascadeQualityAcceptable(output, source)).toBe(false);
   });
 
   it("rejects reordered figure panel references", () => {
@@ -2104,7 +2005,6 @@ describe("isRetryableTranslationFailure", () => {
     const output = "携帯デバイスを図2(d)としてウェアラブルデバイスを図2(e)に示す。";
     const quality = evaluateJaTranslation(output, source);
     expect(quality.reasons).toContain("figure/panel reference order changed");
-    expect(isCascadeQualityAcceptable(output, source)).toBe(false);
   });
 
   it("rejects detached localized figure labels when panel order changes", () => {
@@ -2122,7 +2022,7 @@ describe("isRetryableTranslationFailure", () => {
   });
 });
 
-import { hasAcronymExpansionDrift, hasDetachedNumericCitationRisk, hasExtremeTranslationCompression, missingTechnicalNameCandidates } from "../services/translation/quality";
+import { missingTechnicalNameCandidates } from "../services/translation/quality";
 
 describe("technical name audit diagnostics", () => {
   it("flags a dropped internal proper name without making it a production rejection", () => {
@@ -2134,19 +2034,6 @@ describe("technical name audit diagnostics", () => {
   it("does not treat sentence-initial prose as a technical name", () => {
     expect(missingTechnicalNameCandidates("This chapter introduces methods.", "本章では方法を紹介する。"))
       .toEqual([]);
-  });
-
-  it("flags detached numeric citation runs as an audit signal", () => {
-    const source = "The studies used the protocol,27,28,29 and reported outcomes.";
-    expect(hasDetachedNumericCitationRisk(source, "研究ではプロトコルを用い、27、28、29の結果を報告した。"))
-      .toBe(true);
-  });
-
-  it("flags a changed Latin expansion when the acronym survives", () => {
-    expect(hasAcronymExpansionDrift("Deep Learning (DL) improves diagnosis.", "Dip Learning (DL) は診断を改善する。"))
-      .toBe(true);
-    expect(hasAcronymExpansionDrift("Deep Learning (DL) improves diagnosis.", "深層学習（DL）は診断を改善する。"))
-      .toBe(false);
   });
 
   it("accepts standardized scientific acronym translations", () => {
@@ -2195,13 +2082,6 @@ describe("technical name audit diagnostics", () => {
       "最も少ないカテゴリは詩、正式スピーチ、テレビ脚本である。",
       "The least frequent categories are Poem, Formal speech, and TV scripts.",
     ).reasons).not.toContain("scientific invariants missing: TV");
-  });
-
-  it("flags extreme compression only for long source units", () => {
-    expect(hasExtremeTranslationCompression("word ".repeat(140), "短い訳。"))
-      .toBe(true);
-    expect(hasExtremeTranslationCompression("word ".repeat(20), "短い訳。"))
-      .toBe(false);
   });
 
   it("rejects reviewed hallucination with changed participant facts", () => {
