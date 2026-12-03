@@ -48,7 +48,8 @@ export type DocMetrics = {
 export type DocScore = { id: string; clean: boolean; errors: GoldError[]; metrics: DocMetrics };
 
 const BODY: ReadonlySet<GoldKind> = new Set(["abstract", "paragraph", "list-item", "keywords"]);
-const ORDERED: ReadonlySet<GoldKind> = new Set([...BODY, "heading"]);
+/** Keywords sit in different places by publisher style; their position is not a reading error. */
+const ORDERED: ReadonlySet<GoldKind> = new Set(["abstract", "paragraph", "list-item", "heading"]);
 const SEARCHED: ReadonlySet<GoldKind> = new Set([...ORDERED, "caption", "footnote", "reference"]);
 const EXPECTED_TYPE: Partial<Record<GoldKind, readonly string[]>> = {
   abstract: ["paragraph"],
@@ -104,23 +105,41 @@ function locate(stream: Stream, gold: string[], after: number): Located | null {
   const hits: Array<{ s: number; g: number }> = [];
   for (let g = 0; g + GRAM <= len; g++) for (const s of stream.index.get(gold.slice(g, g + GRAM).join(SEP)) ?? []) hits.push({ s, g });
   if (hits.length === 0) return null;
-  hits.sort((a, b) => a.s - b.s);
-  const gap = Math.max(30, Math.round(len * 0.3));
-  const grams = len - GRAM + 1;
-  let best: { lo: number; hi: number; covered: number } | null = null;
-  for (let lo = 0; lo < hits.length; ) {
-    let hi = lo;
-    while (hi + 1 < hits.length && hits[hi + 1].s - hits[hi].s <= gap) hi++;
-    const covered = new Set(hits.slice(lo, hi + 1).map((h) => h.g)).size;
-    const better = !best || covered > best.covered || (covered === best.covered && hits[best.lo].s < after && hits[lo].s >= after);
-    if (better) best = { lo, hi, covered };
-    lo = hi + 1;
+  // Backbone: the longest chain of hits increasing in both gold and output position, so a phrase that
+  // repeats elsewhere (a neighbouring paragraph, the references) cannot stretch the span.
+  hits.sort((a, b) => a.g - b.g || b.s - a.s);
+  const tails: number[] = [];
+  const prev = new Array<number>(hits.length).fill(-1);
+  for (let k = 0; k < hits.length; k++) {
+    let lo = 0;
+    let hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (hits[tails[mid]].s < hits[k].s) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo > 0) prev[k] = tails[lo - 1];
+    tails[lo] = k;
   }
-  if (!best) return null;
-  const coverage = best.covered / grams;
+  let chain: Array<{ s: number; g: number }> = [];
+  for (let k = tails.at(-1) ?? -1; k >= 0; k = prev[k]) chain.push(hits[k]);
+  chain.reverse();
+  // Cut the chain where it jumps far away; keep the part covering the most of the gold.
+  const jump = Math.max(60, len);
+  const parts: Array<typeof chain> = [];
+  for (const h of chain) {
+    const last = parts.at(-1)?.at(-1);
+    if (last && h.s - last.s - (h.g - last.g) > jump) parts.push([h]);
+    else if (parts.length) parts[parts.length - 1].push(h);
+    else parts.push([h]);
+  }
+  chain = parts.sort((a, b) => b.length - a.length || (a[0].s >= after ? -1 : 1))[0];
+  // Two equally good places (a repeated sentence): prefer the one after the previous element.
+  const grams = len - GRAM + 1;
+  const coverage = new Set(chain.map((h) => h.g)).size / grams;
   if (coverage < 0.2) return null;
-  const first = hits.slice(best.lo, best.hi + 1).reduce((a, b) => (b.s - b.g < a.s - a.g ? b : a));
-  const last = hits.slice(best.lo, best.hi + 1).reduce((a, b) => (b.s + (len - b.g) > a.s + (len - a.g) ? b : a));
+  const first = chain[0];
+  const last = chain[chain.length - 1];
   const start = Math.max(0, first.s - first.g);
   const end = Math.min(stream.tokens.length, last.s + (len - last.g));
   return { start, end, coverage };
@@ -147,6 +166,24 @@ function boxIou(gold: PageBox[], out: PageBox[]): number {
     if (o.length) total += iou(unionBox(gold.filter((b) => b.page === page).map((b) => b.bbox)), unionBox(o));
   }
   return pages.length ? total / pages.length : 0;
+}
+
+/** Share of the gold figure inside the crop, and crop area over gold area (per page, averaged). */
+function cropFit(gold: PageBox[], out: PageBox[]): { cover: number; extra: number } {
+  const pages = [...new Set(gold.map((b) => b.page))];
+  let cover = 0;
+  let extra = 0;
+  for (const page of pages) {
+    const g = unionBox(gold.filter((b) => b.page === page).map((b) => b.bbox));
+    const o = out.filter((b) => b.page === page).map((b) => b.bbox);
+    if (!o.length) continue;
+    const u = unionBox(o);
+    const ga = Math.max(1, (g[2] - g[0]) * (g[3] - g[1]));
+    const ix = Math.max(0, Math.min(g[2], u[2]) - Math.max(g[0], u[0])) * Math.max(0, Math.min(g[3], u[3]) - Math.max(g[1], u[1]));
+    cover += ix / ga;
+    extra += ((u[2] - u[0]) * (u[3] - u[1])) / ga;
+  }
+  return { cover: cover / pages.length, extra: extra / pages.length };
 }
 
 /** Indices (into `values`) on a longest increasing run; the rest are out of order. */
@@ -231,7 +268,7 @@ export function scoreDoc(gold: GoldDoc, blocks: OutputBlock[], paper: OutputPape
     metrics.tokens.gold += g.length;
     const loc = locate(stream, g, cursor);
     if (!loc) {
-      err(body || el.kind === "list-item" ? "fatal" : "major", el.kind === "heading" ? "heading-missed" : "missing", el.text.slice(0, 80), el);
+      err(body && el.kind !== "keywords" ? "fatal" : "major", el.kind === "heading" ? "heading-missed" : "missing", el.text.slice(0, 80), el);
       continue;
     }
     cursor = loc.start;
@@ -239,11 +276,14 @@ export function scoreDoc(gold: GoldDoc, blocks: OutputBlock[], paper: OutputPape
     const hard = trimEdges(cmp.errors, g.length);
     metrics.tokens.matched += cmp.matched;
     metrics.minorHunks += cmp.minor.length;
+    // Blocks are counted from aligned tokens only: the span's edges can spill into a neighbour.
     const perBlock = new Map<number, number>();
-    for (let i = loc.start; i < loc.end; i++) {
-      covered[i] = 1;
-      if (isWordToken(stream.tokens[i])) perBlock.set(stream.block[i], (perBlock.get(stream.block[i]) ?? 0) + 1);
+    for (const j of cmp.outMatched) {
+      const k = loc.start + j;
+      covered[k] = 1;
+      if (isWordToken(stream.tokens[k])) perBlock.set(stream.block[k], (perBlock.get(stream.block[k]) ?? 0) + 1);
     }
+    if (cmp.outMatched.length) loc.start += cmp.outMatched[0];
     const main = [...perBlock].sort((a, b) => b[1] - a[1])[0]?.[0] ?? stream.block[loc.start];
     const block = blocks[main];
     located.set(el.id, { loc, main });
@@ -252,11 +292,13 @@ export function scoreDoc(gold: GoldDoc, blocks: OutputBlock[], paper: OutputPape
       if (hard.length === 0) metrics.body.exact++;
     }
 
-    for (const h of hard) {
-      const lost = h.gold.filter(isWordToken).length;
-      const added = h.out.filter(isWordToken).length;
-      if (lost === 0 && added >= 4) err("major", "intrusion", h.out.join(" ").slice(0, 80), el, block);
-      else err(body && lost + added > 3 ? "fatal" : "major", "garbled", `${h.gold.join(" ")} → ${h.out.join(" ")}`.slice(0, 120), el, block);
+    // One error per element and type, however many places differ (the detail shows the first).
+    const intrusions = hard.filter((h) => h.gold.filter(isWordToken).length === 0 && h.out.filter(isWordToken).length >= 4);
+    const garbles = hard.filter((h) => !intrusions.includes(h));
+    if (intrusions.length) err("major", "intrusion", `${intrusions.length}× ${intrusions[0].out.join(" ")}`.slice(0, 100), el, block);
+    if (garbles.length) {
+      const size = garbles.reduce((n, h) => n + h.gold.filter(isWordToken).length + h.out.filter(isWordToken).length, 0);
+      err(body && size > 3 ? "fatal" : "major", "garbled", `${garbles.length}× ${garbles[0].gold.join(" ")} → ${garbles[0].out.join(" ")}`.slice(0, 120), el, block);
     }
     const parts = [...perBlock].filter(([, n]) => n >= 2);
     if (parts.length > 1 && el.kind !== "heading") err("major", "split", `${parts.length} blocks`, el, block);
@@ -273,7 +315,9 @@ export function scoreDoc(gold: GoldDoc, blocks: OutputBlock[], paper: OutputPape
     if (BODY.has(el.kind) || el.kind === "footnote" || el.kind === "reference") hostOf.set(main, [...(hostOf.get(main) ?? []), el]);
 
     if (body || el.kind === "heading") {
-      if (block.translatable === false && !block.warning) err("major", "untranslated-silent", el.text.slice(0, 60), el, block);
+      // Japanese text is not translated on purpose (the target is Japanese); headings have their own handling.
+      const lang = el.lang ?? gold.meta.lang;
+      if (body && !lang.startsWith("ja") && block.translatable === false && !block.warning) err("major", "untranslated-silent", el.text.slice(0, 60), el, block);
       if (hard.length === 0 && block.warning) {
         metrics.warnings.onCorrect++;
         err("minor", "false-warning", block.warning, el, block);
@@ -311,28 +355,37 @@ export function scoreDoc(gold: GoldDoc, blocks: OutputBlock[], paper: OutputPape
     else if (total) err("major", "false-heading", b.text.slice(0, 60), undefined, b);
   });
 
-  // 5. Page furniture inside body text.
+  // 5. Page furniture and sub-figure captions inside body text: one error per distinct text, counting
+  // only occurrences beyond what the gold body itself contains (a DOI may also be cited in the text).
+  const bodyText = (bs: Array<{ type?: string; kind?: string; text: string }>) => bs.map((b) => normalize(b.text)).join("\n");
+  const outBody = bodyText(blocks.filter((b) => b.type === "paragraph" || b.type === "heading"));
+  const goldBody = bodyText(gold.elements.filter((e) => BODY.has(e.kind) || e.kind === "heading"));
+  const count = (hay: string, needle: string) => (needle ? hay.split(needle).length - 1 : 0);
+  const seen = new Set<string>();
   for (const el of gold.elements) {
-    if (el.kind !== "chrome") continue;
-    const g = tokenize(normalize(el.text));
-    if (g.filter(isWordToken).length < 3) continue;
-    const loc = locate(stream, g, 0);
-    if (!loc || loc.coverage < 0.8) continue;
-    const b = blocks[stream.block[loc.start]];
-    if (b.type === "paragraph" || b.type === "heading") err("major", "chrome-in-body", el.text.slice(0, 60), el, b);
+    if (el.kind !== "chrome" && el.kind !== "subcaption") continue;
+    const n = normalize(el.text);
+    if (seen.has(n) || tokenize(n).filter(isWordToken).length < (el.kind === "chrome" ? 3 : 2)) continue;
+    seen.add(n);
+    const extra = count(outBody, n) - count(goldBody, n);
+    if (extra > 0) err("major", el.kind === "chrome" ? "chrome-in-body" : "caption-in-body", `${extra}× ${el.text.slice(0, 60)}`, el);
   }
 
   // 6. Figures, tables, equations by position.
-  const withBoxes = (type: string) => blocks.filter((b) => b.type === type && b.boxes?.length);
+  const hasCrops = blocks.some((b) => b.crop);
+  const shown = (b: OutputBlock): PageBox[] => (b.crop ? [b.crop] : (b.type === "equation" ? (b.boxes ?? []) : []));
+  const withBoxes = (type: string) => blocks.filter((b) => b.type === type && shown(b).length);
   for (const el of gold.elements) {
     if (el.kind === "figure") {
       metrics.figures.gold++;
       const cands = withBoxes("figure");
-      if (!blocks.some((b) => b.boxes?.length)) continue; // the output carries no boxes: unmeasured
+      if (!hasCrops) continue; // the output carries no image crops: unmeasured
       metrics.figures.measured++;
-      const best = Math.max(0, ...cands.map((b) => boxIou(el.boxes, b.boxes!)));
-      if (best < 0.1) err("major", "figure-missing", `p${el.boxes[0]?.page}`, el);
-      else if (best < 0.9) err("major", "figure-crop", `IoU ${best.toFixed(2)}`, el);
+      // A crop is right when it shows (almost) all of the figure and not much else; a margin is harmless.
+      const fit = cands.map((b) => cropFit(el.boxes, shown(b))).sort((a, b) => b.cover - a.cover)[0];
+      if (!fit || fit.cover < 0.1) err("major", "figure-missing", `p${el.boxes[0]?.page}`, el);
+      else if (fit.cover < 0.95) err("major", "figure-crop", `cuts ${Math.round(100 * (1 - fit.cover))}% of the figure`, el);
+      else if (fit.extra > 1.6) err("major", "figure-crop", `crop is ${fit.extra.toFixed(1)}× the figure`, el);
       else metrics.figures.ok++;
     } else if (el.kind === "table") {
       metrics.tables.gold++;
@@ -340,7 +393,7 @@ export function scoreDoc(gold: GoldDoc, blocks: OutputBlock[], paper: OutputPape
       const viaCaption = caption && located.get(caption.id);
       let block = viaCaption && blocks[viaCaption.main].type === "table" ? blocks[viaCaption.main] : undefined;
       if (!block) {
-        const cands = withBoxes("table").map((b) => ({ b, s: boxIou(el.boxes, b.boxes!) })).sort((a, b) => b.s - a.s);
+        const cands = blocks.filter((b) => b.type === "table").map((b) => ({ b, s: boxIou(el.boxes, b.crop ? [b.crop] : (b.boxes ?? [])) })).sort((a, b) => b.s - a.s);
         block = cands[0] && cands[0].s > 0.1 ? cands[0].b : undefined;
       }
       if (!block) {
@@ -352,8 +405,8 @@ export function scoreDoc(gold: GoldDoc, blocks: OutputBlock[], paper: OutputPape
       if (f1 < 0.9) err("major", "table-cells", `cell F1 ${f1.toFixed(2)}`, el, block);
     } else if (el.kind === "equation") {
       const cands = withBoxes("equation");
-      if (!blocks.some((b) => b.boxes?.length)) continue;
-      const best = Math.max(0, ...cands.map((b) => boxIou(el.boxes, b.boxes!)));
+      if (!blocks.some((b) => b.type === "equation" && b.boxes?.length)) continue;
+      const best = Math.max(0, ...cands.map((b) => boxIou(el.boxes, shown(b))));
       if (best < 0.1) err("major", "equation-missing", `p${el.boxes[0]?.page}`, el);
       else if (best < 0.5) err("minor", "equation-missing", `IoU ${best.toFixed(2)}`, el);
     }
@@ -395,7 +448,7 @@ export function goldAsOutput(gold: GoldDoc): { blocks: OutputBlock[]; paper: Out
   for (const e of gold.elements) {
     if (e.kind === "figure" || e.kind === "table") {
       const cap = captionFor.get(e.id);
-      blocks.push({ id: e.id, type: e.kind, text: cap?.text ?? "", boxes: e.boxes, ...(e.cells ? { cells: e.cells.flat() } : {}) });
+      blocks.push({ id: e.id, type: e.kind, text: cap?.text ?? "", boxes: e.boxes, ...(e.boxes[0] ? { crop: e.boxes[0] } : {}), ...(e.cells ? { cells: e.cells.flat() } : {}) });
     } else if (TYPE[e.kind]) {
       blocks.push({ id: e.id, type: TYPE[e.kind]!, text: e.text, boxes: e.boxes });
     }

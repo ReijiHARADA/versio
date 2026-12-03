@@ -14,6 +14,6 @@ export async function copyBibTeX(paper: Paper): Promise<void> {
     }
     showToast({ kind: "success", message: "BibTeX をコピーしました" });
   } catch {
-    showToast({ kind: "error", message: "BibTeX をコピーできませんでした" });
+    showToast({ kind: "error", message: "BibTeX のコピーに失敗しました" });
   }
 }

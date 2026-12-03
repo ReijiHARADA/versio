@@ -20,6 +20,8 @@
   #overlay { position: absolute; inset: 0; }
   .box { position: absolute; border: 1.5px solid; cursor: pointer; }
   #overlay.nolabels .num { display: none; }
+  /* boxes hidden: only the selected element stays outlined */
+  #overlay.noboxes .box:not(.sel) { display: none; }
   .box .num { opacity: .85; pointer-events: none; }
   .box .num { position: absolute; left: -1px; top: -15px; font-size: 10px; line-height: 14px; padding: 0 3px; color: #fff; white-space: nowrap; }
   .box.flag { border-style: dashed; }
@@ -62,6 +64,7 @@
   <span id="progress" class="stat"></span>
   <span id="timer" class="stat"></span>
   <span style="flex:1"></span>
+  <label class="stat"><input type="checkbox" id="showBoxes" checked> 枠を表示</label>
   <label class="stat"><input type="checkbox" id="showLabels" checked> 番号を表示</label>
   <button id="resetBtn">最初からやり直す</button>
   <button id="saveBtn">保存</button>
@@ -108,7 +111,7 @@
     </div>
     <div id="help"><b>使い方</b>: 右の一覧で要素を選ぶ → 左のページで枠と文字を見比べる → 正しければ「✓ 正しい」、違えば下のボタンで直す。全部見たら右上の「確認を終える」。キーボードでも操作できます:<br>
       <kbd>Enter</kbd> 確認済み（次の要確認へ） <kbd>J</kbd>/<kbd>K</kbd> 次/前 <kbd>I</kbd> 文字を直す <kbd>M</kbd> 次と結合 <kbd>Delete</kbd> 削除
-      <kbd>⌥↑</kbd>/<kbd>⌥↓</kbd> 順番を移動 <kbd>B</kbd> 枠を描き直す（ドラッグ） <kbd>+</kbd> 枠を足す（段・ページをまたぐ段落の続き、図のもう一つのパネル） <kbd>N</kbd> 枠を描いて新しい要素（中の文字を自動で入れる）<br>
+      <kbd>⌥↑</kbd>/<kbd>⌥↓</kbd> 順番を移動 <kbd>B</kbd> 枠を描き直す（ドラッグ） <kbd>V</kbd> 枠の表示を切り替え <kbd>+</kbd> 枠を足す（段・ページをまたぐ段落の続き、図のもう一つのパネル） <kbd>N</kbd> 枠を描いて新しい要素（中の文字を自動で入れる）<br>
       種類: <kbd>P</kbd> 段落 <kbd>H</kbd> 見出し(<kbd>1</kbd>-<kbd>4</kbd> 階層) <kbd>A</kbd> 要旨 <kbd>L</kbd> 箇条書き <kbd>C</kbd> キャプション <kbd>F</kbd> 脚注 <kbd>R</kbd> 参考文献 <kbd>X</kbd> 欄外 <kbd>G</kbd> 図 <kbd>T</kbd> 表 <kbd>E</kbd> 数式 <kbd>W</kbd> 著者 <kbd>Y</kbd> 所属
     </div>
   </aside>
@@ -117,8 +120,8 @@
 <script src="/pdfjs/pdf.min.js"></script>
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.js";
-const COLORS = { paragraph: "#5b8def", abstract: "#00897b", heading: "#e53935", "list-item": "#3949ab", caption: "#8e24aa", footnote: "#6d4c41", reference: "#546e7a", chrome: "#9e9e9e", figure: "#fb8c00", table: "#43a047", equation: "#c0ca33", author: "#ad1457", affiliation: "#d81b60", keywords: "#00acc1", title: "#000" };
-const NAMES = { paragraph: "段落", abstract: "要旨", heading: "見出し", "list-item": "箇条書き", caption: "キャプション", footnote: "脚注", reference: "参考文献", chrome: "欄外", figure: "図", table: "表", equation: "数式", author: "著者", affiliation: "所属", keywords: "キーワード", title: "題名" };
+const COLORS = { paragraph: "#5b8def", abstract: "#00897b", heading: "#e53935", "list-item": "#3949ab", caption: "#8e24aa", subcaption: "#ba68c8", footnote: "#6d4c41", reference: "#546e7a", chrome: "#9e9e9e", figure: "#fb8c00", table: "#43a047", equation: "#c0ca33", author: "#ad1457", affiliation: "#d81b60", email: "#6a1b9a", keywords: "#00acc1", title: "#000" };
+const NAMES = { paragraph: "段落", abstract: "要旨", heading: "見出し", "list-item": "箇条書き", caption: "キャプション", subcaption: "サブキャプション", footnote: "脚注", reference: "参考文献", chrome: "欄外", figure: "図", table: "表", equation: "数式", author: "著者", affiliation: "所属", email: "メール", keywords: "キーワード", title: "題名" };
 const KEYS = { p: "paragraph", h: "heading", a: "abstract", l: "list-item", c: "caption", f: "footnote", r: "reference", x: "chrome", g: "figure", t: "table", e: "equation", w: "author", y: "affiliation" };
 const $ = (id) => document.getElementById(id);
 let doc = null, pdf = null, pageNo = 1, sel = null, tab = "flagged", scale = 1.3, dirty = false, changes = 0;
@@ -330,7 +333,13 @@ document.querySelectorAll("#actions button").forEach((b) => (b.onclick = () => {
   dispatchEvent(new KeyboardEvent("keydown", { key: ACT_KEY[a] }));
 }));
 $("kindSel").innerHTML = Object.entries(NAMES).filter(([k]) => k !== "title").map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
-$("kindSel").onchange = () => { const e = elById(sel); if (!e) return; e.kind = $("kindSel").value; if (e.kind === "heading" && !e.level) e.level = 1; if (e.kind === "table" && !e.cells) e.cells = [[e.text]]; touch(); };
+function syncEmails(e) {
+  if (e.kind !== "email") return;
+  const found = e.text.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) || [];
+  doc.meta.emails = [...new Set([...(doc.meta.emails || []), ...found])];
+  fillMeta();
+}
+$("kindSel").onchange = () => { const e = elById(sel); if (!e) return; e.kind = $("kindSel").value; syncEmails(e); if (e.kind === "heading" && !e.level) e.level = 1; if (e.kind === "table" && !e.cells) e.cells = [[e.text]]; touch(); };
 // drawing boxes
 let start = null;
 $("stage").addEventListener("mousedown", (ev) => {
@@ -391,7 +400,9 @@ $("prevPage").onclick = () => { pageNo--; renderPage(); };
 $("nextPage").onclick = () => { pageNo++; renderPage(); };
 $("docSel").onchange = () => openDoc($("docSel").value);
 $("saveBtn").onclick = () => save();
-$("showLabels").onchange = () => $("overlay").classList.toggle("nolabels", !$("showLabels").checked);
+$("showBoxes").onchange = () => { $("overlay").classList.toggle("noboxes", !$("showBoxes").checked); $("showBoxes").blur(); };
+addEventListener("keydown", (ev) => { if (ev.key.toLowerCase() === "v" && !(ev.target instanceof HTMLTextAreaElement || ev.target instanceof HTMLInputElement)) { $("showBoxes").checked = !$("showBoxes").checked; $("showBoxes").onchange(); } });
+$("showLabels").onchange = () => { $("overlay").classList.toggle("nolabels", !$("showLabels").checked); $("showLabels").blur(); };
 $("resetBtn").onclick = async () => {
   if (!confirm("この論文の確認をすべて消して、最初の下書きに戻しますか？（直前の状態は gold.json.bak に残ります）")) return;
   dirty = false;

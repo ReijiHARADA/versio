@@ -135,7 +135,7 @@ async function deleteWorkspaceByName(name) {
   const link = page.getByRole("link", { name: name, exact: true });
   if ((await link.count()) === 0) return;
   await page.getByRole("link", { name: name, exact: true }).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "削除", exact: true }).click();
+  await page.getByRole("menuitem", { name: "ゴミ箱に移動", exact: true }).click();
   await link.waitFor({ state: "detached", timeout: 10_000 });
   createdWorkspaceNames.delete(name);
 }
@@ -194,7 +194,7 @@ try {
       .click({ button: "right" });
     await page.getByRole("menuitem", { name: "名称を変更" }).waitFor();
     await page.getByRole("menuitem", { name: "論文ファイルを追加" }).waitFor();
-    await page.getByRole("menuitem", { name: "削除", exact: true }).waitFor();
+    await page.getByRole("menuitem", { name: "ゴミ箱に移動", exact: true }).waitFor();
 
     await page.keyboard.press("Escape");
     await page.getByRole("link", { name: verifyProjectName, exact: true }).dblclick();
@@ -210,7 +210,7 @@ try {
     await hoverSidebar();
     await page
       .getByRole("link", { name: renamedProjectName, exact: true }).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "削除", exact: true }).click();
+    await page.getByRole("menuitem", { name: "ゴミ箱に移動", exact: true }).click();
     await page
       .getByRole("link", { name: renamedProjectName, exact: true })
       .waitFor({ state: "detached", timeout: 10_000 });

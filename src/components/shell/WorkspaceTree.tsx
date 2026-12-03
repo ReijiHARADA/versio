@@ -272,14 +272,14 @@ export function WorkspaceTree({
                   .catch((error: unknown) =>
                     showToast({
                       kind: "error",
-                      message: error instanceof Error ? error.message : "削除に失敗しました",
+                      message: error instanceof Error ? error.message : "ゴミ箱への移動に失敗しました",
                     })
                   )
                   .finally(() => setDeleting(false));
               }}
             >
               <Trash2 size={14} />
-              {deleting ? "移動中…" : "削除"}
+              {deleting ? "移動中…" : "ゴミ箱に移動"}
             </button>
           </>
       </MotionDiv>,

@@ -14,7 +14,7 @@ async function installUpdate(version: string): Promise<void> {
     await invoke<void>("install_update");
   } catch (error) {
     console.error("Update install failed:", error);
-    showToast({ kind: "error", message: "アップデートをインストールできませんでした" });
+    showToast({ kind: "error", message: "アップデートのインストールに失敗しました" });
   }
 }
 
@@ -25,7 +25,7 @@ export async function checkForAppUpdate({ quiet }: { quiet: boolean }): Promise<
     version = await invoke<string | null>("check_for_update");
   } catch (error) {
     console.warn("Update check failed:", error);
-    if (!quiet) showToast({ kind: "error", message: "アップデートを確認できませんでした" });
+    if (!quiet) showToast({ kind: "error", message: "アップデートの確認に失敗しました" });
     return;
   }
   if (!version) {

@@ -18,6 +18,7 @@ import path from "node:path";
 import { enhanceReferencesWithCrf } from "../src/services/pdfExtraction/crf/applyReferences";
 import { loadNodeCrfRuntime } from "../src/services/pdfExtraction/crf/nodeRuntime";
 import { extractFromPages } from "../src/services/pdfExtraction/pipeline/extractAcademicPdf";
+import { figureImageRect, figureLookupKey } from "../src/services/pdfLayout";
 import { extractPdfPages } from "../src/test/readingOrder/extractPdf";
 import { auditSplit } from "../src/evaluation/extractionAudit/split";
 
@@ -58,8 +59,10 @@ function documents(): Doc[] {
     return list.map((d) => ({ id: d.id, pdf: path.join(root, d.pdf), language: "en" }));
   }
   if (corpus === "elementgold") {
-    const list = JSON.parse(fs.readFileSync(path.join(root, "test-data/element-gold/index.json"), "utf8")) as Array<{ id: string }>;
-    return list.map((d) => ({ id: d.id, pdf: path.join(root, "test-data/element-gold", d.id, "source.pdf"), language: "en" }));
+    // GOLD_DIR=hci-gold reads another element-gold set laid out the same way (test-data/<dir>/index.json, <id>/source.pdf).
+    const goldDir = path.join(root, "test-data", process.env.GOLD_DIR ?? "element-gold");
+    const list = JSON.parse(fs.readFileSync(path.join(goldDir, "index.json"), "utf8")) as Array<{ id: string }>;
+    return list.map((d) => ({ id: d.id, pdf: path.join(goldDir, d.id, "source.pdf"), language: "en" }));
   }
   if (corpus === "coregold") {
     // Reviewed core gold v2 (private repo ReijiHARADA/versio-gold cloned to test-data/core-gold; PDFs gitignored there).
@@ -85,6 +88,8 @@ export type AuditBlock = {
   cells?: string[];
   /** Page boxes [x0, y0, x1, y1] in the extractor's page coordinates (core gold v2 scores figure crops with these). */
   boxes?: Array<{ page: number; bbox: [number, number, number, number] }>;
+  /** Figures / tables: the image crop the Reader shows (none = no image, the caption only). */
+  crop?: { page: number; bbox: [number, number, number, number] };
   /** The first line starts indented against the block's other lines on its page (a typeset paragraph start). */
   indent?: boolean;
   /** The last line ends well short of the block's line width (a typeset paragraph end). */
@@ -139,6 +144,19 @@ for (const [n, doc] of docs.entries()) {
       const pitch = first.height;
       if (first.y - (last.y + last.height) >= pitch * 0.6 && first.y - (last.y + last.height) <= pitch * 3) spacedIds.add(b.id);
     });
+    // The Reader's figure / table image is cropped by figureImageRect (pdfService.extractFigureImages); the same geometry, without rendering.
+    const crops = new Map<string, { page: number; bbox: [number, number, number, number] }>();
+    for (const caption of result.layoutBlocks) {
+      if (caption.role !== "figure_caption" && caption.role !== "table_caption") continue;
+      const layout = result.layouts[caption.pageStart - 1];
+      const crop = layout ? figureImageRect(caption, result.layoutBlocks, layout) : null;
+      if (crop) crops.set(figureLookupKey(caption.text, caption.pageStart), { page: crop.page, bbox: [crop.x, crop.y, crop.x + crop.width, crop.y + crop.height] });
+    }
+    const cropFor = (b: (typeof result.blocks)[number]) => {
+      if (b.type !== "figure" && b.type !== "table") return undefined;
+      const key = String(b.metadata.figureKey ?? "") || figureLookupKey(String(b.metadata.captionOriginal ?? ""), b.pageStart);
+      return crops.get(key);
+    };
     const blocks: AuditBlock[] = result.blocks
       .filter((b) => !TEXT_TYPES.has(b.type) || (b.original ?? "").trim())
       .map((b) => ({
@@ -155,6 +173,7 @@ for (const [n, doc] of docs.entries()) {
         ...(spacedIds.has(b.id) ? { spaced: true } : {}),
         ...(Array.isArray(b.metadata.tableRows) ? { cells: (b.metadata.tableRows as Array<Array<{ text: string }>>).flat().map((c) => c.text) } : {}),
         // figures / tables: the crop region (what the Reader shows), not the caption lines
+        ...(cropFor(b) ? { crop: cropFor(b) } : {}),
         boxes: ((Array.isArray(b.metadata.regionBoundingBoxes) && b.metadata.regionBoundingBoxes.length ? b.metadata.regionBoundingBoxes : b.boundingBoxes) as typeof b.boundingBoxes).map((r) => ({ page: r.page, bbox: [r.x, r.y, r.x + r.width, r.y + r.height] as [number, number, number, number] })),
       }));
     fs.writeFileSync(path.join(outDir, "docs", `${doc.id}.json`), JSON.stringify({ id: doc.id, language: doc.language ?? null, split: auditSplit(doc.id), pages: pages.length, paper: { title: result.paper.titleOriginal, authors: result.paper.authors, affiliations: (result.paper.affiliations ?? []).map((a) => a.name), publication: result.paper.publication, doi: result.paper.doi ?? null }, blocks }, null, 1));

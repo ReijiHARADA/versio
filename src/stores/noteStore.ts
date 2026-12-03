@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { defaultNoteProvider, noteProviders, resolveNote } from "../services/notes/noteService";
+import { moveNoteToTrash, restoreNoteFromTrash } from "../services/notes/noteTrash";
 import { connectNoteVaults, listenNoteVaultChanges } from "../services/notes/vaultSync";
 import { noteTab, usePaperTabs } from "./paperTabsStore";
 import { useSplitView } from "./splitViewStore";
@@ -14,8 +15,10 @@ type NoteState = {
   createNote: (title?: string) => Promise<NoteSummary>;
   /** Renames the note in its store and moves its tabs to the new id. Returns the new id. */
   renameNote: (id: NoteId, title: string) => Promise<NoteId>;
-  /** Moves the note to its store's trash and closes its tabs. */
-  removeNote: (id: NoteId) => Promise<void>;
+  /** Moves the note to its store's trash and closes its tabs. Returns the trash entry id. */
+  removeNote: (id: NoteId) => Promise<string>;
+  /** Moves a trashed note back (from the undo toast or the trash screen). */
+  restoreNote: (trashId: string) => Promise<NoteSummary>;
 };
 
 export const useNoteStore = create<NoteState>()((set, get) => ({
@@ -39,12 +42,17 @@ export const useNoteStore = create<NoteState>()((set, get) => ({
     return note;
   },
   removeNote: async (id) => {
-    const { provider, ref } = resolveNote(id);
-    if (!provider.remove) throw new Error("この保存先のノートは削除できません");
-    await provider.remove(ref);
+    const title = get().notes.find((n) => n.id === id)?.title ?? "無題のノート";
+    const trashId = await moveNoteToTrash(id, title);
     set({ notes: get().notes.filter((n) => n.id !== id) });
     usePaperTabs.getState().closeTab(noteTab(id));
     useSplitView.getState().removeLeftTab(noteTab(id));
+    return trashId;
+  },
+  restoreNote: async (trashId) => {
+    const note = await restoreNoteFromTrash(trashId);
+    set({ notes: [...get().notes.filter((n) => n.id !== note.id), note] });
+    return note;
   },
   renameNote: async (id, title) => {
     const { provider, ref } = resolveNote(id);

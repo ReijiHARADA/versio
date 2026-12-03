@@ -119,6 +119,8 @@ pub fn run() {
             note_vault::note_vault_rename,
             note_vault::note_vault_exists,
             note_vault::note_vault_trash,
+            note_vault::note_vault_untrash,
+            note_vault::note_vault_purge_trashed,
             note_vault::note_vault_save_image,
             note_vault::note_vault_read_image,
             notion::notion_status,

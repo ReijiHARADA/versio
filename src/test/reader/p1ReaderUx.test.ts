@@ -68,7 +68,7 @@ describe("import failure classification", () => {
     const result = classifyImportFailure("同じ論文がゴミ箱にあります");
     expect(result.kind).toBe("duplicate");
     expect(result.primaryAction).toBe("restore_existing");
-    expect(actionLabel("restore_existing")).toBe("ゴミ箱から復元");
+    expect(actionLabel("restore_existing")).toBe("ゴミ箱から元に戻す");
   });
 
   it("classifies extraction failures as retry", () => {

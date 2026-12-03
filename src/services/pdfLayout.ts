@@ -96,6 +96,8 @@ export type LayoutBlock = {
   adjacentBandContinuation?: boolean;
   /** A bare caption identifier was rejoined with a detached native title. */
   detachedCaptionTitleRepaired?: boolean;
+  /** A Japanese section title set in body type on its own line (`promoteCjkTitleLines`). */
+  cjkTitleLine?: boolean;
   /** Small-font text on a table-only page (markTablePageText); never demoted back to prose. */
   tablePageText?: boolean;
 };
@@ -1190,7 +1192,12 @@ function clusterItemsIntoLines(
       const maxX = Math.max(...groups[i].map((g) => g.x + g.width));
       const xNear = item.x >= minX - 24 && item.x <= maxX + 24;
       const dist = Math.abs(item.y - groupY[i]);
-      if (xNear && dist < fontBase * 0.95 && dist < bestDist) {
+      // A line of small type among other small lines (a reference list set at 6 pt under 9 pt text) is no superscript:
+      // its neighbours are its own lines, at its own line pitch (`… 2020;` 7 pt below `大塚 貴史: …`).
+      // (Only for CJK set one character per span, where pulling a line into its neighbour scrambles the characters.)
+      const smallLine = groups[i].every((groupItem) => groupItem.fontSize < fontBase * 0.82) &&
+        (cjkCount(item.text) > 0 || groups[i].some((groupItem) => cjkCount(groupItem.text) > 0));
+      if (xNear && dist < (smallLine ? Math.max(2.5, item.fontSize * 0.5) : fontBase * 0.95) && dist < bestDist) {
         best = i;
         bestDist = dist;
       }
@@ -2291,13 +2298,26 @@ function isGrantNumberContinuation(previous: string, next: string): boolean {
  * carry them (`RoBERTa (Liu et al.)`).
  */
 export function looksLikeMathOrDataFragment(text: string): boolean {
-  const body = text.replace(/^(?:[A-Z]\.)?\d+(?:\.\d+)*\.?\s+/, ""); // section number (`4.1.2 GPT-4`)
+  const body = text.replace(/^(?:[A-Z]\.)?\d+(?:\.\d+)*\.?\s+/, "") // section number (`4.1.2 GPT-4`)
+    // and a cited year (`2.1 定延 (2001) の指摘`, `Smith (2019)`), which is no data
+    .replace(/[(（]\s*(?:19|20)\d{2}[a-z]?\s*[)）]/g, "");
   const letters = (body.match(/\p{L}/gu) ?? []).length;
   const digitsAndSymbols = (body.match(/[\d∈∉∑∏∫≤≥≠≈′\\|=%()[\]^_]/g) ?? []).length;
   if (digitsAndSymbols > letters) return true;
   if ((text.match(/[A-Za-z]{4,}/g) ?? []).some(isEnglishWord)) return false;
   return /[∈∉∑∏∫≤≥≠≈′\\|=%[\]^_\u0010\u0011]/.test(text) ||
     /^\d+\s+(?:\S{1,2}(?:\s|$)|[a-z]\w{0,2}\()/.test(text); // `1 X kikj`, `1 u(s, x, l)`
+}
+
+/**
+ * An appendix section numbered by letter (`A.1 Screening Survey`, `A Study 1: Recommendation Preferences`, `Appendix B`)
+ * in heading type (larger than the body): short Title Case after the label, no sentence end.
+ */
+function looksLikeAppendixHeading(line: LayoutLine, baseFont: number): boolean {
+  const text = layoutPlain(line.text).trim();
+  if (text.length > 70 || /[.!?]$/.test(text) || text.split(/\s+/).length > 10) return false;
+  if (line.fontSize <= baseFont * 1.1 || /[[\]]/.test(text)) return false;
+  return /^(?:Appendix|APPENDIX|Appendices|APPENDICES)\b/.test(text) || /^[A-H](?:\.\d{1,2}){0,3}\.?\s+[A-Z][A-Za-z]/.test(text);
 }
 
 function isHeadingLine(line: LayoutLine, baseFont: number): boolean {
@@ -2307,6 +2327,8 @@ function isHeadingLine(line: LayoutLine, baseFont: number): boolean {
     return false;
   }
   if (looksLikePaperCode(text)) return false;
+  // (before the subject-classification test: `A.1 Screening Survey` has the shape of a code such as `H.5.2`)
+  if (looksLikeAppendixHeading(line, baseFont)) return true;
   if (looksLikeSubjectClassification(text)) return false;
   if (isFigureCaption(text) || isTableCaption(text)) return false;
   if (looksLikeEmail(text) || looksLikeUrl(text) || looksLikeAffiliation(text)) {
@@ -2436,6 +2458,9 @@ export function looksLikeAuthorList(text: string): boolean {
   if (looksLikeEmail(text) || looksLikeAffiliation(text) || looksLikeUrl(text)) return false;
   const t = layoutPlain(text).replace(/[*†‡§♠♣♡♢∗]/g, " ").replace(/\s+/g, " ").trim();
   if (t.length < 10 || t.length > 320 || /[.!?。！？:]$/.test(t)) return false;
+  // A citation's author run (`K. J. Kevin Feng, Tony W. Li, and Amy X. Zhang. 2023. Understanding Col-`, the line under
+  // `ACM Reference Format:`) goes on into its year and title: no byline does.
+  if (/\.\s+(?:19|20)\d{2}[a-z]?\.\s+\p{Lu}/u.test(t)) return false;
   // Title-topic stacks (`Documentation Time, Note Quality, and Clinician`)
   // share commas with bylines but are abstract nouns, not people.
   if (
@@ -2493,6 +2518,10 @@ function looksLikePersonName(text: string): boolean {
   // bylines (`What Doesn't`, `How Managers Allocate Attention`).
   if (
     /^(?:What|When|Where|Why|How|Which|Who|Whose|This|These|Those|Does|Do|Did|Is|Are|Can|Will|Should|Towards?|Toward)\b/i.test(
+      text.trim(),
+    ) ||
+    // (nor do lines opening on a lower-case preposition or article, `for 3D Objects`)
+    /^(?:for|of|and|in|on|with|to|the|a|an|via|from|by|at|into|through|under|over|beyond|without|across)\s/.test(
       text.trim(),
     )
   ) {
@@ -2981,8 +3010,11 @@ function buildPageLines(
       ? splitCandidates.reduce((best, line) => (line.y < best.y ? line : best))
       : visible.find((line) => /^(abstract|introduction)$/i.test(line.text.trim()));
   if (layout.isMultiColumn && splitAt && page.pageNumber === 1) {
-    const masthead = visible.filter((line) => line.y < splitAt.y);
-    const body = visible.filter((line) => line.y >= splitAt.y);
+    // (A line level with the body-start heading, `the field [80] as well as …` at the top of the right column beside
+    // `ABSTRACT`, belongs to the body even when its baseline sits a hair higher.)
+    const bodyTop = splitAt.y - splitAt.fontSize * 0.5;
+    const masthead = visible.filter((line) => line.y < bodyTop);
+    const body = visible.filter((line) => line.y >= bodyTop);
     const mastheadLayout = layout.isAsymmetricRail && !layout.isMastheadRail ? { ...layout, isMultiColumn: false } : layout;
     return [...orderWithRegions(masthead, mastheadLayout, regions), ...orderWithRegions(body, layout, regions)];
   }
@@ -3320,6 +3352,14 @@ function roleForLine(
   return "paragraph";
 }
 
+/** A short Japanese line that reads as a title, not a line of prose cut short beside a float: no comma, full stop or
+ * opening bracket inside, and no particle at its end. */
+function cjkTitleLike(text: string): boolean {
+  const t = text.trim();
+  return cjkCount(t) >= 4 && t.length <= 32 && !/[、，。．「『（(]/.test(t) && !/[。．.!?！？」』）)：:、，,]$/.test(t) &&
+    !/[にをはがでとのへもやてし]$/.test(t);
+}
+
 function canMerge(prev: LayoutLine, next: LayoutLine, baseFont: number): boolean {
   if (prev.page !== next.page) return false;
   if (prev.column !== next.column) return false;
@@ -3328,6 +3368,12 @@ function canMerge(prev: LayoutLine, next: LayoutLine, baseFont: number): boolean
     ((prev.width < 160 && next.width > 180) || (next.width < 160 && prev.width > 180));
   if (separatedMarginAndBody) return false;
   if (prev.items.some((a) => next.items.some((b) => rotatedTextOverlaps(a, b)))) return false;
+  // A short Japanese line that ends no sentence, above a full line at the same left edge, is a run-in title
+  // (`導入 : なぜキャラクターが重要なのか` / `日本で生活していると…`): Japanese prose only leaves a line short at a
+  // paragraph's end, after `。`.
+  const prevPlain = prev.text.trim();
+  if (cjkTitleLike(prevPlain) && cjkCount(next.text) >= 8 && prev.width < next.width * 0.6 &&
+    Math.abs(prev.x - next.x) <= baseFont * 0.5) return false;
   const baselineGap = next.y - prev.y;
   if (baselineGap > baseFont * 1.55) {
     // Some theses and reports use generous leading (roughly 2--2.4 times the
@@ -3420,6 +3466,7 @@ function groupLinesIntoBlocks(
   let copyrightPage = -1;
   let copyrightColumn: LayoutColumn | null = null;
   let inReferences = false;
+  let inAppendix = false;
 
   const flush = () => {
     if (current.length === 0 || !currentRole) return;
@@ -3484,9 +3531,14 @@ function groupLinesIntoBlocks(
       line.y - noteLine.y > 0 && line.y - noteLine.y <= noteLine.fontSize * 1.8 ? "paragraph" : lineRole;
     if (isReferencesHeading(line.text)) {
       inReferences = true;
+    } else if ((inReferences || inAppendix) && role === "heading" && looksLikeAppendixHeading(line, baseFont)) {
+      // The appendices after the reference list keep their letter-numbered headings (`A Summary`, `B.1 Templates`);
+      // other heading-shaped lines there (numbered prompt lines, `1 You are asked to cook …:`) stay text.
+      inReferences = false;
+      inAppendix = true;
     }
     let forcedRole: LayoutRole =
-      inReferences &&
+      (inReferences || (inAppendix && !looksLikeAppendixHeading(line, baseFont))) &&
       role === "heading" &&
       !isReferencesHeading(line.text)
         ? "paragraph"
@@ -3777,7 +3829,11 @@ function groupLinesIntoBlocks(
       line.column === current[0].column &&
       line.fontSize >= baseFont * 1.1 &&
       Math.abs(line.fontSize - current[current.length - 1].fontSize) < 0.3 &&
-      Math.abs(line.x - current[0].x) <= baseFont * 2 &&
+      (Math.abs(line.x - current[0].x) <= baseFont * 2 ||
+        // (ACM hangs a numbered heading's second line under its title, past the number: `2.1 Human Computation, …` /
+        // `AI-assisted Workflows` 24 pt in.)
+        (/^\d+(?:\.\d+)*\.?\s/.test(current[0].text.trim()) && line.x > current[0].x &&
+          line.x - current[0].x <= Math.max(baseFont * 2, current[0].fontSize * (current[0].text.trim().split(/\s/)[0].length + 1) * 0.75))) &&
       line.y - current[current.length - 1].y < line.fontSize * 1.8 &&
       !/[.!?:]\s*$/.test(current[current.length - 1].text.trim()) &&
       !/^\d+(?:\.\d+)*\.?\s/.test(line.text.trim()) &&
@@ -3918,7 +3974,30 @@ function groupLinesIntoBlocks(
   // parallel table band.
   const postSplitMerged = mergeColumnContinuations(split);
   const ordered = repairInterleavedContinuationOrder(repairPageBoundaryContinuations(repairDetachedMarginContinuations(postSplitMerged)));
-  return trimInterleavedHyphenFragments(trimOrphanTailBeforeChrome(joinFullLineBreaks(demoteProseTableCaptions(absorbTableTailRows(rejoinCaptionTails(ordered))))));
+  return trimInterleavedHyphenFragments(trimOrphanTailBeforeChrome(joinFullLineBreaks(promoteCjkTitleLines(demoteProseTableCaptions(absorbTableTailRows(rejoinCaptionTails(ordered)))))));
+}
+
+/**
+ * A Japanese section title set in body type on a line of its own (`導入 : なぜキャラクターが重要なのか`,
+ * `平面と遊ぶ主体`) above its paragraph: one short line that ends no sentence, the paragraph starting right below at the
+ * same left edge.
+ */
+function promoteCjkTitleLines(blocks: LayoutBlock[]): LayoutBlock[] {
+  return blocks.map((block, i) => {
+    const next = blocks[i + 1];
+    if (block.role !== "paragraph" || block.lines.length !== 1 || !next || next.role !== "paragraph") return block;
+    const line = block.lines[0];
+    const first = next.lines[0];
+    const text = block.text.trim();
+    // (A numbered title, `4. 場面緘黙と他の障害との鑑別に用いられた手法`, `二 革命論と血統論`, is read without its number.)
+    const numbered = text.match(/^(?:\d{1,2}(?:[.．]\d{1,2})*[.．]?|[IVX]{1,4}[.．]|[一二三四五六七八九十]{1,3})\s*(.+)$/u);
+    const title = numbered ? numbered[1] : text;
+    if (!first || first.page !== line.page || first.column !== line.column || !cjkTitleLike(title) ||
+      /^[(（•・※*]/.test(text) || (!numbered && /^\d/.test(text))) return block;
+    if (Math.abs(first.x - line.x) > line.fontSize * 0.5 || first.y - line.y > line.fontSize * 2.4 || first.y <= line.y ||
+      Math.abs(first.fontSize - line.fontSize) > 0.6 || cjkCount(next.text) < 20 || line.width > first.width * 0.6) return block;
+    return { ...block, role: "heading", cjkTitleLine: true };
+  });
 }
 
 /**
@@ -4926,9 +5005,11 @@ function splitMixedMastheadBlocks(blocks: LayoutBlock[]): LayoutBlock[] {
       // When a numbered person byline is present, treat preceding lines as the
       // title stack. Do not re-run personName/affiliation gates — topic-comma
       // wraps and Indonesian titles can false-positive those helpers.
+      // (A title is set larger than the byline below it; an affiliation line above a `City, Country` line is not:
+      // `Weill Cornell Medicine` / `New York, United States`.)
       const titleOk = titleLines.every((line) => {
         const text = line.text.trim();
-        return text.length >= 8 && !isNumberedPersonByline(text);
+        return text.length >= 8 && !isNumberedPersonByline(text) && line.fontSize >= restLines[0].fontSize * 1.05;
       });
       if (titleOk && restLines.length > 0) {
         out.push({

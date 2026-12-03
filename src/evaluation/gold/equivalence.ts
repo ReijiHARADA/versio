@@ -84,7 +84,7 @@ export const isWordToken = (t: string) => /[\p{L}\p{N}]/u.test(t);
 export type Hunk = { at: number; gold: string[]; out: string[] };
 
 /** Token diff (LCS). Returns the non-matching hunks and the number of matched gold tokens. */
-export function diffTokens(gold: string[], out: string[]): { hunks: Hunk[]; matched: number } {
+export function diffTokens(gold: string[], out: string[]): { hunks: Hunk[]; matched: number; outMatched: number[] } {
   const n = gold.length;
   const m = out.length;
   if (n * m > 4_000_000) return coarseDiff(gold, out);
@@ -93,6 +93,7 @@ export function diffTokens(gold: string[], out: string[]): { hunks: Hunk[]; matc
   for (let i = n - 1; i >= 0; i--)
     for (let j = m - 1; j >= 0; j--) dp[i][j] = gold[i] === out[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
   const hunks: Hunk[] = [];
+  const outMatched: number[] = [];
   let cur: Hunk | null = null;
   let i = 0;
   let j = 0;
@@ -103,6 +104,7 @@ export function diffTokens(gold: string[], out: string[]): { hunks: Hunk[]; matc
   while (i < n || j < m) {
     if (i < n && j < m && gold[i] === out[j]) {
       flush();
+      outMatched.push(j);
       i++;
       j++;
     } else if (j < m && (i === n || dp[i][j + 1] >= dp[i + 1][j])) {
@@ -114,11 +116,11 @@ export function diffTokens(gold: string[], out: string[]): { hunks: Hunk[]; matc
     }
   }
   flush();
-  return { hunks, matched: dp[0][0] };
+  return { hunks, matched: dp[0][0], outMatched };
 }
 
 /** Very long elements: compare token multisets (order inside a huge block is rarely the question). */
-function coarseDiff(gold: string[], out: string[]): { hunks: Hunk[]; matched: number } {
+function coarseDiff(gold: string[], out: string[]): { hunks: Hunk[]; matched: number; outMatched: number[] } {
   const counts = new Map<string, number>();
   for (const t of out) counts.set(t, (counts.get(t) ?? 0) + 1);
   const missing: string[] = [];
@@ -128,7 +130,17 @@ function coarseDiff(gold: string[], out: string[]): { hunks: Hunk[]; matched: nu
     else missing.push(t);
   }
   const extra = [...counts].flatMap(([t, c]) => Array<string>(c).fill(t));
-  return { hunks: missing.length || extra.length ? [{ at: 0, gold: missing, out: extra }] : [], matched: gold.length - missing.length };
+  const need = new Map<string, number>();
+  for (const t of gold) need.set(t, (need.get(t) ?? 0) + 1);
+  const outMatched: number[] = [];
+  out.forEach((t, j) => {
+    const c = need.get(t) ?? 0;
+    if (c > 0) {
+      need.set(t, c - 1);
+      outMatched.push(j);
+    }
+  });
+  return { hunks: missing.length || extra.length ? [{ at: 0, gold: missing, out: extra }] : [], matched: gold.length - missing.length, outMatched };
 }
 
 const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}+/gu, "").replace(/-/g, "");
@@ -146,7 +158,7 @@ export function classifyHunk(h: Hunk): "minor" | "error" {
   return "error";
 }
 
-export type Comparison = { equal: boolean; minor: Hunk[]; errors: Hunk[]; matched: number; goldTokens: number };
+export type Comparison = { equal: boolean; minor: Hunk[]; errors: Hunk[]; matched: number; goldTokens: number; outMatched: number[] };
 
 export function compareTexts(gold: string, out: string): Comparison {
   const g = tokenize(normalize(gold));
@@ -155,11 +167,11 @@ export function compareTexts(gold: string, out: string): Comparison {
 }
 
 export function compareTokens(g: string[], o: string[]): Comparison {
-  const { hunks, matched } = diffTokens(g, o);
+  const { hunks, matched, outMatched } = diffTokens(g, o);
   const minor: Hunk[] = [];
   const errors: Hunk[] = [];
   for (const h of hunks) (classifyHunk(h) === "minor" ? minor : errors).push(h);
-  return { equal: errors.length === 0, minor, errors, matched, goldTokens: g.length };
+  return { equal: errors.length === 0, minor, errors, matched, goldTokens: g.length, outMatched };
 }
 
 /** Same to a reader (rule A only, no minor differences either). */

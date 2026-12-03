@@ -142,7 +142,7 @@ export function PaperMenu({
     } catch (error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : "PDFの抽出結果を更新できませんでした",
+        message: error instanceof Error ? error.message : "PDFの抽出結果の更新に失敗しました",
       });
     } finally {
       setReextracting(false);
@@ -245,7 +245,7 @@ export function PaperMenu({
                 }}
               >
                 <Trash2 size={14} />
-                {bulkIds.length}件をゴミ箱へ移動
+                {bulkIds.length}件をゴミ箱に移動
               </button>
             </>
           )}
@@ -403,7 +403,7 @@ export function PaperMenu({
                 }}
               >
                 <Trash2 size={14} />
-                ゴミ箱へ移動
+                ゴミ箱に移動
               </button>
             </>
           )}

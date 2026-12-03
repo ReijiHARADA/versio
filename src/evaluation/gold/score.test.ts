@@ -154,11 +154,32 @@ describe("injected errors are caught by the right check", () => {
     only(kinds(blocks, paper).kinds, "caption-in-body");
   });
 
+  it("a sub-figure caption in the body is 'caption-in-body'; inside the figure it is fine", () => {
+    const gold = makeGold();
+    const fig = gold.elements.find((e) => e.kind === "figure")!;
+    gold.elements.splice(gold.elements.indexOf(fig) + 1, 0, { id: "sub", kind: "subcaption", text: "(a) Design stage collaboration", boxes: fig.boxes, captionOf: fig.id, source: "draft" });
+    const ok = goldAsOutput(gold);
+    expect(scoreDoc(gold, ok.blocks, ok.paper).errors).toEqual([]);
+    const bad = goldAsOutput(gold);
+    const i = bad.blocks.findIndex((b) => b.type === "figure");
+    bad.blocks.splice(i + 1, 0, { id: "x", type: "paragraph", text: "(a) Design stage collaboration" });
+    only(kinds(bad.blocks, bad.paper, gold).kinds, "caption-in-body");
+  });
+
   it("a shrunken figure crop is 'figure-crop'", () => {
     const { blocks, paper } = base();
     const fig = blocks.find((b) => b.type === "figure")!;
-    fig.boxes = [{ page: 2, bbox: [60, 250, 540, 400] }];
+    fig.crop = { page: 2, bbox: [60, 250, 540, 400] };
     only(kinds(blocks, paper).kinds, "figure-crop");
+  });
+
+  it("a crop with a margin around the figure is fine; one twice as big is not", () => {
+    const margin = base();
+    margin.blocks.find((b) => b.type === "figure")!.crop = { page: 2, bbox: [45, 90, 550, 410] };
+    only(kinds(margin.blocks, margin.paper).kinds);
+    const huge = base();
+    huge.blocks.find((b) => b.type === "figure")!.crop = { page: 2, bbox: [40, 60, 560, 760] };
+    only(kinds(huge.blocks, huge.paper).kinds, "figure-crop");
   });
 
   it("lost table cells are 'table-cells'", () => {

@@ -23,6 +23,10 @@ export type GoldKind =
   | "equation"
   | "footnote"
   | "reference"
+  /** A sub-figure label / caption inside a figure ("(a) Design stage"). Belongs to the figure, never to body text. */
+  | "subcaption"
+  /** A printed contact e-mail line; its address also goes to meta.emails. */
+  | "email"
   /** Page furniture that must never appear in the body (page numbers, running heads, arXiv side stamp). */
   | "chrome";
 
@@ -38,7 +42,7 @@ export type GoldElement = {
   /** BCP 47; defaults to the document language. A Japanese paper's English abstract sets "en". */
   lang?: string;
   cells?: string[][];
-  /** caption → the figure / table element it belongs to. */
+  /** caption / subcaption → the figure / table element it belongs to. */
   captionOf?: string;
   source: "jats" | "latex" | "draft";
   /** Why the draft was unsure; the review screen shows flagged elements first. */
@@ -83,6 +87,8 @@ export type OutputBlock = {
   type: string;
   text: string;
   boxes?: PageBox[];
+  /** Figures / tables: the image crop the Reader shows; absent = no image. */
+  crop?: PageBox;
   page?: number;
   warning?: string | null;
   /** false when the Reader shows the block untranslated. */

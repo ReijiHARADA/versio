@@ -21,7 +21,8 @@ const arg = (name: string) => (args.indexOf(`--${name}`) >= 0 ? args[args.indexO
 const runDir = path.join(root, "test-data/extraction-audit", arg("run") ?? "elementgold", "docs");
 const split = arg("split") ?? "all";
 const epmcDir = path.join(root, "test-data/field-gold/_cache/epmc");
-const elementDir = path.join(root, "test-data/element-gold");
+// GOLD_DIR=hci-gold scores against another element-gold set laid out the same way.
+const elementDir = path.join(root, "test-data", process.env.GOLD_DIR ?? "element-gold");
 const textDir = path.join(root, "test-data/field-gold/_cache/pdftext");
 fs.mkdirSync(textDir, { recursive: true });
 

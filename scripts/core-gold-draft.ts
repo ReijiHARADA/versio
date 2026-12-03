@@ -48,7 +48,26 @@ const union = (bs: Bbox[]): Bbox => [Math.min(...bs.map((b) => b[0])), Math.min(
 const contains = (b: Bbox, x: number, y: number, pad = 2) => x >= b[0] - pad && x <= b[2] + pad && y >= b[1] - pad && y <= b[3] + pad;
 
 /** Lines (top → bottom), items in a line left → right, joined the way a reader reads them. */
+/** The page being drafted is set in vertical writing (縦書き): lines are columns read right → left. */
+let VERTICAL = false;
+
+function verticalLines(items: Item[]): Item[][] {
+  const out: Item[][] = [];
+  for (const it of [...items].sort((a, b) => b.x1 - a.x1 || a.top - b.top)) {
+    const col = out.find((l) => {
+      const x0 = Math.min(...l.map((i) => i.x0));
+      const x1 = Math.max(...l.map((i) => i.x1));
+      return Math.min(x1, it.x1) - Math.max(x0, it.x0) > 0.5 * Math.min(x1 - x0, it.x1 - it.x0);
+    });
+    if (col) col.push(it);
+    else out.push([it]);
+  }
+  for (const l of out) l.sort((a, b) => a.top - b.top);
+  return out.sort((a, b) => Math.max(...b.map((i) => i.x1)) - Math.max(...a.map((i) => i.x1)));
+}
+
 function lines(items: Item[]): Item[][] {
+  if (VERTICAL) return verticalLines(items);
   const sorted = [...items].sort((a, b) => a.top - b.top || a.x0 - b.x0);
   const out: Item[][] = [];
   for (const it of sorted) {
@@ -64,6 +83,7 @@ function lines(items: Item[]): Item[][] {
   return out.sort((a, b) => Math.min(...a.map((i) => i.top)) - Math.min(...b.map((i) => i.top)));
 }
 function joinLine(l: Item[]): string {
+  if (VERTICAL) return l.map((i) => i.text).join("").trim();
   let s = "";
   for (const [i, it] of l.entries()) {
     if (i > 0) {
@@ -158,7 +178,9 @@ function order(regions: Array<{ box: Bbox; kind?: GoldKind }>, _width: number): 
     if (bands.length > 1) return bands.flatMap(cut);
     return [...ids].sort((a, b) => B(a)[1] - B(b)[1] || B(a)[0] - B(b)[0]);
   };
-  const out = [...cut(body), ...chrome];
+  // Vertical writing: tiers (段) top → bottom, blocks right → left inside a tier.
+  const verticalOrder = (ids: number[]) => groups(ids, 1, 3).flatMap((band) => [...band].sort((a, b) => B(b)[2] - B(a)[2]));
+  const out = VERTICAL ? [...verticalOrder(body), ...chrome] : [...cut(body), ...chrome];
   if (new Set(out).size !== regions.length) throw new Error(`reading order lost blocks (${out.length}/${regions.length})`);
   return out;
 }
@@ -220,8 +242,11 @@ for (const id of ids) {
 
   for (const page of pages) {
     const pno = page.pageNumber;
+    // pdf.js gives vertical runs as tall items whose y is the top (visualTop is not set for them).
+    const multi = page.textItems.filter((t) => t.text.trim().length >= 2);
+    VERTICAL = multi.length > 0 && multi.filter((t) => t.height > t.width * 1.5).length / multi.length > 0.6;
     const all: Item[] = page.textItems.map((t) => {
-      const top = typeof t.visualTop === "number" ? t.visualTop : t.y - t.height;
+      const top = VERTICAL ? t.y : typeof t.visualTop === "number" ? t.visualTop : t.y - t.height;
       return { text: t.text, x0: t.x, x1: t.x + t.width, top, bottom: top + t.height, size: t.fontSize || t.height };
     });
     // Fake bold: the same run printed 2–4 times a fraction of a point apart.
@@ -272,6 +297,11 @@ for (const id of ids) {
       const box = union(l.map((it) => [it.x0, it.top, it.x1, it.bottom] as Bbox));
       const g = groups.find((gr) => {
         const prev = union(gr[gr.length - 1].map((it) => [it.x0, it.top, it.x1, it.bottom] as Bbox));
+        if (VERTICAL) {
+          // next column to the left, starting at about the same height
+          const w = prev[2] - prev[0];
+          return prev[0] - box[2] < w * 1.2 && box[2] <= prev[2] && Math.abs(box[1] - prev[1]) < 3 * w;
+        }
         const h = prev[3] - prev[1];
         return box[1] - prev[3] < h * 0.8 && box[1] >= prev[1] && Math.min(box[2], prev[2]) - Math.max(box[0], prev[0]) > 0.3 * Math.min(box[2] - box[0], prev[2] - prev[0]);
       });
@@ -283,7 +313,7 @@ for (const id of ids) {
       if (!/[\p{L}\p{N}]{2}/u.test(text)) continue;
       const its = g.flat();
       const box = union(its.map((it) => [it.x0, it.top, it.x1, it.bottom] as Bbox));
-      const headingLike = g.length === 1 && text.length < 90 && !SENTENCE_END.test(text) && (/^(\d+(\.\d+)*\.?|[IVX]+\.|[A-Z]\.)\s+\S/.test(text) || (text === text.toUpperCase() && /\p{Lu}{3}/u.test(text)) || median(its.map((it) => it.size)) > bodySize * 1.15);
+      const headingLike = !VERTICAL && g.length === 1 && text.length < 90 && !SENTENCE_END.test(text) && (/^(\d+(\.\d+)*\.?|[IVX]+\.|[A-Z]\.)\s+\S/.test(text) || (text === text.toUpperCase() && /\p{Lu}{3}/u.test(text)) || median(its.map((it) => it.size)) > bodySize * 1.15);
       const edge = box[1] < 60 || box[3] > page.height - 50 || box[2] < 45 || box[0] > page.width - 45;
       blocks.push({
         kind: headingLike && !edge ? "heading" : edge ? "chrome" : "paragraph",
@@ -318,6 +348,11 @@ for (const id of ids) {
     if (el.kind !== "paragraph" || !/^(figure|fig\.|table|図|表)\s*[\d０-９]+[.:：|\s]/i.test(el.text)) continue;
     if (elements.some((f) => (f.kind === "figure" || f.kind === "table") && f.boxes[0]?.page === el.boxes[0].page)) el.kind = "caption";
   }
+  // "(a) ..." under a panel is a sub-figure caption, not the figure's caption.
+  for (const el of elements) if ((el.kind === "caption" || el.kind === "paragraph") && /^\(?[a-z]\)\s*\S/.test(el.text) && el.text.length < 160 && elements.some((f) => f.kind === "figure" && f.boxes[0]?.page === el.boxes[0]?.page)) {
+    el.kind = "subcaption";
+    delete el.flagged;
+  }
   // Captions → nearest figure/table on the same page; panels of one figure become one element.
   const captions = elements.filter((e) => e.kind === "caption");
   for (const cap of captions) {
@@ -328,7 +363,7 @@ for (const id of ids) {
     const best = cands.sort((a, b) => dist(a) - dist(b))[0];
     if (best && dist(best) < 160) cap.captionOf = best.id;
     else cap.flagged ??= "対応する図・表が見つからない";
-    if (!/^(figure|fig\.?|table|tab\.?|図|表|scheme|chart|algorithm|listing)\s*[\dIVXA-Z０-９]/i.test(cap.text)) cap.flagged ??= "キャプションの書き出しが「図・表」でない";
+    if (!/^(figure|fig\.?|table|tab\.?|図|表|写真|挿図|資料|scheme|chart|algorithm|listing)\s*[\dIVXA-Z０-９一二三四五六七八九十]/i.test(cap.text)) cap.flagged ??= "キャプションの書き出しが「図・表」でない";
   }
   for (const fig of elements.filter((e) => e.kind === "figure" && !elements.some((c) => c.captionOf === e.id))) {
     // A panel without its own caption joins the captioned figure right above or below it on the page.
@@ -369,6 +404,15 @@ for (const id of ids) {
   const chromeCount = new Map<string, number>();
   for (const e of elements) if (e.kind === "chrome") chromeCount.set(chromeKey(e.text), (chromeCount.get(chromeKey(e.text)) ?? 0) + 1);
   for (const e of elements) if (e.kind === "chrome" && e.flagged && ((chromeCount.get(chromeKey(e.text)) ?? 0) >= 2 || /^[\d\s#-]+$/.test(chromeKey(e.text)))) delete e.flagged;
+  // A line that is only e-mail addresses is a contact line.
+  const emailOnly = (t: string) => {
+    const parts = t.replace(/^(e-?mail|email|メール)\s*[:：]?\s*/i, "").split(/[\s,;]+/).filter(Boolean);
+    return parts.length > 0 && parts.every((x) => /^[{(]?[\w.+,-]+[})]?@[\w-]+(\.[\w-]+)+[.)]?$/.test(x));
+  };
+  for (const e of elements) if ((e.kind === "paragraph" || e.kind === "chrome") && emailOnly(e.text)) {
+    e.kind = "email";
+    delete e.flagged;
+  }
   // Abstract, references, front matter by position.
   let section = "";
   let firstHeadingSeen = false;

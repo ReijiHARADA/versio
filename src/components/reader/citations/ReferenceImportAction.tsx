@@ -20,7 +20,7 @@ function importCitedWork(identifiers: BibliographicIdentifier[], onSettled?: () 
   importFirstAvailable(identifiers)
     .catch((cause) => {
       const message = cause instanceof Error ? cause.message : String(cause);
-      showToast({ kind: "error", message: `論文を追加できませんでした: ${message}` });
+      showToast({ kind: "error", message: `論文の追加に失敗しました: ${message}` });
     })
     .finally(() => {
       inFlight.delete(key);

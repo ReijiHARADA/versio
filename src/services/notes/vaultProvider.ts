@@ -41,7 +41,7 @@ export function createVaultNoteProvider(vault: NoteVault, invoke: Invoke): NoteP
     async create(title) {
       const path = await freeNoteRef(exists, "", title);
       const result = await invoke<WriteOutcome>("note_vault_write", { ...args(path), markdown: "", baseRevision: null });
-      if (result.kind !== "ok") throw new Error("ノートを作成できませんでした");
+      if (result.kind !== "ok") throw new Error("ノートの作成に失敗しました");
       return summary(path);
     },
     async saveImage(path, fileName, bytes) {
@@ -57,7 +57,14 @@ export function createVaultNoteProvider(vault: NoteVault, invoke: Invoke): NoteP
       const data = await invoke<ArrayBuffer>("note_vault_read_image", { vaultId: vault.id, notePath: path, src: srcToPath(src) });
       return new Uint8Array(data);
     },
-    remove: (path) => invoke("note_vault_trash", args(path)),
+    remove: (path) => invoke<string>("note_vault_trash", args(path)),
+    async restore(trashed, path) {
+      const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
+      const target = (await exists(path)) ? await freeNoteRef(exists, dir, titleFromRef(path)) : path;
+      await invoke("note_vault_untrash", { vaultId: vault.id, trashed, path: target });
+      return summary(target);
+    },
+    purge: (trashed) => invoke("note_vault_purge_trashed", { trashed }),
     async rename(path, title) {
       const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
       if (dir + fileNameForTitle(title) === path) return summary(path);
